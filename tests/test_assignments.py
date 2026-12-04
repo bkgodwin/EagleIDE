@@ -421,6 +421,91 @@ class AssignmentWorkflowTestCase(unittest.TestCase):
         finally:
             eagle._lab_report_drafts.base_dir = original_draft_dir
 
+    def test_report_media_responses_are_bound_to_student_question_and_submission(self):
+        from PIL import Image
+        stream = io.BytesIO()
+        Image.new('RGB', (120, 80), 'navy').save(stream, 'PNG')
+        image_store = eagle.app.extensions['lab_report_response_images']
+        with patch.object(image_store, 'base', self.root / 'report-images'), patch.object(eagle._lab_report_drafts, 'base_dir', self.root / 'drafts'):
+            response = self.client.post('/api/assignments/create', headers=self.teacher_headers, json={
+                'name':'Hardware evidence', 'classId':self.class_one, 'assignmentType':'lab_report',
+                'allowSubmissionAnyTime':True, 'quiz':{'questions':[
+                    {'id':'intro','type':'text_box','question':'Use the physical hardware.'},
+                    {'id':'diagram','type':'image','mediaId':'a'*32,'question':'Compare this diagram.','points':99},
+                    {'id':'video','type':'video','mediaId':'b'*32,'question':'Watch the demonstration.','points':99},
+                    {'id':'photo','type':'image_upload','question':'Upload a photo of the result.','points':4},
+                    {'id':'second','type':'image_upload','question':'Optional second photo.','points':2},
+                    {'id':'answer','type':'fill_blank','question':'Measured voltage?','acceptedAnswers':['5'],'points':2},
+                ]}})
+            self.assertEqual(response.status_code, 200, response.json)
+            report = response.json['assignment']
+            aid = report['id']
+            self.assertEqual(report['quiz']['totalPoints'], 8)
+            self.client.post('/api/assignments/update', headers=self.teacher_headers, json={'assignmentId':aid,'active':True})
+            url = f'/api/lab-reports/{aid}/responses/photo/image'
+            def upload(payload=stream.getvalue(), headers=None):
+                return self.client.post(url, headers=headers or self.student_headers, data={'image':(io.BytesIO(payload),'photo.png')})
+            self.assertEqual(upload(b'<svg onload="alert(1)"/>').status_code, 400)
+            self.assertEqual(upload(headers=self.teacher_headers).status_code, 403)
+            posted = upload()
+            self.assertEqual(posted.status_code, 201, posted.json)
+            image_id = posted.json['data']['id']
+            image_url = f'/api/lab-reports/{aid}/responses/images/{image_id}'
+            with self.client.get(image_url, headers=self.student_headers) as image:
+                self.assertEqual(image.status_code, 200)
+                self.assertEqual(image.headers['Cache-Control'], 'private, no-store')
+                with Image.open(io.BytesIO(image.data)) as decoded:
+                    self.assertEqual(decoded.format, 'JPEG')
+                    self.assertFalse(decoded.getexif())
+            self.assertEqual(self.client.get(image_url+'?student_email='+self.student_email, headers=self.teacher_headers).status_code, 404)
+            wrong_question = [{'questionId':'second','answer':image_id}]
+            self.assertEqual(self.client.put(f'/api/lab-reports/{aid}/draft', headers=self.student_headers, json={'revision':0,'responses':wrong_question}).status_code, 400)
+            forged = [{'questionId':'photo','answer':'c'*32}]
+            self.assertEqual(self.client.post('/api/quiz/submit', headers=self.student_headers, json={'assignmentId':aid,'quizResponses':forged}).status_code, 400)
+            with patch.dict(eagle._student_tokens, {'other-student':{'email':self.missing_email,'role':'student'}}):
+                other = {'X-User-Token':'other-student'}
+                self.assertEqual(self.client.get(image_url+'?student_email='+self.student_email, headers=other).status_code, 404)
+                self.assertEqual(self.client.put(f'/api/lab-reports/{aid}/draft', headers=other, json={'revision':0,'responses':[{'questionId':'photo','answer':image_id}]}).status_code, 400)
+            answers = [{'questionId':'photo','answer':image_id}, {'questionId':'answer','answer':'5'}]
+            saved = self.client.put(f'/api/lab-reports/{aid}/draft', headers=self.student_headers, json={'revision':0,'responses':answers})
+            self.assertEqual(saved.status_code, 200, saved.json)
+            submitted = self.client.post('/api/quiz/submit', headers=self.student_headers, json={'assignmentId':aid,'quizResponses':answers})
+            self.assertEqual(submitted.status_code, 200, submitted.json)
+            self.assertEqual(submitted.json['quizScore'], 2)
+            with self.client.get(image_url+'?student_email='+self.student_email, headers=self.teacher_headers) as image:
+                self.assertEqual(image.status_code, 200)
+            self.client.post('/api/assignments/update', headers=self.teacher_headers, json={'assignmentId':aid,'active':False})
+            closed = self.client.get(f'/api/lab-reports/{aid}/report', headers=self.student_headers)
+            self.assertEqual(closed.status_code, 200)
+            self.assertTrue(closed.json['readOnly'])
+            self.assertEqual(closed.json['savedResponses'][0]['answer'], image_id)
+            self.assertNotIn('acceptedAnswers', closed.get_data(as_text=True))
+            self.assertEqual(upload().status_code, 403)
+
+    def test_student_report_folder_catalog_is_class_scoped_and_read_only(self):
+        created = self.client.post('/api/assignments/create', headers=self.teacher_headers, json={
+            'name':'Offline lab', 'classId':self.class_one, 'assignmentType':'lab_report',
+            'quiz':{'questions':[{'id':'q','type':'written','question':'Explain.','points':3}]}}).json['assignment']
+        catalog = self.client.post('/api/assignments/folders', headers=self.teacher_headers, json={
+            'classId':self.class_one,'action':'create','name':'Hardware labs'}).json
+        folder_id = catalog['folders'][0]['id']
+        self.client.post('/api/assignments/folders', headers=self.teacher_headers, json={
+            'classId':self.class_one,'action':'move','folderId':folder_id,'assignmentId':created['id']})
+        self.assertEqual(self.client.get(f"/api/lab-reports/{created['id']}/report", headers=self.student_headers).status_code, 404)
+        hidden = self.client.get('/api/lab-reports/folders?class_id='+self.class_one, headers=self.student_headers)
+        self.assertEqual(hidden.json['assignments'], {})
+        self.client.post('/api/assignments/update', headers=self.teacher_headers, json={'assignmentId':created['id'],'active':True})
+        standard = self.create_assignment(name='Private folder standard assignment')
+        self.client.post('/api/assignments/folders', headers=self.teacher_headers, json={
+            'classId':self.class_one,'action':'move','folderId':folder_id,'assignmentId':standard['id']})
+        result = self.client.get('/api/lab-reports/folders?class_id='+self.class_one, headers=self.student_headers)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json['assignments'], {created['id']:folder_id})
+        self.assertEqual(result.json['folders'][0]['name'], 'Hardware labs')
+        self.assertEqual(self.client.get('/api/lab-reports/folders?class_id='+self.class_two, headers=self.student_headers).status_code, 403)
+        self.assertEqual(self.client.post('/api/assignments/folders', headers=self.student_headers, json={
+            'classId':self.class_one,'action':'rename','folderId':folder_id,'name':'No'}).status_code, 401)
+
     def test_submission_storage_is_separate_and_not_counted_in_teacher_workspace(self):
         assignment = self.create_assignment(active=True)
         teacher_root = eagle._get_user_dir(self.teacher_email)

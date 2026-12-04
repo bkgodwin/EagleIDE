@@ -72,3 +72,26 @@ test('CoTeacher report reads use the student token while media authoring retains
   assert.deepEqual({...sandbox.window.LabReportContent.headers(true)},{'X-User-Token':'student-session'});
   assert.deepEqual({...sandbox.window.LabReportContent.headers()},{'X-Teacher-Token':'student-session'});
 });
+
+test('dedicated media keeps instructions and never creates a response or score field',()=>{
+  const sandbox={window:{addEventListener(){}}};vm.runInNewContext(source('lab-report-content.js'),sandbox);
+  const renderer=sandbox.window.LabReportContent;
+  const html=renderer.sections([{id:'a',type:'image',mediaId:'a'.repeat(32),question:'Compare <script>hardware</script>',mediaAlt:'Router'},
+    {id:'v',type:'video',mediaId:'b'.repeat(32),question:'Watch this procedure.'}],{scores:{}});
+  assert.match(html,/data-report-image="a{32}"/);assert.match(html,/data-report-video="b{32}"/);
+  assert.match(html,/&lt;script&gt;hardware&lt;\/script&gt;/);assert.match(html,/<video controls preload="metadata" playsinline/);
+  assert.doesNotMatch(html,/data-report-question|quiz-manual-score|<script>/);
+  assert.equal(renderer.displayOnly({type:'video'}),true);
+  const invalid=renderer.sections([{type:'image',mediaId:'https://untrusted.test/image.png'}]);
+  assert.doesNotMatch(invalid,/<img|https:/);
+});
+
+test('student image answers show private previews and grading uses the same questions with a score per response',()=>{
+  const sandbox={window:{addEventListener(){}}};vm.runInNewContext(source('lab-report-content.js'),sandbox);
+  const renderer=sandbox.window.LabReportContent,questions=[{id:'photo',type:'image_upload',question:'Upload evidence.',points:5}];
+  const editable=renderer.sections(questions,{answers:{photo:'c'.repeat(32)}});
+  assert.match(editable,/data-response-image="c{32}"/);assert.match(editable,/data-upload-image/);assert.match(editable,/type="file" accept="image\/jpeg,image\/png,image\/webp,image\/gif"/);
+  const graded=renderer.sections(questions,{answers:{photo:'c'.repeat(32)},readOnly:true,scores:{photo:{pointsEarned:4}}});
+  assert.match(graded,/data-response-image="c{32}"/);assert.match(graded,/quiz-manual-score.*value="4"/);
+  assert.doesNotMatch(graded,/data-upload-image|type="file"/);
+});

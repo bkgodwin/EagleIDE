@@ -26,6 +26,13 @@ test('student titles start collapsed with deadline and submitted check',()=>{
   assert.match(html,/8 \/ 10/);
   assert.match(html,/View submission/);
 });
+test('report completion counts answers and image responses without counting display media',()=>{
+  const {api}=setup();
+  const html=api.card({...assignment,assignmentType:'lab_report',quiz:{questions:[
+    {type:'text_box'},{type:'image'},{type:'video'},{type:'written'},{type:'image_upload'}
+  ]},studentSubmissionSummary:{submittedAt:'today',quizAnsweredCount:2,quizComplete:true}},true);
+  assert.match(html,/Questions: 2 \/ 2 answered/);
+});
 test('ordinary past work offers viewing and scores without submitting',()=>{
   const {api}=setup();
   const html=api.card({...assignment,isPast:true,active:false,deadlineOpen:false,

@@ -45,6 +45,13 @@ async function touchDrag(page, locator, dx, dy) {
 }
 async function verifyTouchWindows(page) {
   const report = page.locator('.lab-report-window').first();
+  await report.waitFor();
+  if(await page.locator('.lab-report-fullscreen').count()){
+    await inBounds(page,'.lab-report-window');
+    assert.equal(await report.locator('[data-float-minimize]').count(),0);
+    await report.locator('[data-report-question="notes"]').tap();
+    return report;
+  }
   for (const [handle, dx, dy] of [['header h2',-64,48],['[data-float-restore]',-64,48]]) {
     if (handle.includes('restore')) await report.locator('[data-float-minimize]').tap();
     const before = await report.boundingBox();
@@ -71,10 +78,11 @@ if(webkitMode){
     const report=await verifyTouchWindows(page);
     await report.locator('[data-report-question="notes"]').fill('WebKit teacher practice');
     assert.equal(await report.locator('[data-report-submit]').count(),0);
-    await report.getByRole('button',{name:'Minimize report'}).tap();
-    await report.getByRole('button',{name:/Restore Your first/}).waitFor();
+    await report.getByRole('button',{name:'Close for now'}).tap();
+    await report.waitFor({state:'detached'});
+    await page.getByRole('button',{name:/Your first self hosted service/}).tap();
     await page.evaluate(()=>EagleLab.openReportById(EagleLab.getState().report.assignmentId));
-    assert.equal((await report.boundingBox()).y,8);
+    assert.equal((await report.boundingBox()).y,0);
     assert.equal(await report.locator('[data-report-question="notes"]').inputValue(),'WebKit teacher practice');
     await report.getByRole('button',{name:'Reset my practice'}).tap();
     await report.getByText('Practice reset',{exact:true}).waitFor();
@@ -116,13 +124,13 @@ try{
   await student.locator('#eagleLabViewBtn').waitFor({state:'visible'});await student.locator('#eagleLabViewBtn').click();await student.locator('[data-lab-server]').first().waitFor();
   assert.equal(await student.locator('[data-lab-server]').count(),3);await screenshot(student,'lab-student-dark');
   await student.getByRole('button',{name:/Your first self hosted service/}).click();await student.locator('.lab-report-window').waitFor();
-  assert.equal(await student.locator('.lab-report-window').getAttribute('aria-modal'),'false');
+  assert.equal(await student.locator('.lab-report-window').getAttribute('role'),'region');
   await student.locator('[data-lab-copy="hostname"]').click();assert.equal(await student.evaluate(()=>navigator.clipboard.readText()),'hostname');
   await student.locator('[data-report-question="notes"]').fill('The guest has a private IPv4 address.');
-  await student.locator('#eagleLabSearch').fill('02');assert.equal(await student.locator('[data-lab-server]').count(),1,'background remains interactive');
-  await student.locator('.lab-report-window').press('ArrowLeft');await student.locator('[data-float-resize]').press('ArrowLeft');await inBounds(student,'.lab-report-window');
+  await inBounds(student,'.lab-report-window');
   assert.ok(await student.locator('[data-step="0"]').evaluate(el=>el.getBoundingClientRect().width>=24));
-  await student.locator('[data-float-minimize]').click();assert.equal(await student.locator('.lab-report-page').isVisible(),false);await student.locator('[data-float-restore]').click();assert.equal(await student.locator('[data-report-question="notes"]').inputValue(),'The guest has a private IPv4 address.');
+  assert.equal(await student.locator('.lab-report-fullscreen').count(),1);
+  assert.equal(await student.locator('[data-float-minimize]').count(),0);
   await student.getByRole('button',{name:'Close for now'}).click();await student.locator('.lab-report-overlay').waitFor({state:'detached'});
   await student.locator('#eagleLabManualBtn').click();await student.locator('.lab-manual-window').waitFor();await student.locator('.lab-manual-search input').fill('network');await student.locator('[data-chapter="network"]').click();await student.locator('.lab-copy-text').first().click();assert.equal(await student.evaluate(()=>navigator.clipboard.readText()),'ip -br addr');await screenshot(student,'lab-manual-dark');
   await student.setViewportSize({width:390,height:844});await inBounds(student,'.lab-manual-window');await screenshot(student,'lab-manual-mobile');await student.locator('[data-manual-close]').click();
@@ -252,7 +260,7 @@ try{
   await teacher.locator('[data-view="dash-assignments"]').click();await teacher.locator('#newAssignmentBtn').click();await teacher.locator('#modalAssignmentType').selectOption('lab_report');await teacher.locator('.lab-composer-preview').waitFor();assert.equal(await teacher.locator('.assignment-composer>.modal-content').evaluate(el=>getComputedStyle(el).display),'grid');await teacher.locator('#modalAssignmentName').fill('Browser-built hosting report '+Date.now());await teacher.locator('#modalAssignmentTask').fill('Test your app with {curl http://127.0.0.1:8000}.');
   await teacher.locator('#composer-tab-questions').click();await teacher.locator('#addQuestionBtn').click();await teacher.locator('.lab-section-editor').waitFor();
   await teacher.locator('.lab-section-editor select[name=type]').selectOption('procedure');await teacher.locator('.lab-section-editor textarea[name=question]').fill('Use {pwd} to check your project directory.');await teacher.locator('.lab-section-editor textarea[name=steps]').fill('Create the site directory.\nStart the server.\nCheck the response.');
-  await teacher.locator('.lab-section-editor input[type=file]').setInputFiles({name:'example.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=','base64')});await teacher.locator('.lab-section-preview img').waitFor({state:'visible'});await screenshot(teacher,'lab-report-editor-dark');
+  await teacher.locator('.lab-section-editor .lab-editor-image-tools input[type=file]').setInputFiles({name:'example.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=','base64')});await teacher.locator('.lab-section-preview img').waitFor({state:'visible'});await screenshot(teacher,'lab-report-editor-dark');
   await teacher.getByRole('button',{name:'Add section',exact:true}).click();await teacher.locator('.lab-section-editor').waitFor({state:'detached'});await teacher.locator('.lab-composer-preview [data-lab-copy="pwd"]').waitFor();
   await teacher.locator('[data-edit-report]').click();await teacher.locator('.lab-section-editor textarea[name=steps]').fill('Create the site directory.\nStart the server.\nCheck the response.\nRecord your results.');await teacher.getByRole('button',{name:'Save section',exact:true}).click();assert.equal(await teacher.locator('.lab-composer-preview .lab-report-check-row').count(),4);
   await teacher.locator('#addQuestionBtn').click();
@@ -262,7 +270,7 @@ try{
   const example='\nMulti\n\nLine\n\nText\n';
   await body.fill('Before the diagram.\nAfter the diagram.\n{'+example+'}');
   await body.evaluate(el=>{const at=el.value.indexOf('After');el.setSelectionRange(at,at);});
-  await editor.locator('input[type=file]').setInputFiles({
+  await editor.locator('.lab-editor-image-tools input[type=file]').setInputFiles({
     name:'positioned.png',mimeType:'image/png',
     buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=','base64'),
   });
@@ -304,6 +312,8 @@ try{
   const firstSubmission=student.waitForResponse(response=>response.url().endsWith('/api/quiz/submit'));
   await published.getByRole('button',{name:'Submit report'}).click();
   assert.equal((await firstSubmission).status(),200);
+  await published.getByText('Submitted',{exact:true}).waitFor();
+  await published.getByRole('button',{name:'Close for now'}).click();
   await published.waitFor({state:'detached'});
   const secondAnswer='I checked the service logs and then sent a request.';
   const secondHeaders={'X-User-Token':'agenda-second-student'};

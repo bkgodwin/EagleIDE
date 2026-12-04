@@ -12,7 +12,17 @@ connect. Refresh updates the catalog without reloading an open PVE console.
 Reports open directly from the Lab page and from the top right of the console
 toolbar.
 
-Reports float above the workspace with translucent backgrounds. Drag any
+The Lab Reports sidebar groups reports in the teacher's assignment folders.
+Teachers create, rename and move reports into folders in the class assignment
+library. Reports outside a folder remain directly accessible in the sidebar.
+Clicking a report opens a full-page document with a progress bar, instructions
+and response areas sized for desktop or tablet use. This works without connecting
+to a server, including labs using real hardware or offline software. Responses
+autosave. Switching reports or closing waits for pending saves and uploads.
+After submission, the completed report stays open for review and printing.
+Locked reports and reports with no remaining attempts open read-only.
+
+Reports opened inside a server session float above the workspace. Drag any
 non-interactive surface with a mouse, trackpad or one finger. Use two fingers
 to scroll the report page on touch screens. Focus the window and use arrow keys
 to move it, drag the bottom corner to resize, or use the square corner button
@@ -46,7 +56,8 @@ editing while a save is in progress, the response retains those newer edits and
 shows that they still need saving.
 
 Select **Lab report** in the assignment composer. Its student preview updates as
-you write. Add written-response, fill-in-the-blank, procedure, or text box
+you write. Add written-response, fill-in-the-blank, procedure, text box, image,
+video, or student image upload
 sections. Text boxes display instructions and illustrations without collecting
 an answer or adding points. Existing
 sections can be edited, deleted, and moved up. Accepted answers stay private.
@@ -72,6 +83,20 @@ image's original class with current student/staff access. Copying an image token
 into a different class does not grant access. Upload it in the destination class
 when preparing a separate class report. No auth token enters an image URL.
 
+Dedicated **Image** and **Video** items have their own upload/drop area,
+instructions and image description/video caption. Images use the existing
+JPEG/PNG limits. Video accepts MP4 or WebM up to 50 MB, with 20 videos / 250 MB
+per author. Videos play in the report with standard playback controls.
+
+**Student image upload** collects a graded image response. Students can drop a
+static JPEG, PNG, WebP or GIF or use **Upload image** (5 MB maximum). The uploaded
+image appears immediately, resumes with the draft and is retained with the
+submission. **Replace image** uploads a new immutable image. The server rejects
+other file types and images belonging to another student, assignment or question.
+Response storage is limited to 200 images / 100 MB per student/report, including
+replacements retained for submission history. Back up `.lab-report-uploads`
+alongside assignments and `.lab-report-media`.
+
 ## Grading
 
 In the teacher assignment’s **Submissions** tab, choose **Grade report by
@@ -80,6 +105,23 @@ with the selector or arrow buttons. Filter for responses that need grading,
 already graded responses, or students without a response. Award zero, half, or
 full credit in one click, or enter and save a custom score. **Grade report** on
 a student row opens their individual responses.
+
+The individual grading window uses the student's report layout, including all
+instructions, illustrations, videos and uploaded screenshots. Enter each
+question's score alongside its response; scores save through the existing
+revision-checked grading route.
+
+## Printing
+
+**Print report** beside the student submit button prints the current answers
+and uploaded images. It stays available after submission and when a report is
+locked. Teachers can print completed work from the individual grading window.
+**Print blank report** in teacher practice, the builder preview, or grading
+creates a paper worksheet with name/date fields, ruled writing areas,
+checkboxes and space to draw or attach image evidence. Images load before the
+print dialog opens. Video instructions remain on paper with a reminder to view
+the video in the digital report. The print document uses a white, formal layout
+independent of the application's theme.
 
 ## Lab Manual
 

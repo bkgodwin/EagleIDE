@@ -78,6 +78,7 @@ Required runtime components:
 |   `-- path-rewrite.mjs         Prefix rewriting for PVE documents, styles and console modules
 |-- lab_reports.py               Account-isolated autosave drafts for continuous lab reports
 |-- lab_report_media.py          Bounded private report illustrations and class-checked reads
+|-- lab_report_uploads.py        Private videos and student/question-bound response images
 |-- external_tools.py            Generic tool registration, class grants, scoped launch sessions, and workspace routes
 |-- tool_store.py                Bounded atomic private tool catalog and network policy
 |-- tool_storage.py              Account/tool SQLite profiles, quotas and atomic chunked saves
@@ -326,7 +327,12 @@ results, and a 4.5-second whole-request wait. Never poll or remount a live conso
 to update catalog status. Teacher class-rule drafts are session/class scoped;
 refresh and late saves must retain newer edits.
 
-Reports and the Lab Manual are nonmodal, movable, resizable windows with pointer
+Reports opened from the Eagle Lab sidebar fill the page, with folder navigation,
+completion progress, revision-checked autosave and print controls. They do not
+require a server session. Teacher-owned assignment folders supply the student
+report grouping through a membership-checked read-only catalog. Closed reports
+and exhausted attempts open read-only for review and printing. Console reports
+and the Lab Manual are nonmodal, movable, resizable windows with pointer
 capture for mouse and pen, an explicit touch gesture path, keyboard controls,
 visualViewport clamping, and minimization. The
 48px restore tiles and shared controls support touch, trackpad and mouse.
@@ -353,6 +359,26 @@ instead of putting tokens into image URLs. Full UI verification uses
 in `tests/test_lab_report_media.py`. The teacher assignment workspace reuses the
 revision-checked quiz scoring route for Lab Reports, with a roster view and
 progress filters for each written section. See `docs/EAGLE_LAB_UI.md` for workflows.
+
+Dedicated `image` and `video` items are display-only, like `text_box`: zero points,
+no response, no completion or grading count. `image_upload` is a graded response
+with an immutable private image ID. `lab_report_uploads.py` stores cleaned static
+image responses below `assignments/.lab-report-uploads/responses/`, bound to the
+assignment, account and question. Validate these bindings for drafts, practice
+and final submission; arbitrary IDs or another question's image are invalid.
+Teachers read only images referenced by the selected student's submission.
+Teacher practice uses its own account namespace. Current membership/authority
+is checked on every media read. Videos accept MP4/WebM signatures and MIME types,
+50 MB each, with 20 videos / 250 MB per author. Response images accept static
+JPEG/PNG/WebP/GIF, 5 MB / 25 million pixels, and are reencoded without metadata;
+200 images / 100 MB per account/report includes retained replacements. Preserve
+media for submission history; this feature does not age-delete uploads.
+The shared renderer supplies student, individual grading and print documents.
+Print loads all image evidence before opening the dialog; blank worksheets use
+writing lines, checkboxes and drawing space. The isolated browser walkthrough is
+`tests/lab_report_full_page_browser_checks.mjs`; set `EAGLE_LAB_PYTHON` and the
+existing Playwright/browser/screenshot variables. Without `EAGLE_LAB_TEST_URL`
+it starts and stops its own temporary `--lab` fixture. No live class is used.
 
 Authentication uses ephemeral in-memory token maps. Protected HTTP requests pass one of `X-Admin-Token`, `X-Teacher-Token`, or `X-User-Token`. Socket events carry the corresponding token in their payload and join role-specific rooms. Preserve authorization and class-ownership checks on every new route or event.
 

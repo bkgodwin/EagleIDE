@@ -116,7 +116,7 @@ def _clean_responses(assignment: dict, raw: object) -> list[dict]:
     questions = {
         str(item.get("id") or ""): item
         for item in ((assignment.get("quiz") or {}).get("questions") or [])
-        if isinstance(item, dict) and item.get("id") and item.get("type") != "text_box"
+        if isinstance(item, dict) and item.get("id") and item.get("type") not in {"text_box", "image", "video"}
     }
     if not isinstance(raw, list) or len(raw) > len(questions):
         raise ValueError("Invalid lab report responses")
@@ -144,7 +144,9 @@ def _clean_responses(assignment: dict, raw: object) -> list[dict]:
 
 def register(app, eagle, *, base_dir: Path):
     from lab_report_media import register as register_media
+    from lab_report_uploads import register as register_uploads
     register_media(app, eagle, base_dir=Path(base_dir).parent / '.lab-report-media')
+    images = register_uploads(app, eagle, Path(base_dir).parent / '.lab-report-uploads')
     store = LabReportDraftStore(base_dir)
 
     @app.after_request
@@ -160,11 +162,48 @@ def register(app, eagle, *, base_dir: Path):
         assignment = eagle._load_assignment(reference)
         if not assignment or assignment.get("assignmentType") != "lab_report":
             return None, None, (jsonify(ok=False, error="Lab report assignment not found"), 404)
+        if not (assignment.get("releasedAt") or assignment.get("active")):
+            return None, None, (jsonify(ok=False, error="Lab report assignment not found"), 404)
         email = str(student.get("email") or "").strip().lower()
         class_id = assignment.get("targetClassId")
         if not class_id or not eagle._user_in_class(eagle._find_user(email) or student, class_id):
             return None, None, (jsonify(ok=False, error="Lab report is not assigned to your class"), 403)
         return student, assignment, None
+
+    @app.get("/api/lab-reports/folders")
+    def student_report_folders():
+        import assignment_organization
+        student = eagle._require_user(request)
+        class_id = str(request.args.get("class_id") or "")
+        if not student or not eagle._user_in_class(eagle._find_user(student["email"]) or {}, class_id):
+            return jsonify(ok=False, error="Class membership required"), 403
+        with eagle._assignment_lock:
+            try:
+                catalog = assignment_organization._read(eagle, class_id)
+                reports = {a["id"] for a in eagle._list_assignments() if a.get("assignmentType") == "lab_report" and a.get("targetClassId") == class_id and (a.get("releasedAt") or a.get("active"))}
+                membership = {key: value for key, value in catalog["assignments"].items() if key in reports}
+                return jsonify(ok=True, folders=[f for f in catalog["folders"] if f["id"] in membership.values()], assignments=membership)
+            except (OSError, ValueError, TypeError):
+                return jsonify(ok=False, error="Report folders are temporarily unavailable"), 503
+
+    @app.get("/api/lab-reports/<assignment_id>/report")
+    def student_report(assignment_id):
+        student, assignment, error = assignment_for_student(assignment_id)
+        if error:
+            return error
+        quiz = copy.deepcopy(assignment.get("quiz") or {})
+        for question in quiz.get("questions", []):
+            question.pop("acceptedAnswers", None)
+            question.pop("correctAnswer", None)
+        email = student["email"].strip().lower()
+        submission = next((s for s in assignment.get("submissions", []) if s.get("email", "").lower() == email), {})
+        limit = eagle.assignment_workflow.attempt_limit(eagle, assignment, email, "quiz")
+        reason = eagle.assignment_workflow.submission_error(eagle, assignment, student)
+        if not reason and limit > 0 and submission.get("quizSubmissionCount", 0) >= limit:
+            reason = "Maximum report submissions reached"
+        return jsonify(ok=True, quiz=quiz, name=assignment.get("name"), task=assignment.get("task"),
+                       readOnly=bool(reason), readOnlyReason=reason or "", submittedAt=submission.get("submittedAt"),
+                       savedResponses=[{key: r.get(key) for key in ("questionId", "questionType", "answer")} for r in submission.get("quizResponses", [])])
 
     @app.get("/api/lab-reports/<assignment_id>/draft")
     def lab_report_draft_get(assignment_id):
@@ -195,6 +234,7 @@ def register(app, eagle, *, base_dir: Path):
             return jsonify(ok=False, error="A draft revision and responses are required"), 400
         try:
             responses = _clean_responses(assignment, data.get("responses"))
+            images.validate(assignment, student["email"], responses)
             saved = store.save(assignment["id"], student.get("email"), responses, data["revision"])
         except ValueError as exc:
             current = getattr(exc, "current", None)
@@ -249,6 +289,7 @@ def register(app, eagle, *, base_dir: Path):
                 if not isinstance(data, dict) or type(data.get("revision")) is not int:
                     return jsonify(ok=False, error="A draft revision and responses are required"), 400
                 responses = _clean_responses(assignment, data.get("responses"))
+                images.validate(assignment, account, responses)
                 saved = store.save(assignment["id"], account, responses, data["revision"])
                 return jsonify(ok=True, data=saved)
             except ValueError as exc:
