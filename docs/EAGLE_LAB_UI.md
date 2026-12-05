@@ -22,6 +22,19 @@ autosave. Switching reports or closing waits for pending saves and uploads.
 After submission, the completed report stays open for review and printing.
 Locked reports and reports with no remaining attempts open read-only.
 
+Report cards show a short description; the full instructions appear at the top
+of the opened report. **Reports** toggles the sidebar, which starts collapsed on
+phones. Its report list scrolls independently with **Lab Manual** at the bottom.
+The manual uses the same full-page reader and sidebar from the Lab page. Opening
+it from a report saves pending responses first. Escape collapses the sidebar.
+Full-page controls follow the visible viewport when a touch keyboard opens.
+
+**Print completed report** prints the answers currently shown. Teacher practice
+and grading also offer **Print blank report** with writing lines and image space.
+Both use portrait pages and bordered monospace command blocks, including when
+print backgrounds are disabled. Print controls appear only in the full-page
+report and grading interface.
+
 Reports opened inside a server session float above the workspace. Drag any
 non-interactive surface with a mouse, trackpad or one finger. Use two fingers
 to scroll the report page on touch screens. Focus the window and use arrow keys
@@ -31,6 +44,9 @@ the existing window and places it at the top right.
 Viewport/keyboard changes keep controls on screen. Close saves pending work;
 a failed save keeps the report open. Every procedure checkbox must be selected
 for credit. Server-side draft/final response validation and scoring still apply.
+The server toolbar groups **Lab Manual** with the report selector. Here the
+manual floats beside the console. The red **Return to Eagle Lab** button saves
+and closes the report and removes the console and manual.
 
 Highlighted report text copies to the clipboard on click or keyboard activation.
 If browser clipboard permission is unavailable, the copied text stays available
@@ -148,6 +164,9 @@ probe and a 15-second cache. A request waits at most 4.5 seconds for probes;
 unfinished nodes show checking or their previous status. Status is requested
 on demand rather than continuously polling. Console HTTP/WebSocket streaming,
 backpressure, PVE sandboxing, PINs, TLS and fresh authorization are unchanged.
+Once the class is known, reports and their folders load in parallel with status
+probes. A slow server check does not prevent opening coursework. Superseded
+class/account responses and report opens from a departed server are discarded.
 
 Illustrations load near the viewport with two parallel reads per window. Preview
 blobs are session scoped, limited to 12 images / 12 MB, and discarded on account

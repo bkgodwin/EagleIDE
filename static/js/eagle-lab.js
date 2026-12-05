@@ -101,6 +101,8 @@
   }
   async function loadLab() {
     const load=++state.labLoad, classId=state.classId;
+    // Coursework must not wait for the bounded PVE status probes.
+    const reports=classId?loadReports(load):null;
     const status=$('eagleLabStatus');
     if($('eagleLabRefreshBtn'))$('eagleLabRefreshBtn').disabled=true;
     if(status) status.textContent='Checking servers…';
@@ -111,14 +113,13 @@
       state.bootstrap=data;state.classId=data.class_id||state.classId;
       $('eagleLabPreview').hidden=!state.bootstrap.admin_preview;
       renderServers();
-      await loadReports();
+      if(!classId)await loadReports(load);
     } catch(error) {
       if(load!==state.labLoad)return;
       state.bootstrap=null;
       if(status) status.textContent=error.message;
       if($('eagleLabServerGrid')) $('eagleLabServerGrid').innerHTML=`<div class="eagle-lab-empty">${esc(error.message)}</div>`;
-      if($('eagleLabReportList')) $('eagleLabReportList').innerHTML='<div class="eagle-lab-empty">No lab reports available.</div>';
-    } finally {if(load===state.labLoad&&$('eagleLabRefreshBtn'))$('eagleLabRefreshBtn').disabled=false;}
+    } finally {await reports;if(load===state.labLoad&&$('eagleLabRefreshBtn'))$('eagleLabRefreshBtn').disabled=false;}
   }
   function renderServers() {
     const servers=state.bootstrap?.servers || [], query=state.search.trim().toLowerCase();
@@ -133,32 +134,74 @@
         <div class="eagle-lab-card-action"><span>${server.teacher_reserved ? 'Reserved for teacher' : 'Server details &amp; connect'}</span><span>→</span></div>
       </button>`).join('') || `<div class="eagle-lab-empty">${esc(hoursMessage || 'No matching servers are available for this class.')}</div>`;
   }
-  async function loadReports() {
+  async function loadReports(load=state.labLoad) {
     const ctx=context(),classId=state.classId;
+    const current=()=>load===state.labLoad&&classId===state.classId;
     if((!ctx.USER_TOKEN&&!ctx.TEACHER_TOKEN) || ctx.ADMIN_TOKEN) {state.assignments=[];renderReports();return;}
     try {
       const teacher = ctx.TEACHER_TOKEN && !ctx.currentTeacher?.is_coteacher;
-      const result=await api(teacher ? `/api/lab-reports/teacher?class_id=${encodeURIComponent(classId)}` : '/api/assignments');
-      if(classId!==state.classId)return;
+      const [reportResult,folderResult]=await Promise.allSettled([
+        api(teacher ? `/api/lab-reports/teacher?class_id=${encodeURIComponent(classId)}` : '/api/assignments'),
+        api(teacher?`/api/assignments/folders?classId=${encodeURIComponent(classId)}`:`/api/lab-reports/folders?class_id=${encodeURIComponent(classId)}`),
+      ]);
+      if(!current())return;
+      if(reportResult.status==='rejected')throw reportResult.reason;
+      const result=reportResult.value;
       const list=Array.isArray(result.assignments) ? result.assignments : [];
       state.assignments=list.filter(item=>item.assignmentType==='lab_report' && (!state.classId || item.targetClassId===state.classId));
-      try {
-        const folders=await api(teacher?`/api/assignments/folders?classId=${encodeURIComponent(classId)}`:`/api/lab-reports/folders?class_id=${encodeURIComponent(classId)}`);
-        if(classId!==state.classId)return;
-        state.reportFolders=folders;
-      } catch { state.reportFolders=null; }
-    } catch { if(classId!==state.classId)return;state.assignments=[]; }
+      state.reportFolders=folderResult.status==='fulfilled'?folderResult.value:null;
+    } catch { if(!current())return;state.assignments=[];state.reportFolders=null; }
     renderReports();
   }
   function reportLinks(activeId='') {
     const catalog=state.reportFolders||{},groups=catalog.folders||[],membership=catalog.assignments||{};
-    const cards=items=>items.map(item=>`<button class="eagle-lab-report-card" type="button" data-lab-report="${esc(item.id)}" ${item.id===activeId?'aria-current="page"':''}><strong>${esc(item.name)}</strong><span>${item.studentSubmissionSummary?.submittedAt?'Submitted':'Autosaves while you work'}</span></button>`).join('');
+    const description=item=>String(item.task||'').replace(/!\[[^\]]*\]\(lab-(?:image|video):[^)]+\)/g,'').replace(/[{}]/g,'').replace(/\s+/g,' ').trim().slice(0,180);
+    const cards=items=>items.map(item=>`<button class="eagle-lab-report-card" type="button" data-lab-report="${esc(item.id)}" ${item.id===activeId?'aria-current="page"':''}><strong>${esc(item.name)}</strong><span class="eagle-lab-report-excerpt">${esc(description(item))}</span></button>`).join('');
     return groups.map(folder=>{const items=state.assignments.filter(a=>membership[a.id]===folder.id);return items.length?`<details class="lab-report-folder" open><summary>${esc(folder.name)} <span>${items.length}</span></summary>${cards(items)}</details>`:'';}).join('')+cards(state.assignments.filter(a=>!groups.some(f=>f.id===membership[a.id])))||'<div class="eagle-lab-empty">No lab reports for this class.</div>';
   }
   function renderReports() {
     const workspaceSelect=state.workspace?.root.querySelector('[data-workspace-report]');
     if(workspaceSelect){const previous=workspaceSelect.value;workspaceSelect.innerHTML='<option value="">Choose lab report</option>'+state.assignments.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');workspaceSelect.value=previous;}
     $('eagleLabReportList').innerHTML=reportLinks();
+  }
+  function reportNavigation(activeId='',manual=false) {
+    return `<aside class="lab-report-navigation" id="labReportNavigation"><div class="lab-report-navigation-top"><button class="btn secondary" data-report-back type="button">← Eagle Lab</button><button class="btn secondary" data-report-nav-toggle type="button" aria-label="Hide report sidebar" aria-controls="labReportNavigation">✕</button></div><h2>Lab Reports</h2><nav aria-label="Lab reports">${reportLinks(activeId)}</nav><button class="eagle-lab-manual-card" data-report-manual type="button" ${manual?'aria-current="page"':''}><span aria-hidden="true">⌘</span><strong>Lab Manual</strong><span>Commands &amp; reference →</span></button></aside>`;
+  }
+  function attachReportNavigation(root) {
+    const sidebar=root.querySelector('.lab-report-navigation');
+    if(!sidebar)return;
+    const media=window.matchMedia?.('(max-width: 760px)');
+    const update=()=>{
+      const collapsed=state.reportNavCollapsed??media?.matches??false;
+      root.classList.toggle('is-navigation-collapsed',collapsed);
+      sidebar.inert=collapsed;
+      sidebar.setAttribute('aria-hidden',String(collapsed));
+      root.querySelectorAll('[data-report-nav-toggle]').forEach(button=>button.setAttribute('aria-expanded',String(!collapsed)));
+    };
+    root.querySelectorAll('[data-report-nav-toggle]').forEach(button=>button.onclick=()=>{
+      state.reportNavCollapsed=!root.classList.contains('is-navigation-collapsed');update();
+      if(state.reportNavCollapsed)root.querySelector('header [data-report-nav-toggle]')?.focus();
+    });
+    sidebar.addEventListener('click',event=>{
+      const report=event.target.closest('[data-lab-report]');
+      if(report)openReportById(report.dataset.labReport);
+      if(event.target.closest('[data-report-manual]'))openManual();
+    });
+    root.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&!root.classList.contains('is-navigation-collapsed')){
+        state.reportNavCollapsed=true;update();root.querySelector('header [data-report-nav-toggle]')?.focus();
+      }
+    });
+    media?.addEventListener('change',update);
+    update();
+    return ()=>media?.removeEventListener('change',update);
+  }
+  async function openManual() {
+    if(state.reportOpening)return;
+    const fullPage=!state.workspace,original=sessionKey();
+    if(fullPage&&state.report?.root.isConnected&&!await state.report.close())return;
+    if(original!==sessionKey())return;
+    window.LabManual?.open({fullPage,navigation:reportNavigation('',true),attachNavigation:attachReportNavigation,topRightOffset:()=> (state.workspace?.root.querySelector('.eagle-lab-workspace-toolbar')?.getBoundingClientRect().bottom||0)+8});
   }
   async function openServer(serverId) {
     const server=(state.bootstrap?.servers||[]).find(item=>item.id===serverId); if(!server) return;
@@ -211,13 +254,13 @@
     const root=document.createElement('section'),frameName='eagle-pve-'+server.id+'-'+Date.now();
     root.className='eagle-lab-workspace';root.setAttribute('aria-label','PVE management workspace');
     const sandbox='allow-scripts allow-forms allow-downloads allow-modals allow-popups allow-pointer-lock'+(launch.transport==='path'?'':' allow-same-origin');
-    root.innerHTML=`<header class="eagle-lab-workspace-toolbar"><button class="btn secondary" data-workspace-manual type="button">Lab Manual</button><button class="btn secondary" data-workspace-exit type="button">← Eagle Lab</button><strong>${esc(server.hostname)}</strong>${credentials?'<button class="btn secondary" data-workspace-credentials type="button">Credentials</button>':''}<button class="btn secondary" data-workspace-clipboard type="button">Clipboard controls</button><div class="eagle-lab-workspace-reports"><select data-workspace-report aria-label="Lab report"><option value="">Choose lab report</option>${state.assignments.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('')}</select><button class="btn secondary" data-workspace-open-report type="button">Open report</button></div></header>
+    root.innerHTML=`<header class="eagle-lab-workspace-toolbar"><button class="btn eagle-lab-exit" data-workspace-exit type="button">← Return to Eagle Lab</button><strong>${esc(server.hostname)}</strong>${credentials?'<button class="btn secondary" data-workspace-credentials type="button">Credentials</button>':''}<button class="btn secondary" data-workspace-clipboard type="button">Clipboard controls</button><div class="eagle-lab-workspace-reports"><button class="btn secondary" data-workspace-manual type="button">Lab Manual</button><select data-workspace-report aria-label="Lab report"><option value="">Choose lab report</option>${state.assignments.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('')}</select><button class="btn secondary" data-workspace-open-report type="button">Open report</button></div></header>
       <iframe name="${esc(frameName)}" title="${esc(server.hostname)} management interface" sandbox="${sandbox}" allow="clipboard-read *; clipboard-write *; fullscreen *" allowfullscreen referrerpolicy="no-referrer"></iframe>`;
     document.body.append(root);
     state.workspace={root,serverId:server.id,session:originalSession,transport:launch.transport,clipboardOrigin:launch.transport==='path'?'null':new URL(launch.url).origin,clipboardKey:launch.clipboard_key,clipboardTimes:[],clipboardWindows:new Set()};
     attachWorkspaceClipboardToggle(state.workspace);
-    root.querySelector('[data-workspace-manual]').onclick=()=>window.LabManual?.open();
-    root.querySelector('[data-workspace-exit]').onclick=()=>closeWorkspace();
+    root.querySelector('[data-workspace-manual]').onclick=openManual;
+    root.querySelector('[data-workspace-exit]').onclick=async()=>{if(state.report&&!await state.report.close())return;window.LabManual?.close();closeWorkspace();};
     root.querySelector('[data-workspace-credentials]')?.addEventListener('click',()=>{
       const panel=document.createElement('div');panel.className='modal glass-modal';panel.style.display='flex';
       panel.innerHTML=`<section class="modal-content eagle-lab-credentials"><h3>${esc(server.hostname)}</h3><p>Username: <code>${esc(credentials.username)}</code></p><p>Password: <code data-password>••••••••</code></p><button class="btn secondary" data-reveal-password type="button">Reveal password</button><button class="btn secondary" data-copy-password type="button">Copy password</button><button class="btn secondary" data-close-credentials type="button">Close</button></section>`;
@@ -371,6 +414,7 @@
   function reportResponses(questions, root, partial=true){const responses=[],missing=[];questions.forEach((question,index)=>{if(['text_box','image','video'].includes(question.type))return;let answer;if(question.type==='procedure'){answer=(question.steps||[]).map((_,step)=>!!root.querySelector(`[data-report-question="${CSS.escape(question.id)}"][data-step="${step}"]`)?.checked);if(!partial&&!answer.every(Boolean))missing.push(index+1);}else{answer=root.querySelector(`[data-report-question="${CSS.escape(question.id)}"]`)?.value||'';if(!partial&&!answer.trim())missing.push(index+1);}responses.push({questionId:question.id,questionType:question.type,answer});});return{responses,missing};}
   async function openReportById(assignmentId, assignmentHint=null){
     const reportSession=sessionKey();
+    const openingWorkspace=state.workspace,openingClass=state.classId;
     if(state.reportOpening)return;
     if (state.report?.root.isConnected && state.report.assignmentId === assignmentId) {
       state.report.restore();
@@ -387,27 +431,29 @@
       const [quizData,draft] = teacherPreview
         ? await api(draftUrl).then(data => { assignment.name=data.name; assignment.task=data.task; return [data,data.draft]; })
         : await Promise.all([api(`/api/lab-reports/${encodeURIComponent(assignmentId)}/report`),api(draftUrl)]);
-      if(reportSession!==sessionKey())return;
+      if(reportSession!==sessionKey()||openingWorkspace!==state.workspace||openingClass!==state.classId)return;
       assignment.name=quizData.name||assignment.name;assignment.task=quizData.task??assignment.task;
       let readOnly=!!quizData.readOnly;
       const questions=quizData.quiz?.questions||[], saved=Object.fromEntries((quizData.savedResponses||[]).map(item=>[item.questionId,item.answer])), drafted=Object.fromEntries((draft.responses||[]).map(item=>[item.questionId,item.answer]));
       const answers={...saved,...drafted},overlay=document.createElement('div');overlay.className='lab-report-overlay';
       const content=window.LabReportContent, prose=value=>content?.render(value)||`<div class="lab-report-prose">${esc(value)}</div>`;
       overlay.className='lab-report-overlay'+(fullPage?' lab-report-fullscreen':'');
-      overlay.innerHTML=`${fullPage?`<aside class="lab-report-navigation"><button class="btn secondary" data-report-back type="button">← Eagle Lab</button><h2>Lab Reports</h2><nav aria-label="Lab reports">${reportLinks(assignmentId)}</nav></aside>`:''}
+      overlay.innerHTML=`${fullPage?reportNavigation(assignmentId):''}
         <section class="lab-report-window ${fullPage?'lab-report-document':'has-report-drag'}" role="${fullPage?'region':'dialog'}" tabindex="0" aria-label="${esc(assignment.name)}">
           <header><div><span class="lab-report-eyebrow">LAB REPORT · ${teacherPreview?'TEACHER PRACTICE':'AUTOSAVE'}</span><h2>${esc(assignment.name)}</h2><span class="lab-report-save-state" role="status">${esc(readOnly?quizData.readOnlyReason||'Submitted report':draft.updated_at?'Draft restored':'Ready')}</span></div>
-          <div class="lab-report-window-tools"><button class="btn secondary" data-report-close type="button" aria-label="Close report">✕</button>${fullPage?'':'<button class="btn secondary lab-report-minimize" data-float-minimize type="button" aria-label="Minimize report" title="Minimize report" aria-expanded="true"><span aria-hidden="true">▤</span></button>'}</div></header>
+          <div class="lab-report-window-tools">${fullPage?'<button class="btn secondary lab-report-nav-toggle" data-report-nav-toggle type="button" aria-label="Toggle report sidebar" aria-controls="labReportNavigation">☰ <span>Reports</span></button>':''}<button class="btn secondary" data-report-close type="button" aria-label="Close report">✕</button>${fullPage?'':'<button class="btn secondary lab-report-minimize" data-float-minimize type="button" aria-label="Minimize report" title="Minimize report" aria-expanded="true"><span aria-hidden="true">▤</span></button>'}</div></header>
           <div class="lab-report-progress"><span data-report-progress-text></span><progress max="100" value="0" aria-label="Report completion"></progress></div>
           <div class="lab-report-page">${fullPage?'':'<p class="lab-report-hint">Drag to move. On touch screens, use two fingers to scroll.</p>'}<div class="lab-report-description">${prose(assignment.task||'')}</div>${content.sections(questions,{answers,readOnly})}</div>
-          <div class="lab-report-actions"><p data-report-status role="status"></p><span data-copy-status role="status" aria-live="polite"></span><button class="btn secondary" data-report-close type="button">Close for now</button>${teacherPreview?'<button class="btn secondary" type="button" data-report-print="blank">Print blank report</button>':''}<button class="btn secondary" type="button" data-report-print="">Print report</button>${teacherPreview?'<button class="btn secondary" data-report-reset type="button">Reset my practice</button>':readOnly?'':'<button class="btn run" data-report-submit type="button">Submit report</button>'}</div>
+          <div class="lab-report-actions"><p data-report-status role="status"></p><span data-copy-status role="status" aria-live="polite"></span><button class="btn secondary" data-report-close type="button">Close for now</button>${fullPage?`${teacherPreview?'<button class="btn secondary" type="button" data-report-print="blank">Print blank report</button>':''}<button class="btn secondary" type="button" data-report-print="">Print completed report</button>`:''}${teacherPreview?'<button class="btn secondary" data-report-reset type="button">Reset my practice</button>':readOnly?'':'<button class="btn run" data-report-submit type="button">Submit report</button>'}</div>
           ${fullPage?'':`<button type="button" class="lab-report-resize" data-float-resize aria-label="Resize report with arrow keys" title="Drag or use arrow keys to resize">◢</button><button type="button" class="lab-report-restore" data-float-restore aria-label="Restore ${esc(assignment.name)}" title="Restore report"><span aria-hidden="true">▤</span></button>`}
         </section>`;
       const panel=overlay.querySelector('.lab-report-window'),progress=overlay.querySelector('.lab-report-progress');
-      overlay.querySelector('.lab-report-navigation')?.addEventListener('click',async event=>{const link=event.target.closest('[data-lab-report]');if(link)await openReportById(link.dataset.labReport);});
+      if(fullPage)window.LabManual?.close();
+      const disposeNavigation=attachReportNavigation(overlay);
       document.body.append(overlay);let revision=Number(draft.revision||0),timer=null,saveChain=Promise.resolve(),conflicted=false;const saveState=overlay.querySelector('.lab-report-save-state');
+      const disposeDocument=fullPage?content.documentView(overlay):null;
       const disposeContent=content?.mount(overlay,{assignmentId,student:!teacherPreview,teacherPreview,uploads:!readOnly}),floating=!fullPage&&content?.floating(overlay,{topRightOffset:()=> (state.workspace?.root.querySelector('.eagle-lab-workspace-toolbar')?.getBoundingClientRect().bottom || 0) + 8});
-      const dispose=()=>{clearTimeout(timer);disposeContent?.();floating?.dispose?.();overlay.remove();};
+      const dispose=()=>{clearTimeout(timer);disposeContent?.();disposeNavigation?.();disposeDocument?.();floating?.dispose?.();overlay.remove();};
       let savedOkay=true,submitting=false,editVersion=0,savedVersion=0;
       const conflictMessage = teacherPreview ? 'Practice changed in another session. Reset my practice starts again.'
         : 'Draft changed in another session. You can submit the answers shown here.';
@@ -505,7 +551,7 @@
         submitting=false;readOnly=true;savedOkay=true;savedVersion=editVersion;
         overlay.querySelectorAll('textarea,input,[data-upload-image]').forEach(field=>field.disabled=true);
         submitButton.remove();
-        saveState.textContent='Submitted';submitStatus.textContent='Lab report submitted. You can print your completed report below.';
+        saveState.textContent='Submitted';submitStatus.textContent=fullPage?'Lab report submitted. You can print your completed report below.':'Lab report submitted. Open it from Eagle Lab to print your completed report.';
         await loadReports();
       };
       const resetButton = overlay.querySelector('[data-report-reset]');
@@ -587,9 +633,9 @@
     });
     window.addEventListener('eagle-context-updated',()=>{if(state.workspace&&state.workspace.session!==sessionKey())closeWorkspace(false);if(state.detail&&state.detail.session!==sessionKey()){state.detail.root.remove();state.detail=null;}document.querySelectorAll('.eagle-lab-credentials').forEach(item=>item.closest('.modal')?.remove());});
     [$('wikiViewBtn'),$('wikiHomeBtn'),$('ideViewBtn'),$('networkViewBtn'),$('eagleLabViewBtn')].forEach(button=>button?.addEventListener('click',()=>closeWorkspace()));
-    window.addEventListener('popstate',()=>closeWorkspace());
+    window.addEventListener('popstate',()=>{closeWorkspace();state.report?.close?.();window.LabManual?.close();});
     window.addEventListener('beforeunload',event=>{if(state.report?.dirty?.()){event.preventDefault();event.returnValue='';}});
-    $('eagleLabManualBtn')?.addEventListener('click',()=>window.LabManual?.open());$('eagleLabManualCard')?.addEventListener('click',()=>window.LabManual?.open());$('eagleLabViewBtn')?.addEventListener('click',()=>show());$('eagleLabClassSelect')?.addEventListener('change',event=>{state.classId=event.target.value;loadLab();});$('eagleLabSearch')?.addEventListener('input',event=>{state.search=event.target.value;renderServers();});$('eagleLabRefreshBtn')?.addEventListener('click',loadLab);$('eagleLabServerGrid')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-server]');if(card)openServer(card.dataset.labServer);});$('eagleLabReportList')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-report]');if(card)openReportById(card.dataset.labReport,state.assignments.find(item=>item.id===card.dataset.labReport));});
+    $('eagleLabManualBtn')?.addEventListener('click',openManual);$('eagleLabManualCard')?.addEventListener('click',openManual);$('eagleLabViewBtn')?.addEventListener('click',()=>show());$('eagleLabClassSelect')?.addEventListener('change',event=>{state.classId=event.target.value;loadLab();});$('eagleLabSearch')?.addEventListener('input',event=>{state.search=event.target.value;renderServers();});$('eagleLabRefreshBtn')?.addEventListener('click',loadLab);$('eagleLabServerGrid')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-server]');if(card)openServer(card.dataset.labServer);});$('eagleLabReportList')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-report]');if(card)openReportById(card.dataset.labReport,state.assignments.find(item=>item.id===card.dataset.labReport));});
     $('eagleLabServerForm')?.addEventListener('submit',saveAdminServer);$('eagleLabServerEnrollBtn')?.addEventListener('click',()=>openAdminEditor());
     $('eagleLabServerCancelBtn')?.addEventListener('click',closeAdminEditor);$('eagleLabServerDialogClose')?.addEventListener('click',closeAdminEditor);
     $('eagleLabServerDialog')?.addEventListener('cancel',event=>{event.preventDefault();closeAdminEditor();});

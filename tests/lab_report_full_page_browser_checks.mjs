@@ -35,8 +35,11 @@ async function printPreview(page,button,name){
   await button.click();await page.waitForFunction(()=>window.__printed);
   await page.emulateMedia({media:'print'});
   assert.equal(await page.locator('.lab-print-sheet').isVisible(),true);
+  assert.equal(await page.locator('.lab-print-sheet').evaluate(el=>getComputedStyle(el).page),'eagle-lab-report');
+  const command=page.locator('.lab-print-sheet .lab-copy-text').first();
+  if(await command.count())assert.ok(await command.evaluate(el=>parseFloat(getComputedStyle(el).borderLeftWidth)>=3),'Copyable commands retain a visible border without print backgrounds');
   await screenshot(page,name);
-  if(output)await page.pdf({path:join(output,name+'.pdf'),printBackground:false});
+  if(output)await page.pdf({path:join(output,name+'.pdf'),printBackground:false,preferCSSPageSize:true});
   await page.emulateMedia({media:'screen'});
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
 }
@@ -73,8 +76,8 @@ try{
   }
   builderItems[0].id='diagram';builderItems[1].id='video';
   const result=await tc.request.post(base+'/api/assignments/create',{headers:teacherHeaders,data:{
-    name:'Hardware investigation',task:'Investigate the physical network. Record your evidence and explain your measurements.',classId:'agenda-class',assignmentType:'lab_report',allowSubmissionAnyTime:true,
-    quiz:{questions:[{id:'intro',type:'text_box',question:'Equipment: router, switch, workstation. Disconnect power before changing cables.'},...builderItems,
+    name:'Hardware investigation',task:'Investigate the physical network. Record your evidence and explain your measurements. Compare the link lights, addresses and service ports before drawing your conclusions. Use {hostname} and {ip -br addr}. Save your findings for the next lesson.',classId:'agenda-class',assignmentType:'lab_report',allowSubmissionAnyTime:true,
+    quiz:{questions:[{id:'intro',type:'text_box',question:'Equipment: router, switch, workstation. Disconnect power before changing cables.\nCommands to record:\n{hostname\nip -br addr\nss -lnt}'},...builderItems,
       {id:'notes',type:'written',question:'Describe the connection and your observations.','points':6},
       {id:'port',type:'fill_blank',question:'What port did you test?',acceptedAnswers:['8000'],points:2},
       {id:'steps',type:'procedure',question:'Verify the physical setup.',steps:['Connect the cable.','Check the link lights.'],points:2},
@@ -88,6 +91,27 @@ try{
   await student.locator('#eagleLabReportList details summary').filter({hasText:'Hardware labs'}).waitFor();
   await student.locator(`#eagleLabReportList [data-lab-report="${report.id}"]`).click();
   const form=student.locator('.lab-report-fullscreen');await form.waitFor();
+  assert.match(await form.locator('.lab-report-description').innerText(),/Save your findings for the next lesson/);
+  const excerpt=await form.locator(`[data-lab-report="${report.id}"] .eagle-lab-report-excerpt`).innerText();
+  assert.ok(excerpt.startsWith('Investigate the physical network.')&&excerpt.length<=180);
+  assert.doesNotMatch(excerpt,/Autosaves while you work/);
+  const toggle=form.getByRole('button',{name:'Toggle report sidebar'});
+  await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  assert.equal(await form.locator('.lab-report-navigation').evaluate(el=>el.inert),true);
+  await toggle.click();await student.keyboard.press('Escape');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  await toggle.click();
+  await form.locator('[data-report-question=notes]').fill('Draft retained when opening the manual.');
+  await form.locator('[data-report-manual]').click();
+  const manual=student.locator('.lab-manual-overlay.lab-report-fullscreen');await manual.waitFor();
+  assert.equal(await student.locator('.lab-report-fullscreen').count(),1);
+  assert.equal(await manual.locator('[data-float-minimize]').count(),0);
+  assert.equal(await manual.locator('.lab-report-navigation > :last-child').getAttribute('data-report-manual'),'');
+  await manual.locator('.lab-manual-search input').fill('network');
+  await manual.locator('[data-chapter=network]').click();
+  await screenshot(student,'manual-full-page');
+  await manual.locator(`[data-lab-report="${report.id}"]`).click();await form.waitFor();
+  assert.equal(await form.locator('[data-report-question=notes]').inputValue(),'Draft retained when opening the manual.');
   assert.equal(await form.locator('[data-float-minimize]').count(),0);
   assert.equal(await form.locator('[data-report-question]').count(),5); // two checklist steps
   await form.locator('[data-report-image] img').waitFor({state:'visible'});
@@ -110,17 +134,26 @@ try{
     await screenshot(student,'report-full-page-'+(light?'light':'dark'));
   }
   await student.setViewportSize({width:390,height:844});
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true'); // explicit preference survives resizing
+  await form.getByRole('button',{name:'Hide report sidebar'}).click();
   assert.equal(await form.evaluate(el=>el.scrollWidth<=innerWidth),true);
   const panel=await form.locator('.lab-report-window').boundingBox();assert.ok(panel.y>=0&&panel.y+panel.height<=845);
   await screenshot(student,'report-full-page-mobile');await student.setViewportSize({width:1500,height:1000});
   await form.getByRole('button',{name:'Close for now'}).click();await form.waitFor({state:'detached'});
+  let releaseStatus;
+  const statusGate=new Promise(resolve=>releaseStatus=resolve);
+  await student.route('**/api/eagle-lab/bootstrap*',async route=>{await statusGate;await route.continue();});
+  const refreshedReports=student.waitForResponse(response=>response.url()===base+'/api/assignments');
+  await student.locator('#eagleLabRefreshBtn').click();await refreshedReports;
   await student.locator(`#eagleLabReportList [data-lab-report="${report.id}"]`).click();
+  await form.waitFor();assert.equal(await student.locator('#eagleLabRefreshBtn').isDisabled(),true,'Reports open while server probes are pending');
+  releaseStatus();await student.waitForFunction(()=>!document.querySelector('#eagleLabRefreshBtn').disabled);await student.unroute('**/api/eagle-lab/bootstrap*');
   assert.match(await form.locator('[data-report-question=notes]').inputValue(),/link light/);
   await form.locator('[data-response-image]').scrollIntoViewIfNeeded();
   await form.locator('[data-response-image] img').waitFor({state:'visible'});
   await form.getByRole('button',{name:'Submit report',exact:true}).click();
   await form.getByText('Submitted',{exact:true}).waitFor();
-  await printPreview(student,form.getByRole('button',{name:'Print report',exact:true}),'report-completed-print');
+  await printPreview(student,form.getByRole('button',{name:'Print completed report',exact:true}),'report-completed-print');
   await form.getByRole('button',{name:'Close for now'}).click();
   await tc.request.post(base+'/api/assignments/update',{headers:teacherHeaders,data:{assignmentId:report.id,active:false}});
   await student.locator('#eagleLabRefreshBtn').click();

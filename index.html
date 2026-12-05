@@ -45,7 +45,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/javascript.min.js" integrity="sha384-44q2s9jxk8W5N9gAB0yn7UYLi9E2oVw8eHyaTZLkDS3WuZM/AttkAiVj6JoZuGS4" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/xml.min.js" integrity="sha384-jgkY4GMNWfQcLLIoP1vg3FWXflDrRhcSXGBW6ONIWC2SOIv5H1Pa57sXs+aomCuZ" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/css.min.js" integrity="sha384-EO/jSdjpPTVnKfaKudbmOTZBYv471ACLOeLdy0zhCEJrQAtjgUSCbn/Cc+9QWjIx" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/css/main.css?v=20261119-lab-quality">
+  <link rel="stylesheet" href="/static/css/main.css?v=20261205-lab-polish">
 </head>
 <body class="wiki-mode">
     <div class="app-shell">
@@ -811,7 +811,7 @@
 
   <main class="eagle-lab-view" id="eagleLabView" aria-label="Eagle Lab">
     <header class="eagle-lab-header">
-      <div class="eagle-lab-name">Eagle Lab</div>
+      <div class="eagle-lab-intro"><h1 class="eagle-lab-name">Eagle Lab</h1><p>Your hands-on workspace for servers, Linux and self hosting. Connect to your class servers, follow lab reports and document what you discover.</p></div>
       <div class="eagle-lab-controls">
         <label for="eagleLabClassSelect">Class<select id="eagleLabClassSelect"></select></label>
         <label class="eagle-lab-search"><span class="sr-only">Search servers</span><span aria-hidden="true">⌕</span><input id="eagleLabSearch" type="search" placeholder="Search servers" autocomplete="off"></label>
@@ -822,12 +822,12 @@
     <div class="eagle-lab-preview" id="eagleLabPreview" hidden>Administrator preview: Eagle Lab is currently disabled for other users.</div>
     <div class="eagle-lab-layout">
       <section class="eagle-lab-servers" aria-labelledby="eagleLabServersHeading">
-        <div class="eagle-lab-section-heading"><h1 id="eagleLabServersHeading">Servers</h1><span id="eagleLabStatus" role="status">Loading…</span></div>
+        <div class="eagle-lab-section-heading"><h2 id="eagleLabServersHeading">Servers</h2><span id="eagleLabStatus" role="status">Loading…</span></div>
         <div class="eagle-lab-server-grid" id="eagleLabServerGrid"></div>
       </section>
       <aside class="eagle-lab-reports" aria-labelledby="eagleLabReportsHeading">
         <div class="eagle-lab-section-heading"><h2 id="eagleLabReportsHeading">Lab Reports</h2></div>
-        <p class="eagle-lab-section-help">Open a full-page report for hardware or offline labs. Your responses save automatically. Reports also open beside your server console.</p><div id="eagleLabReportList"></div>
+        <div id="eagleLabReportList"></div>
         <button class="eagle-lab-manual-card" id="eagleLabManualCard" type="button"><span aria-hidden="true">⌘</span><strong>Lab Manual</strong><span>Commands, networking &amp; hosting guides →</span></button>
       </aside>
     </div>
@@ -2545,7 +2545,7 @@
 
   <script src="/static/js/app.js"></script>
   <script src="/static/js/connection.js?v=20261011-files-5"></script>
-  <script src="/static/js/feature-loader.js?v=20261119-lab-quality"></script>
+  <script src="/static/js/feature-loader.js?v=20261205-lab-polish"></script>
   <script src="/static/js/ui/modal.js"></script>
   <script src="/static/js/lazy-libs.js?v=20261021-security-1"></script>
   <script src="/static/js/layout.js?v=20261011-files-5"></script>

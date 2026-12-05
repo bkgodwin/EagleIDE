@@ -84,8 +84,22 @@ function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexp
   sandbox.window.LabReportContent.mount = () => {};
   sandbox.window.LabReportContent.floating = () => {};
   vm.runInNewContext(lab, sandbox);
-  return { api: sandbox.window.EagleLab, overlay, field, status, events, closeButtons, submit, submitStatus, ctx, windowEvents, sent };
+  return { api: sandbox.window.EagleLab, overlay, field, status, events, closeButtons, submit, submitStatus, ctx, windowEvents, sent, sandbox };
 }
+
+for (const changed of ['classId','workspace']) test(`a delayed report does not reopen after its ${changed} changes`,async()=>{
+  const fixture=reportFixture(async()=>{});
+  const original=fixture.sandbox.fetch;
+  let release;
+  const gate=new Promise(resolve=>release=resolve);
+  fixture.sandbox.fetch=async(url,options)=>{if(url.endsWith('/report'))await gate;return original(url,options);};
+  const opening=fixture.api.openReportById('assignment',{name:'Old report'});
+  await Promise.resolve();
+  fixture.api.getState()[changed]=changed==='classId'?'another-class':{root:{isConnected:true}};
+  release();await opening;
+  assert.equal(fixture.overlay.isConnected,false);
+  assert.equal(fixture.api.getState().report,null);
+});
 
 test('failed autosave keeps report edits and the report window open', async () => {
   const fixture = reportFixture(async () => { throw new Error('Offline'); });
@@ -96,6 +110,17 @@ test('failed autosave keeps report edits and the report window open', async () =
   assert.equal(fixture.overlay.isConnected, true);
   assert.equal(fixture.field.value, 'My observation');
   assert.equal(fixture.status.textContent, 'Offline');
+});
+
+test('closing a floating console report releases its window without full-page cleanup',async()=>{
+  const fixture=reportFixture(async()=>{});
+  fixture.api.getState().workspace={root:{querySelector:()=>null}};
+  fixture.field.querySelector=()=>null;
+  await fixture.api.openReportById('assignment',{name:'Console report'});
+  assert.doesNotMatch(fixture.overlay.className,/lab-report-fullscreen/);
+  assert.equal(await fixture.api.getState().report.close(),true);
+  assert.equal(fixture.overlay.isConnected,false);
+  assert.equal(fixture.api.getState().report,null);
 });
 
 test('edits made during a draft write remain dirty and closing saves the newest text', async () => {

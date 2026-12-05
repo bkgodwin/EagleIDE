@@ -20,13 +20,19 @@ async function inBounds(page,selector){
   },selector);
 }
 async function touchDrag(page, locator, dx, dy) {
+  // Let the compositor publish a newly opened or minimized window's hit targets.
+  await locator.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const {x,y,width,height} = await locator.boundingBox();
   const from = {x:x + width/2, y:y + height/2};
   const to = {x:from.x + dx, y:from.y + dy};
   if (!webkitMode) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[from]});
-    await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[to]});
+    for(let step=1;step<=4;step++){
+      await page.evaluate(()=>new Promise(requestAnimationFrame));
+      await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:from.x+dx*step/4,y:from.y+dy*step/4}]});
+    }
+    await page.evaluate(()=>new Promise(requestAnimationFrame));
     await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
     await cdp.detach();
     return;
@@ -57,20 +63,50 @@ async function verifyTouchWindows(page) {
     const before = await report.boundingBox();
     await touchDrag(page, report.locator(handle), dx, dy);
     const after = await report.boundingBox();
-    assert.ok(after.x < before.x - 30 && after.y > before.y + 25, 'Touch drag moves the report and restore square');
+    assert.ok(after.x < before.x - 30 && after.y > before.y + 25, 'Touch drag moves '+handle+': '+JSON.stringify({before,after}));
     assert.equal(await report.evaluate(el=>getComputedStyle(el).borderTopColor),'rgb(223, 81, 88)');
   }
   await report.locator('[data-float-restore]').tap();
   await report.locator('[data-float-minimize]').waitFor();
   return report;
 }
+async function verifyTouchConsole(page) {
+  await page.route('**/api/eagle-lab/servers/*/launch',route=>route.fulfill({json:{ok:true,data:{transport:'path',url:base+'/fixture-touch-console',ticket:'fixture',clipboard_key:'touch-fixture'}}}));
+  await page.route('**/fixture-touch-console',route=>route.fulfill({contentType:'text/html',body:'<h1>Touch console fixture</h1>'}));
+  await page.locator('[data-lab-server]').first().tap();
+  await page.getByRole('button',{name:'Connect to PVE'}).tap();
+  const workspace=page.locator('.eagle-lab-workspace');await workspace.waitFor();
+  await workspace.locator('[data-workspace-report]').selectOption({index:1});
+  await workspace.getByRole('button',{name:'Open report'}).tap();
+  const report=await verifyTouchWindows(page);
+  assert.equal(await report.locator('[data-report-print]').count(),0);
+  await report.getByRole('button',{name:'Close for now'}).tap();
+  await report.waitFor({state:'detached'});
+  await workspace.getByRole('button',{name:'Lab Manual',exact:true}).tap();
+  const manual=page.locator('.lab-manual-window');await manual.waitFor();
+  assert.equal(await page.locator('.lab-manual-overlay.lab-report-fullscreen').count(),0);
+  const before=await manual.boundingBox();
+  await touchDrag(page,manual.locator('header h2'),-64,48);
+  assert.ok((await manual.boundingBox()).x<before.x-30,'Touch drag moves the floating manual: '+JSON.stringify({before,after:await manual.boundingBox()}));
+  await manual.getByRole('button',{name:'Minimize Lab Manual'}).tap();
+  await manual.locator('[data-float-restore]').tap();
+  await inBounds(page,'.lab-manual-window');
+  await manual.getByRole('button',{name:'Close Lab Manual'}).tap();
+  await manual.waitFor({state:'detached'});
+  await workspace.getByRole('button',{name:'Return to Eagle Lab',exact:false}).tap();
+  await workspace.waitFor({state:'detached',timeout:3000}).catch(async error=>{
+    console.log('Touch exit state:',await page.evaluate(()=>({reportOpen:!!EagleLab.getState().report,reportDirty:EagleLab.getState().report?.dirty(),status:document.querySelector('[data-report-status]')?.textContent,manualOpen:!!document.querySelector('.lab-manual-overlay')})));
+    await screenshot(page,'touch-exit-failure');throw error;
+  });
+}
 if(webkitMode){
   try{
     const context=await browser.newContext({viewport:{width:1024,height:1366},hasTouch:true,isMobile:true});
-    await context.addInitScript(()=>sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({
+    await context.addInitScript(()=>window===window.top&&sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({
       teacherToken:'agenda-teacher',currentTeacher:{email:'teacher@example.test',role:'teacher'},
     })));
     const page=await context.newPage();
+    page.on('pageerror',error=>errors.push(error.message));
     page.on('dialog',dialog=>dialog.accept());
     await page.goto(base,{waitUntil:'networkidle'});
     await page.locator('#eagleLabViewBtn').tap();
@@ -81,6 +117,7 @@ if(webkitMode){
     await report.getByRole('button',{name:'Close for now'}).tap();
     await report.waitFor({state:'detached'});
     await page.getByRole('button',{name:/Your first self hosted service/}).tap();
+    await report.waitFor();
     await page.evaluate(()=>EagleLab.openReportById(EagleLab.getState().report.assignmentId));
     assert.equal((await report.boundingBox()).y,0);
     assert.equal(await report.locator('[data-report-question="notes"]').inputValue(),'WebKit teacher practice');
@@ -90,34 +127,29 @@ if(webkitMode){
     await report.waitFor({state:'detached'});
     await page.locator('#eagleLabManualBtn').tap();
     const manual=page.locator('.lab-manual-window');
-    const originalManual=await manual.boundingBox();
-    await touchDrag(page,manual.locator('header h2'),64,48);
-    assert.ok((await manual.boundingBox()).x>originalManual.x+30,'Touch drag moves the lab manual');
-    assert.equal(await manual.evaluate(el=>getComputedStyle(el).borderTopColor),'rgb(223, 81, 88)');
-    await manual.getByRole('button',{name:'Minimize Lab Manual'}).tap();
-    const manualTile=await manual.boundingBox();
-    await touchDrag(page,manual.locator('[data-float-restore]'),-64,48);
-    assert.ok((await manual.boundingBox()).x<manualTile.x-30,'Touch drag moves the minimized manual');
-    await manual.getByRole('button',{name:'Restore Lab Manual'}).tap();
-    await manual.locator('input').fill('network');
-    await manual.locator('[data-chapter="network"]').tap();
-    await manual.locator('.lab-copy-text').first().tap();
-    assert.equal(await page.evaluate(()=>LabReportContent.readClipboard()),'ip -br addr');
+    assert.equal(await page.locator('.lab-manual-overlay.lab-report-fullscreen').count(),1);
+    await inBounds(page,'.lab-manual-window');
+    await manual.getByRole('button',{name:'Toggle report sidebar'}).tap();
+    assert.equal(await manual.getByRole('button',{name:'Toggle report sidebar'}).getAttribute('aria-expanded'),'false');
     await manual.getByRole('button',{name:'Close Lab Manual'}).tap();
+    await verifyTouchConsole(page);
+    assert.deepEqual(errors,[]);
     await context.close();
     console.log('PASS: WebKit iPad touch controls, teacher practice/reset, manual and command copy.');
   }finally{await browser.close();}
 }else{
 try{
   const touchContext=await browser.newContext({viewport:{width:1024,height:1366},hasTouch:true,isMobile:true});
-  await touchContext.addInitScript(()=>sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({
+  await touchContext.addInitScript(()=>window===window.top&&sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({
     userToken:'agenda-student',currentUser:{email:'student@example.test',role:'student'},
   })));
   const touchPage=await touchContext.newPage();
   await touchPage.goto(base,{waitUntil:'networkidle'});
   await touchPage.locator('#eagleLabViewBtn').tap();
   await touchPage.getByRole('button',{name:/Your first self hosted service/}).tap();
-  await verifyTouchWindows(touchPage);
+  const touchReport=await verifyTouchWindows(touchPage);
+  await touchReport.getByRole('button',{name:'Close for now'}).tap();
+  await verifyTouchConsole(touchPage);
   await touchContext.close();
 
   const {context:studentContext,page:student}=await account({userToken:'agenda-student',currentUser:{email:'student@example.test',role:'student'}});
@@ -170,11 +202,27 @@ try{
   await reportTools.getByRole('button',{name:'Open report'}).click();
   const topReport=student.locator('.lab-report-window');
   await topReport.waitFor();
+  assert.equal(await topReport.locator('[data-report-print]').count(),0,'Console report popups do not offer print controls');
   const toolbar=workspace.locator('.eagle-lab-workspace-toolbar');
   const toolbarBottom=await toolbar.evaluate(el=>el.getBoundingClientRect().bottom);
   assert.ok((await topReport.boundingBox()).y>=toolbarBottom,'Opening a report leaves the toolbar accessible');
+  const beforeDrag=await topReport.boundingBox(),grip=await topReport.locator('header h2').boundingBox();
+  await student.mouse.move(grip.x+20,grip.y+10);await student.mouse.down();await student.mouse.move(grip.x-60,grip.y+60,{steps:5});await student.mouse.up();
+  assert.ok((await topReport.boundingBox()).x<beforeDrag.x-40,'Mouse dragging moves the console report');
+  const beforeResize=await topReport.boundingBox();
+  await topReport.locator('[data-float-resize]').press('ArrowLeft');
+  assert.ok((await topReport.boundingBox()).width<beforeResize.width,'Keyboard resizing changes the console report width');
+  await topReport.getByRole('button',{name:'Minimize report'}).click();
+  await topReport.locator('[data-float-restore]').click();
   await topReport.getByRole('button',{name:'Close for now'}).click();
-  await workspace.getByRole('button',{name:'Eagle Lab'}).click();
+  await workspace.getByRole('button',{name:'Lab Manual',exact:true}).click();
+  const floatingManual=student.locator('.lab-manual-window');await floatingManual.waitFor();
+  assert.equal(await student.locator('.lab-manual-overlay.lab-report-fullscreen').count(),0);
+  await floatingManual.getByRole('button',{name:'Minimize Lab Manual'}).click();
+  await floatingManual.locator('[data-float-restore]').click();
+  await inBounds(student,'.lab-manual-window');
+  await floatingManual.getByRole('button',{name:'Close Lab Manual'}).click();
+  await workspace.getByRole('button',{name:'Return to Eagle Lab',exact:false}).click();
   await student.unroute('**/api/eagle-lab/servers/*/launch');
   await student.unroute('**/fixture-console');
 
