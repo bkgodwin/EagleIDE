@@ -1,0 +1,1637 @@
+{
+  "process": {
+    "label": "Process",
+    "group": "Flowchart",
+    "w": 180,
+    "h": 90,
+    "shape": "box",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 90,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 90,
+        "y": 90,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "left",
+        "x": 0,
+        "y": 45,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "right",
+        "x": 180,
+        "y": 45,
+        "media": "signal"
+      }
+    ]
+  },
+  "decision": {
+    "label": "Decision",
+    "group": "Flowchart",
+    "w": 180,
+    "h": 90,
+    "shape": "diamond",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 90,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 90,
+        "y": 90,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "left",
+        "x": 0,
+        "y": 45,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "right",
+        "x": 180,
+        "y": 45,
+        "media": "signal"
+      }
+    ]
+  },
+  "terminator": {
+    "label": "Start / End",
+    "group": "Flowchart",
+    "w": 180,
+    "h": 90,
+    "shape": "pill",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 90,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 90,
+        "y": 90,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "left",
+        "x": 0,
+        "y": 45,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "right",
+        "x": 180,
+        "y": 45,
+        "media": "signal"
+      }
+    ]
+  },
+  "data": {
+    "label": "Input / Output",
+    "group": "Flowchart",
+    "w": 180,
+    "h": 90,
+    "shape": "parallelogram",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 90,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 90,
+        "y": 90,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "left",
+        "x": 0,
+        "y": 45,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "right",
+        "x": 180,
+        "y": 45,
+        "media": "signal"
+      }
+    ]
+  },
+  "document": {
+    "label": "Document",
+    "group": "Flowchart",
+    "w": 180,
+    "h": 90,
+    "shape": "document",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 90,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 90,
+        "y": 90,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "left",
+        "x": 0,
+        "y": 45,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "right",
+        "x": 180,
+        "y": 45,
+        "media": "signal"
+      }
+    ]
+  },
+  "subprocess": {
+    "label": "Subprocess",
+    "group": "Flowchart",
+    "w": 180,
+    "h": 90,
+    "shape": "subprocess",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 90,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 90,
+        "y": 90,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "left",
+        "x": 0,
+        "y": 45,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "right",
+        "x": 180,
+        "y": 45,
+        "media": "signal"
+      }
+    ]
+  },
+  "text": {
+    "label": "Text / label",
+    "group": "Text",
+    "w": 220,
+    "h": 70,
+    "shape": "text",
+    "ports": []
+  },
+  "program": {
+    "label": "Programming block",
+    "group": "Programming",
+    "w": 220,
+    "h": 100,
+    "shape": "program",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 110,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 110,
+        "y": 100,
+        "media": "signal"
+      }
+    ]
+  },
+  "loop": {
+    "label": "Loop",
+    "group": "Programming",
+    "w": 220,
+    "h": 100,
+    "shape": "loop",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 110,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 110,
+        "y": 100,
+        "media": "signal"
+      }
+    ]
+  },
+  "function": {
+    "label": "Function / call",
+    "group": "Programming",
+    "w": 220,
+    "h": 100,
+    "shape": "function",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 110,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 110,
+        "y": 100,
+        "media": "signal"
+      }
+    ]
+  },
+  "variable": {
+    "label": "Variable",
+    "group": "Programming",
+    "w": 220,
+    "h": 100,
+    "shape": "variable",
+    "ports": [
+      {
+        "id": "in",
+        "label": "in",
+        "x": 110,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "out",
+        "x": 110,
+        "y": 100,
+        "media": "signal"
+      }
+    ]
+  },
+  "blueprint": {
+    "label": "Blueprint node",
+    "group": "Blueprint",
+    "w": 260,
+    "h": 170,
+    "shape": "blueprint",
+    "ports": []
+  },
+  "rack": {
+    "label": "Equipment rack",
+    "group": "Rack",
+    "w": 460,
+    "h": 728,
+    "shape": "rack",
+    "ports": [],
+    "rackUnits": 16
+  },
+  "switch": {
+    "label": "24-port switch",
+    "group": "Rack",
+    "w": 372,
+    "h": 40,
+    "shape": "switch",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 91,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH3",
+        "label": "ETH3",
+        "x": 102,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH4",
+        "label": "ETH4",
+        "x": 113,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH5",
+        "label": "ETH5",
+        "x": 124,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH6",
+        "label": "ETH6",
+        "x": 135,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH7",
+        "label": "ETH7",
+        "x": 146,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH8",
+        "label": "ETH8",
+        "x": 157,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH9",
+        "label": "ETH9",
+        "x": 168,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH10",
+        "label": "ETH10",
+        "x": 179,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH11",
+        "label": "ETH11",
+        "x": 190,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH12",
+        "label": "ETH12",
+        "x": 201,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH13",
+        "label": "ETH13",
+        "x": 212,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH14",
+        "label": "ETH14",
+        "x": 223,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH15",
+        "label": "ETH15",
+        "x": 234,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH16",
+        "label": "ETH16",
+        "x": 245,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH17",
+        "label": "ETH17",
+        "x": 256,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH18",
+        "label": "ETH18",
+        "x": 267,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH19",
+        "label": "ETH19",
+        "x": 278,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH20",
+        "label": "ETH20",
+        "x": 289,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH21",
+        "label": "ETH21",
+        "x": 300,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH22",
+        "label": "ETH22",
+        "x": 311,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH23",
+        "label": "ETH23",
+        "x": 322,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH24",
+        "label": "ETH24",
+        "x": 333,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "POWER",
+        "label": "POWER",
+        "x": 350,
+        "y": 30,
+        "media": "power"
+      },
+      {
+        "id": "SFP1",
+        "label": "SFP1",
+        "x": 350,
+        "y": 12,
+        "media": "fiber"
+      }
+    ],
+    "rackSize": 1
+  },
+  "core_switch": {
+    "label": "48-port switch",
+    "group": "Rack",
+    "w": 372,
+    "h": 40,
+    "shape": "core_switch",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 91,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH3",
+        "label": "ETH3",
+        "x": 102,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH4",
+        "label": "ETH4",
+        "x": 113,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH5",
+        "label": "ETH5",
+        "x": 124,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH6",
+        "label": "ETH6",
+        "x": 135,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH7",
+        "label": "ETH7",
+        "x": 146,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH8",
+        "label": "ETH8",
+        "x": 157,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH9",
+        "label": "ETH9",
+        "x": 168,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH10",
+        "label": "ETH10",
+        "x": 179,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH11",
+        "label": "ETH11",
+        "x": 190,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH12",
+        "label": "ETH12",
+        "x": 201,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH13",
+        "label": "ETH13",
+        "x": 212,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH14",
+        "label": "ETH14",
+        "x": 223,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH15",
+        "label": "ETH15",
+        "x": 234,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH16",
+        "label": "ETH16",
+        "x": 245,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH17",
+        "label": "ETH17",
+        "x": 256,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH18",
+        "label": "ETH18",
+        "x": 267,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH19",
+        "label": "ETH19",
+        "x": 278,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH20",
+        "label": "ETH20",
+        "x": 289,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH21",
+        "label": "ETH21",
+        "x": 300,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH22",
+        "label": "ETH22",
+        "x": 311,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH23",
+        "label": "ETH23",
+        "x": 322,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH24",
+        "label": "ETH24",
+        "x": 333,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH25",
+        "label": "ETH25",
+        "x": 80,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH26",
+        "label": "ETH26",
+        "x": 91,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH27",
+        "label": "ETH27",
+        "x": 102,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH28",
+        "label": "ETH28",
+        "x": 113,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH29",
+        "label": "ETH29",
+        "x": 124,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH30",
+        "label": "ETH30",
+        "x": 135,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH31",
+        "label": "ETH31",
+        "x": 146,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH32",
+        "label": "ETH32",
+        "x": 157,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH33",
+        "label": "ETH33",
+        "x": 168,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH34",
+        "label": "ETH34",
+        "x": 179,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH35",
+        "label": "ETH35",
+        "x": 190,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH36",
+        "label": "ETH36",
+        "x": 201,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH37",
+        "label": "ETH37",
+        "x": 212,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH38",
+        "label": "ETH38",
+        "x": 223,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH39",
+        "label": "ETH39",
+        "x": 234,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH40",
+        "label": "ETH40",
+        "x": 245,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH41",
+        "label": "ETH41",
+        "x": 256,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH42",
+        "label": "ETH42",
+        "x": 267,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH43",
+        "label": "ETH43",
+        "x": 278,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH44",
+        "label": "ETH44",
+        "x": 289,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH45",
+        "label": "ETH45",
+        "x": 300,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH46",
+        "label": "ETH46",
+        "x": 311,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH47",
+        "label": "ETH47",
+        "x": 322,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH48",
+        "label": "ETH48",
+        "x": 333,
+        "y": 29,
+        "media": "ethernet"
+      },
+      {
+        "id": "POWER",
+        "label": "POWER",
+        "x": 350,
+        "y": 30,
+        "media": "power"
+      },
+      {
+        "id": "SFP1",
+        "label": "SFP1",
+        "x": 350,
+        "y": 12,
+        "media": "fiber"
+      }
+    ],
+    "rackSize": 1
+  },
+  "router": {
+    "label": "Rack router",
+    "group": "Rack",
+    "w": 372,
+    "h": 40,
+    "shape": "router",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 91,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH3",
+        "label": "ETH3",
+        "x": 102,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH4",
+        "label": "ETH4",
+        "x": 113,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH5",
+        "label": "ETH5",
+        "x": 124,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH6",
+        "label": "ETH6",
+        "x": 135,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH7",
+        "label": "ETH7",
+        "x": 146,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH8",
+        "label": "ETH8",
+        "x": 157,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "POWER",
+        "label": "POWER",
+        "x": 350,
+        "y": 30,
+        "media": "power"
+      },
+      {
+        "id": "SFP1",
+        "label": "SFP1",
+        "x": 350,
+        "y": 12,
+        "media": "fiber"
+      }
+    ],
+    "rackSize": 1
+  },
+  "patch_panel": {
+    "label": "Patch panel",
+    "group": "Rack",
+    "w": 372,
+    "h": 40,
+    "shape": "patch_panel",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 91,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH3",
+        "label": "ETH3",
+        "x": 102,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH4",
+        "label": "ETH4",
+        "x": 113,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH5",
+        "label": "ETH5",
+        "x": 124,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH6",
+        "label": "ETH6",
+        "x": 135,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH7",
+        "label": "ETH7",
+        "x": 146,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH8",
+        "label": "ETH8",
+        "x": 157,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH9",
+        "label": "ETH9",
+        "x": 168,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH10",
+        "label": "ETH10",
+        "x": 179,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH11",
+        "label": "ETH11",
+        "x": 190,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH12",
+        "label": "ETH12",
+        "x": 201,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH13",
+        "label": "ETH13",
+        "x": 212,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH14",
+        "label": "ETH14",
+        "x": 223,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH15",
+        "label": "ETH15",
+        "x": 234,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH16",
+        "label": "ETH16",
+        "x": 245,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH17",
+        "label": "ETH17",
+        "x": 256,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH18",
+        "label": "ETH18",
+        "x": 267,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH19",
+        "label": "ETH19",
+        "x": 278,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH20",
+        "label": "ETH20",
+        "x": 289,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH21",
+        "label": "ETH21",
+        "x": 300,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH22",
+        "label": "ETH22",
+        "x": 311,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH23",
+        "label": "ETH23",
+        "x": 322,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH24",
+        "label": "ETH24",
+        "x": 333,
+        "y": 12,
+        "media": "ethernet"
+      }
+    ],
+    "rackSize": 1
+  },
+  "server": {
+    "label": "Rack server",
+    "group": "Rack",
+    "w": 372,
+    "h": 80,
+    "shape": "server",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 91,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH3",
+        "label": "ETH3",
+        "x": 102,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH4",
+        "label": "ETH4",
+        "x": 113,
+        "y": 12,
+        "media": "ethernet"
+      },
+      {
+        "id": "POWER",
+        "label": "POWER",
+        "x": 350,
+        "y": 30,
+        "media": "power"
+      }
+    ],
+    "rackSize": 2
+  },
+  "ups": {
+    "label": "UPS",
+    "group": "Rack",
+    "w": 372,
+    "h": 120,
+    "shape": "ups",
+    "ports": [
+      {
+        "id": "POWER1",
+        "label": "POWER1",
+        "x": 80,
+        "y": 12,
+        "media": "power"
+      },
+      {
+        "id": "POWER2",
+        "label": "POWER2",
+        "x": 91,
+        "y": 12,
+        "media": "power"
+      }
+    ],
+    "rackSize": 3
+  },
+  "pdu": {
+    "label": "Power distribution",
+    "group": "Rack",
+    "w": 372,
+    "h": 40,
+    "shape": "pdu",
+    "ports": [
+      {
+        "id": "POWER1",
+        "label": "POWER1",
+        "x": 80,
+        "y": 12,
+        "media": "power"
+      },
+      {
+        "id": "POWER2",
+        "label": "POWER2",
+        "x": 91,
+        "y": 12,
+        "media": "power"
+      },
+      {
+        "id": "POWER3",
+        "label": "POWER3",
+        "x": 102,
+        "y": 12,
+        "media": "power"
+      },
+      {
+        "id": "POWER4",
+        "label": "POWER4",
+        "x": 113,
+        "y": 12,
+        "media": "power"
+      },
+      {
+        "id": "POWER5",
+        "label": "POWER5",
+        "x": 124,
+        "y": 12,
+        "media": "power"
+      },
+      {
+        "id": "POWER6",
+        "label": "POWER6",
+        "x": 135,
+        "y": 12,
+        "media": "power"
+      },
+      {
+        "id": "POWER7",
+        "label": "POWER7",
+        "x": 146,
+        "y": 12,
+        "media": "power"
+      },
+      {
+        "id": "POWER8",
+        "label": "POWER8",
+        "x": 157,
+        "y": 12,
+        "media": "power"
+      }
+    ],
+    "rackSize": 1
+  },
+  "cloud": {
+    "label": "Cloud / Internet",
+    "group": "Networking",
+    "w": 160,
+    "h": 110,
+    "shape": "cloud",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 110,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 160,
+        "y": 55,
+        "media": "ethernet"
+      }
+    ]
+  },
+  "firewall": {
+    "label": "Firewall",
+    "group": "Networking",
+    "w": 160,
+    "h": 110,
+    "shape": "firewall",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 110,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 160,
+        "y": 55,
+        "media": "ethernet"
+      }
+    ]
+  },
+  "access_point": {
+    "label": "Wireless access point",
+    "group": "Networking",
+    "w": 160,
+    "h": 110,
+    "shape": "access_point",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 110,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 160,
+        "y": 55,
+        "media": "ethernet"
+      }
+    ]
+  },
+  "computer": {
+    "label": "Workstation",
+    "group": "Networking",
+    "w": 160,
+    "h": 110,
+    "shape": "computer",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 110,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 160,
+        "y": 55,
+        "media": "ethernet"
+      }
+    ]
+  },
+  "network_server": {
+    "label": "Server / host",
+    "group": "Networking",
+    "w": 160,
+    "h": 110,
+    "shape": "network_server",
+    "ports": [
+      {
+        "id": "ETH1",
+        "label": "ETH1",
+        "x": 80,
+        "y": 110,
+        "media": "ethernet"
+      },
+      {
+        "id": "ETH2",
+        "label": "ETH2",
+        "x": 160,
+        "y": 55,
+        "media": "ethernet"
+      }
+    ]
+  },
+  "motherboard": {
+    "label": "Full ATX motherboard",
+    "group": "Computer hardware",
+    "w": 488,
+    "h": 610,
+    "shape": "motherboard",
+    "ports": [
+      {
+        "id": "ATX24",
+        "label": "ATX24",
+        "x": 460,
+        "y": 220,
+        "media": "power"
+      },
+      {
+        "id": "CPU8",
+        "label": "CPU8",
+        "x": 35,
+        "y": 25,
+        "media": "power"
+      },
+      {
+        "id": "SATA1",
+        "label": "SATA1",
+        "x": 460,
+        "y": 395,
+        "media": "sata"
+      },
+      {
+        "id": "SATA2",
+        "label": "SATA2",
+        "x": 460,
+        "y": 425,
+        "media": "sata"
+      },
+      {
+        "id": "FAN1",
+        "label": "FAN1",
+        "x": 320,
+        "y": 45,
+        "media": "power"
+      },
+      {
+        "id": "FAN2",
+        "label": "FAN2",
+        "x": 35,
+        "y": 570,
+        "media": "power"
+      },
+      {
+        "id": "USB",
+        "label": "USB",
+        "x": 260,
+        "y": 580,
+        "media": "usb"
+      }
+    ],
+    "mounts": [
+      {
+        "id": "cpu",
+        "x": 195,
+        "y": 135,
+        "kind": "cpu"
+      },
+      {
+        "id": "ram1",
+        "x": 350,
+        "y": 100,
+        "kind": "ram"
+      },
+      {
+        "id": "ram2",
+        "x": 385,
+        "y": 100,
+        "kind": "ram"
+      },
+      {
+        "id": "pcie",
+        "x": 70,
+        "y": 425,
+        "kind": "gpu"
+      },
+      {
+        "id": "m2",
+        "x": 170,
+        "y": 335,
+        "kind": "m2"
+      }
+    ]
+  },
+  "cpu": {
+    "label": "CPU",
+    "group": "Computer hardware",
+    "w": 100,
+    "h": 100,
+    "shape": "cpu",
+    "ports": []
+  },
+  "ram": {
+    "label": "RAM module",
+    "group": "Computer hardware",
+    "w": 24,
+    "h": 210,
+    "shape": "ram",
+    "ports": []
+  },
+  "gpu": {
+    "label": "Graphics card / GPU",
+    "group": "Computer hardware",
+    "w": 280,
+    "h": 80,
+    "shape": "gpu",
+    "ports": [
+      {
+        "id": "PCIe8",
+        "label": "PCIe8",
+        "x": 240,
+        "y": 0,
+        "media": "power"
+      },
+      {
+        "id": "VIDEO",
+        "label": "VIDEO",
+        "x": 0,
+        "y": 40,
+        "media": "video"
+      }
+    ]
+  },
+  "hdd": {
+    "label": "Hard drive",
+    "group": "Computer hardware",
+    "w": 130,
+    "h": 180,
+    "shape": "hdd",
+    "ports": [
+      {
+        "id": "SATA",
+        "label": "SATA",
+        "x": 40,
+        "y": 180,
+        "media": "sata"
+      },
+      {
+        "id": "POWER",
+        "label": "POWER",
+        "x": 90,
+        "y": 180,
+        "media": "power"
+      }
+    ]
+  },
+  "ssd": {
+    "label": "2.5 inch SSD",
+    "group": "Computer hardware",
+    "w": 110,
+    "h": 150,
+    "shape": "ssd",
+    "ports": [
+      {
+        "id": "SATA",
+        "label": "SATA",
+        "x": 30,
+        "y": 150,
+        "media": "sata"
+      },
+      {
+        "id": "POWER",
+        "label": "POWER",
+        "x": 80,
+        "y": 150,
+        "media": "power"
+      }
+    ]
+  },
+  "m2": {
+    "label": "M.2 SSD",
+    "group": "Computer hardware",
+    "w": 120,
+    "h": 32,
+    "shape": "m2",
+    "ports": []
+  },
+  "psu": {
+    "label": "Power supply / PSU",
+    "group": "Computer hardware",
+    "w": 210,
+    "h": 120,
+    "shape": "psu",
+    "ports": [
+      {
+        "id": "ATX24",
+        "label": "ATX24",
+        "x": 210,
+        "y": 20,
+        "media": "power"
+      },
+      {
+        "id": "CPU8",
+        "label": "CPU8",
+        "x": 210,
+        "y": 45,
+        "media": "power"
+      },
+      {
+        "id": "PCIe8",
+        "label": "PCIe8",
+        "x": 210,
+        "y": 70,
+        "media": "power"
+      },
+      {
+        "id": "SATA",
+        "label": "SATA",
+        "x": 210,
+        "y": 100,
+        "media": "power"
+      }
+    ]
+  },
+  "fan": {
+    "label": "Cooling fan",
+    "group": "Computer hardware",
+    "w": 100,
+    "h": 100,
+    "shape": "fan",
+    "ports": [
+      {
+        "id": "FAN4",
+        "label": "FAN4",
+        "x": 100,
+        "y": 50,
+        "media": "power"
+      }
+    ]
+  }
+}

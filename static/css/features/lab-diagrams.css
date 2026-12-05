@@ -1,0 +1,418 @@
+.lab-diagram-editor,
+.lab-diagram-library {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  z-index: 24000;
+  box-sizing: border-box;
+  color: var(--lab-text);
+  background: var(--lab-bg);
+  font:
+    14px/1.5 Inter,
+    Arial,
+    sans-serif;
+}
+.lab-diagram-editor {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lab-diagram-editor [hidden],
+.lab-diagram-library [hidden] {
+  display: none !important;
+}
+.diagram-header,
+.lab-diagram-library > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 20px;
+  flex: none;
+  border-bottom: 1px solid var(--lab-line);
+  background: var(--lab-glass);
+}
+.diagram-header > div,
+.lab-diagram-library > header > div {
+  flex: 1;
+  min-width: 160px;
+}
+.diagram-header h1,
+.lab-diagram-library h1 {
+  margin: 3px 0;
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.diagram-header [role='status'] {
+  max-width: 380px;
+  font-size: 12px;
+  color: var(--lab-muted);
+  overflow-wrap: anywhere;
+}
+.lab-diagram-editor button,
+.lab-diagram-library button {
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--lab-line);
+  border-radius: 7px !important;
+  font: inherit;
+  color: var(--lab-text);
+  background: var(--lab-panel-2);
+  cursor: pointer;
+}
+.lab-diagram-editor button:disabled,
+.lab-diagram-library button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+body .lab-diagram-editor button,
+body .lab-diagram-editor button.btn,
+body .lab-diagram-library button,
+body .lab-diagram-library button.btn {
+  border-radius: 8px !important;
+}
+.lab-diagram-editor button:hover:not(:disabled),
+.lab-diagram-library button:hover:not(:disabled) {
+  border-color: var(--lab-blue);
+}
+.lab-diagram-editor button[aria-pressed='true'],
+.lab-diagram-editor [data-diagram-done],
+.lab-diagram-library [data-new-diagram] {
+  background: #12618c;
+  border-color: #62b5e3;
+  color: #fff;
+}
+.lab-diagram-editor :focus-visible,
+.lab-diagram-library :focus-visible {
+  outline: 3px solid #38a8e6;
+  outline-offset: 2px;
+}
+.diagram-toolbar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 12px;
+  flex: none;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--lab-line);
+}
+.diagram-toolbar button {
+  flex: none;
+  font-size: 12px;
+}
+.diagram-saved-picker {
+  flex: none;
+}
+.diagram-saved-picker summary {
+  min-height: 44px;
+  padding: 10px;
+  box-sizing: border-box;
+  cursor: pointer;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+}
+.diagram-saved-picker > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.diagram-saved-picker select {
+  min-height: 44px;
+  max-width: 180px;
+  background: var(--lab-panel);
+  color: var(--lab-text);
+  border: 1px solid var(--lab-line);
+}
+.diagram-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 270px;
+  position: relative;
+}
+.diagram-palette,
+.diagram-inspector {
+  min-width: 0;
+  overflow: auto;
+  padding: 16px;
+  background: var(--lab-glass);
+  overscroll-behavior: contain;
+}
+.diagram-palette {
+  border-right: 1px solid var(--lab-line);
+}
+.diagram-inspector {
+  border-left: 1px solid var(--lab-line);
+}
+.diagram-inspector h2 {
+  font-size: 17px;
+  margin: 0 0 14px;
+}
+.diagram-inspector h3 {
+  font-size: 14px;
+  margin-top: 22px;
+}
+.diagram-inspector p {
+  color: var(--lab-muted);
+  font-size: 12px;
+}
+.diagram-palette label,
+.diagram-inspector label,
+.diagram-library-actions label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.diagram-palette input,
+.diagram-inspector input,
+.diagram-inspector select,
+.diagram-inspector textarea,
+.diagram-library-actions input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid var(--lab-line);
+  border-radius: 6px;
+  padding: 10px;
+  color: var(--lab-text);
+  background: var(--lab-panel);
+  font: inherit;
+}
+.diagram-inspector input[type='color'] {
+  padding: 4px;
+}
+.diagram-inspector button {
+  width: 100%;
+  margin: 4px 0;
+  text-align: left;
+}
+.diagram-palette summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+.diagram-palette details button {
+  display: block;
+  width: 100%;
+  margin: 5px 0;
+  text-align: left;
+  font-size: 12px;
+}
+.diagram-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.diagram-canvas {
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #f4f7fb;
+  touch-action: none;
+  user-select: none;
+}
+.diagram-canvas > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: hidden;
+}
+.diagram-canvas [data-node],
+.diagram-canvas [data-wire] {
+  cursor: grab;
+}
+.diagram-canvas [data-port] {
+  cursor: crosshair;
+}
+.diagram-canvas [data-bend] {
+  cursor: move;
+}
+.diagram-canvas [data-port]:focus circle,
+.diagram-canvas [data-port]:hover circle {
+  stroke: #f97316;
+  stroke-width: 3px;
+}
+.diagram-help {
+  padding: 8px 16px;
+  color: var(--lab-muted);
+  border-top: 1px solid var(--lab-line);
+  flex: none;
+  font-size: 11px;
+}
+.palette-collapsed .diagram-layout {
+  grid-template-columns: 0 minmax(0, 1fr) 270px;
+}
+.inspector-collapsed .diagram-layout {
+  grid-template-columns: 220px minmax(0, 1fr) 0;
+}
+.palette-collapsed.inspector-collapsed .diagram-layout {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+.palette-collapsed .diagram-palette,
+.inspector-collapsed .diagram-inspector {
+  visibility: hidden;
+  padding: 0;
+  border: 0;
+}
+.lab-diagram-library {
+  overflow: auto;
+  z-index: 23000;
+  padding-bottom: 24px;
+}
+.lab-diagram-library > header {
+  position: sticky;
+  top: 0;
+}
+.lab-diagram-library p {
+  color: var(--lab-muted);
+}
+.diagram-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: end;
+  padding: 24px;
+}
+.diagram-library-actions label {
+  margin: 0;
+  min-width: 200px;
+}
+.lab-diagram-library > [role='status'] {
+  margin: 0 24px 18px;
+}
+.lab-diagram-library [data-saved-diagrams] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin: 0 24px;
+}
+.lab-diagram-library article {
+  padding: 20px;
+  border: 1px solid var(--lab-line);
+  border-radius: 12px;
+  background: var(--lab-glass);
+}
+.lab-diagram-library article h2 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.lab-diagram-library article button {
+  margin: 5px;
+}
+.lab-diagram-preview {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--theme-border-mid);
+  border-radius: 8px;
+  background: #f4f7fb;
+  margin: 12px 0;
+}
+.lab-diagram-preview > svg {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+}
+.lab-diagram-preview:empty {
+  min-height: 100px;
+  background: linear-gradient(135deg, #edf3fa, #dce9f4);
+}
+.lab-diagram-response {
+  grid-column: 2;
+  min-width: 0;
+}
+.lab-diagram-response > button {
+  min-height: 44px;
+}
+.lab-report-diagram {
+  display: block !important;
+}
+.eagle-lab-diagram-card {
+  margin-top: 12px !important;
+  padding: 14px 18px;
+}
+.lab-report-navigation .eagle-lab-diagram-card {
+  flex: none;
+}
+.lab-diagram-instructions {
+  font-size: 12px;
+  color: var(--theme-text-dim);
+}
+@media (max-width: 1000px) {
+  .diagram-layout,
+  .palette-collapsed .diagram-layout,
+  .inspector-collapsed .diagram-layout,
+  .palette-collapsed.inspector-collapsed .diagram-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .diagram-palette,
+  .diagram-inspector {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: min(280px, calc(100% - 50px));
+    box-sizing: border-box;
+    z-index: 2;
+    box-shadow: 0 10px 40px #0006;
+  }
+  .diagram-palette {
+    left: 0;
+  }
+  .diagram-inspector {
+    right: 0;
+  }
+  .diagram-canvas {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .palette-collapsed .diagram-palette,
+  .inspector-collapsed .diagram-inspector {
+    display: none;
+  }
+  .diagram-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .diagram-header h1 {
+    font-size: 17px;
+  }
+  .diagram-header [role='status'] {
+    order: 5;
+    flex: 1 0 100%;
+    max-width: none;
+  }
+  .diagram-header > [data-export-json],
+  .diagram-header > [data-export-svg] {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .diagram-help {
+    font-size: 10px;
+  }
+}
+@media print {
+  .lab-print-sheet .lab-diagram-preview {
+    border: 1px solid #9aaaba;
+    background: #fff;
+    padding: 3mm;
+    break-inside: avoid;
+  }
+  .lab-print-sheet .lab-diagram-preview svg {
+    display: block;
+    max-width: 100%;
+    max-height: 180mm;
+  }
+  .lab-print-sheet .lab-diagram-response > button,
+  .lab-print-sheet .lab-diagram-instructions {
+    display: none;
+  }
+  .lab-print-sheet .lab-diagram-preview:empty {
+    height: 65mm;
+    border: 1px solid #9aaaba;
+  }
+  .lab-print-sheet .lab-report-diagram {
+    break-inside: avoid;
+  }
+}
