@@ -54,14 +54,24 @@
     }
     return `<div class="lab-report-prose">${html + esc(text.slice(offset))}</div>`;
   }
-  function sections(questions, {answers={}, preview=false, previewId="preview"}={}) {
-    const labels = {written:'Written response', fill_blank:'Short answer', procedure:'Checklist'};
+  const displayOnly = question => ['text_box','image','video'].includes(question.type);
+  function responseImage(id) {
+    return /^[a-f0-9]{32}$/.test(id || '') ? `<figure class="lab-report-image" data-response-image="${id}"><span role="status">Image loading…</span><img alt="Student uploaded image" hidden decoding="async"></figure>` : '';
+  }
+  function sections(questions, {answers={}, preview=false, previewId="preview", readOnly=false, scores=null}={}) {
+    const labels = {written:'Written response', fill_blank:'Short answer', procedure:'Checklist', image_upload:'Image response'};
     return questions.map((question, index) => {
       if (question.type === 'text_box') {
         return `<section class="lab-report-question lab-report-text-box">${render(question.question)}</section>`;
       }
+      if (question.type === 'image' || question.type === 'video') {
+        const media = /^[a-f0-9]{32}$/.test(question.mediaId || '') ? question.type === 'image'
+          ? imageMarkup(['', question.mediaAlt || 'Lab illustration', question.mediaId])
+          : `<figure class="lab-report-video" data-report-video="${question.mediaId}"><span role="status">Video loading…</span><video controls preload="metadata" playsinline aria-label="${esc(question.mediaAlt || 'Lab video')}" hidden></video><figcaption>${esc(question.mediaAlt || 'Video demonstration')}</figcaption></figure>` : '';
+        return `<section class="lab-report-question lab-report-media-item">${render(question.question)}${media}</section>`;
+      }
       const label = `report-label-${preview ? previewId + "-" : ""}${index}`;
-      const field = `data-report-question="${esc(question.id)}" ${preview ? 'disabled' : ''}`;
+      const field = `data-report-question="${esc(question.id)}" ${preview || readOnly ? 'disabled' : ''}`;
       const answer = answers[question.id];
       let control;
       if (question.type === 'procedure') {
@@ -69,23 +79,28 @@
         control += (question.steps || []).map((step, i) =>
           `<div class="lab-report-check-row"><input type="checkbox" aria-label="Section ${index+1}, step ${i+1}" ${field} data-step="${i}" ${Array.isArray(answer) && answer[i] ? 'checked' : ''}>${render(step)}</div>`
         ).join('');
+      } else if (question.type === 'image_upload') {
+        control = `<div class="lab-response-upload" data-image-response="${esc(question.id)}"><input type="hidden" ${field} value="${esc(answer || '')}"><div data-response-preview>${responseImage(answer)}</div>${readOnly ? (!answer ? '<p>No image submitted.</p>' : '') : `<div class="lab-upload-drop" tabindex="0" role="group" aria-label="Upload image response"><p>Drop an image here</p><button type="button" class="btn secondary" data-upload-image ${preview ? 'disabled' : ''}>${answer ? 'Replace image' : 'Upload image'}</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-upload-file hidden ${preview ? 'disabled' : ''}><small>Images only · JPEG, PNG, WebP, static GIF · up to 5 MB</small></div><p data-upload-status role="status"></p>`}</div>`;
       } else if (question.type === 'fill_blank') {
         control = `<input type="text" aria-labelledby="${label}" placeholder="Your answer" maxlength="20000" ${field} value="${esc(answer)}" autocomplete="off">`;
       } else {
         control = `<textarea aria-labelledby="${label}" maxlength="20000" placeholder="Record your observations…" ${field}>\n${esc(answer)}</textarea>`;
       }
-      return `<section class="lab-report-question">
+      const score = scores && Object.hasOwn(scores, question.id) ? scores[question.id] : null;
+      const grading = scores ? `<div class="lab-report-score"><label>Score for section ${index+1}<input type="number" class="quiz-manual-score" data-question-id="${esc(question.id)}" data-max="${Number(question.points)||0}" value="${esc(score?.manualScore ?? score?.pointsEarned ?? '')}" min="0" max="${Number(question.points)||0}" step="any"></label><span> / ${Number(question.points)||0} points</span><span class="quiz-score-save-status" data-question-id="${esc(question.id)}" role="status"></span></div>` : '';
+      return `<section class="lab-report-question" data-report-section="${esc(question.id)}">
         <div class="lab-report-question-meta"><span>Section ${index+1} · ${labels[question.type] || labels.written}</span><span>${Number(question.points) || 0} points</span></div>
-        <div class="lab-report-prompt" id="${label}">${render(question.question)}</div>${control}
+        <div class="lab-report-prompt" id="${label}">${render(question.question)}</div>${control}${grading}
       </section>`;
     }).join('');
   }
 
-  function mount(root, {assignmentId='',classId='',student=false,livePreview=false}={}) {
+  function mount(root, {assignmentId='',classId='',student=false,livePreview=false,teacherPreview=false,studentEmail='',uploads=false,eager=false}={}) {
     const original=identity(), abort=new AbortController(), urls=new Map(), figures=new Set(), queue=[];
     const requested = new WeakSet();
-    let active=0,closed=false;
-    const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+    let active=0,closed=false,uploadCount=0,readyResolve;
+    const ready = new Promise(resolve => { readyResolve=resolve; });
+    const observer=!eager&&typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
       for(const entry of entries) if(entry.isIntersecting && figures.has(entry.target) && !requested.has(entry.target)) {
         requested.add(entry.target);
         observer.unobserve(entry.target);
@@ -97,25 +112,30 @@
       try {
         if(cacheSession!==original){imageCache.clear();cacheSession=original;}
         const query=new URLSearchParams({assignment_id:assignmentId,class_id:classId});
-        const key=figure.dataset.reportImage+'?'+query,cached=imageCache.get(key);
+        if(teacherPreview)query.set('preview','1');
+        if(studentEmail)query.set('student_email',studentEmail);
+        const video=figure.dataset.reportVideo,responseImageId=figure.dataset.responseImage;
+        const mediaId=video||responseImageId||figure.dataset.reportImage;
+        const key=(video?'video:':responseImageId?'response:':'')+mediaId+'?'+query,cached=imageCache.get(key);
         let blob=cached&&Date.now()-cached.at<30000?cached.blob:null;
         if(!blob){
-          const response=await fetch(`/api/lab-reports/images/${figure.dataset.reportImage}?${query}`,{headers:headers(student),cache:'no-store',signal:AbortSignal.any?AbortSignal.any([abort.signal,AbortSignal.timeout(15000)]):abort.signal});
-          if(!response.ok)throw Error('Image unavailable. Reopen the report to retry.');
+          const url=responseImageId?`/api/lab-reports/${encodeURIComponent(assignmentId)}/responses/images/${mediaId}`:`/api/lab-reports/${video?'videos':'images'}/${mediaId}`;
+          const response=await fetch(`${url}?${query}`,{headers:headers(student),cache:'no-store',signal:AbortSignal.any?AbortSignal.any([abort.signal,AbortSignal.timeout(video?60000:15000)]):abort.signal});
+          if(!response.ok)throw Error('Media unavailable. Reopen the report to retry.');
           blob=await response.blob();
         }
         if(closed||original!==identity()||!root.contains(figure))return;
-        imageCache.delete(key);imageCache.set(key,{blob,at:Date.now()});
+        if(!video){imageCache.delete(key);imageCache.set(key,{blob,at:Date.now()});}
         let bytes=[...imageCache.values()].reduce((sum,item)=>sum+item.blob.size,0);
         for(const [old,item] of imageCache){if(imageCache.size<=12&&bytes<=12*1024*1024)break;bytes-=item.blob.size;imageCache.delete(old);}
-        if(urls.size>=20){const [old,url]=urls.entries().next().value;URL.revokeObjectURL(url);urls.delete(old);old.querySelector('img').hidden=true;const status=old.querySelector('span');status.hidden=false;status.textContent='Reopen report to load this image.';}
         const url=URL.createObjectURL(blob);urls.set(figure,url);
-        const image=figure.querySelector('img');image.src=url;image.hidden=false;figure.querySelector('span').hidden=true;
+        const image=figure.querySelector('img,video');image.src=url;image.hidden=false;figure.querySelector('span').hidden=true;
+        if(!video)await image.decode?.().catch(()=>{});
       } catch(error) {if(!closed)figure.querySelector('span').textContent=error.message;}
     }
-    function drain(){while(!closed&&active<2&&queue.length){const figure=queue.shift();if(!figures.has(figure))continue;active++;load(figure).finally(()=>{active--;drain();});}}
+    function drain(){while(!closed&&active<2&&queue.length){const figure=queue.shift();if(!figures.has(figure))continue;active++;load(figure).finally(()=>{active--;drain();});}if(!active&&!queue.length)readyResolve();}
     function syncImages() {
-      const current = new Set(root.querySelectorAll('[data-report-image]'));
+      const current = new Set(root.querySelectorAll('[data-report-image],[data-report-video],[data-response-image]'));
       for (const figure of figures) {
         if (current.has(figure)) continue;
         observer?.unobserve(figure);
@@ -142,7 +162,40 @@
       catch{if(status)status.textContent='Clipboard unavailable. Select the highlighted text and copy it.';button.title='Select this text and copy it manually';}
     }
     root.addEventListener('click',copy);
-    return ()=>{closed=true;queue.length=0;abort.abort();observer?.disconnect();previewObserver?.disconnect();urls.forEach(url=>URL.revokeObjectURL(url));urls.clear();root.removeEventListener('click',copy);};
+    const uploadCleanups=[];
+    if(uploads)root.querySelectorAll('[data-image-response]').forEach(box=>{
+      const input=box.querySelector('[data-upload-file]'),button=box.querySelector('[data-upload-image]'),drop=box.querySelector('.lab-upload-drop');
+      if(!input||!button||button.disabled)return;
+      const status=box.querySelector('[data-upload-status]'),field=box.querySelector('[data-report-question]');
+      let busy=false;
+      async function upload(file){
+        if(!file||busy||field.disabled)return;
+        if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5*1024*1024){status.textContent='Choose an image file of at most 5 MB (JPEG, PNG, WebP or static GIF).';return;}
+        busy=true;uploadCount++;button.disabled=true;status.textContent='Uploading image…';
+        root.dispatchEvent(new CustomEvent('report-upload-state'));
+        try{
+          const data=new FormData();data.append('image',file);
+          const response=await fetch(`/api/lab-reports/${encodeURIComponent(assignmentId)}/responses/${encodeURIComponent(box.dataset.imageResponse)}/image${teacherPreview?'?preview=1':''}`,{method:'POST',headers:headers(student),body:data,signal:AbortSignal.any([abort.signal,AbortSignal.timeout(30000)])});
+          const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||'Image upload failed');
+          if(closed||original!==identity())return;
+          field.value=result.data.id;
+          box.querySelector('[data-response-preview]').innerHTML=responseImage(result.data.id);
+          syncImages();button.textContent='Replace image';status.textContent='Image uploaded. Saving response…';
+          field.dispatchEvent(new Event('input',{bubbles:true}));
+        }catch(error){if(!closed)status.textContent=error.message;}
+        finally{busy=false;uploadCount--;button.disabled=field.disabled;input.value='';root.dispatchEvent(new CustomEvent('report-upload-state'));}
+      }
+      button.onclick=()=>input.click();input.onchange=()=>upload(input.files[0]);
+      const drag=event=>{event.preventDefault();event.stopPropagation();drop.classList.add('is-dragging');};
+      const leave=()=>drop.classList.remove('is-dragging');
+      const dropped=event=>{drag(event);leave();if(event.dataTransfer.files.length!==1){status.textContent='Drop one image at a time.';return;}upload(event.dataTransfer.files[0]);};
+      const key=event=>{if(event.target===drop&&['Enter',' '].includes(event.key)){event.preventDefault();input.click();}};
+      drop.addEventListener('dragover',drag);drop.addEventListener('dragleave',leave);drop.addEventListener('drop',dropped);drop.addEventListener('keydown',key);
+      uploadCleanups.push(()=>{drop.removeEventListener('dragover',drag);drop.removeEventListener('dragleave',leave);drop.removeEventListener('drop',dropped);drop.removeEventListener('keydown',key);});
+    });
+    const dispose=()=>{closed=true;queue.length=0;abort.abort();observer?.disconnect();previewObserver?.disconnect();urls.forEach(url=>URL.revokeObjectURL(url));urls.clear();uploadCleanups.forEach(fn=>fn());root.removeEventListener('click',copy);readyResolve();};
+    dispose.ready=ready;dispose.pendingUploads=()=>uploadCount;
+    return dispose;
   }
   function floating(root, {topRightOffset = () => 0} = {}) {
     const panel = root.querySelector('.lab-report-window');
@@ -354,7 +407,35 @@
       viewport?.removeEventListener('scroll', clamp);
     }};
   }
-  window.LabReportContent={render,sections,imagePattern,mount,floating,headers,writeClipboard,readClipboard};
+  async function printReport({assignment, questions, answers={}, blank=false, studentName='', studentEmail='', teacherPreview=false, student=false}) {
+    if(document.querySelector('.lab-print-sheet'))throw Error('A report is already being prepared for printing.');
+    const sheet=document.createElement('article');sheet.className='lab-print-sheet';
+    sheet.innerHTML=`<header class="lab-print-heading"><span>EAGLE LAB · ${blank?'LABORATORY WORKSHEET':'COMPLETED LAB REPORT'}</span><h1>${esc(assignment.name)}</h1><div>${blank?'Name: ____________________________________':`Student: ${esc(studentName)}`}<span>Date: __________________</span></div></header>${render(assignment.task)}${sections(questions,{answers:blank?{}:answers,readOnly:true,previewId:'print'})}<footer class="lab-print-footer">Eagle Lab · ${esc(assignment.name)}</footer>`;
+    sheet.querySelectorAll('textarea,input[type=text]').forEach(field=>{
+      const output=document.createElement('div');output.className=blank?'lab-print-lines':'lab-print-answer';
+      if(blank)output.innerHTML='<div class="lab-print-writing-line"></div>'.repeat(field.tagName==='TEXTAREA'?5:1);
+      else output.textContent=field.value||'No response';field.replaceWith(output);
+    });
+    sheet.querySelectorAll('input[type=checkbox]').forEach(field=>{
+      const mark=document.createElement('span');mark.className='lab-print-checkbox';mark.textContent=blank||!field.checked?'☐':'☑';field.replaceWith(mark);
+    });
+    sheet.querySelectorAll('[data-image-response]').forEach(box=>{
+      if(blank)box.innerHTML='<div class="lab-print-image-space">Draw or attach your image here.</div>';
+    });
+    sheet.querySelectorAll('[data-report-video]').forEach(figure=>{figure.outerHTML='<p class="lab-print-video-note">Video demonstration: refer to the digital report.</p>';});
+    document.body.append(sheet);
+    const dispose=mount(sheet,{assignmentId:assignment.id,classId:assignment.targetClassId,student,studentEmail,teacherPreview,eager:true});
+    let timeout;
+    const remove=()=>{clearTimeout(timeout);dispose();sheet.remove();window.removeEventListener('afterprint',remove);};
+    try{
+      await dispose.ready;
+      if([...sheet.querySelectorAll('figure img')].some(img=>img.hidden||!img.complete||!img.naturalWidth))throw Error('Some report images could not load. Reopen the report and try printing again.');
+      window.addEventListener('afterprint',remove,{once:true});
+      timeout=setTimeout(remove,120000);
+      window.print();
+    }catch(error){remove();throw error;}
+  }
+  window.LabReportContent={render,sections,displayOnly,imagePattern,mount,floating,headers,writeClipboard,readClipboard,printReport};
   window.addEventListener('eagle-context-updated',()=>{
     if(clipboardSession!==identity()){copiedText=null;clipboardSession='';}
   });

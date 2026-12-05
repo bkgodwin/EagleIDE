@@ -32,7 +32,7 @@
     const cm = window.eagleEditor;
     cm?.operation(() => (ranges || []).forEach(([start,end]) => editorMarks.push(cm.markText(cm.posFromIndex(start),cm.posFromIndex(end),{className:'assignment-pasted-text'}))));
   }
-  const responseQuestions = a => (a.quiz?.questions || []).filter(question => question.type !== "text_box");
+  const responseQuestions = a => (a.quiz?.questions || []).filter(question => !['text_box','image','video'].includes(question.type));
   function teacherToolbar(a, owner) {
     const lab = a.assignmentType === 'lab_report';
     const gradeLabel = lab ? 'Grade report by question' : 'Grade written responses by question';

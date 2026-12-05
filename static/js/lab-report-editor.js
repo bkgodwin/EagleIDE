@@ -91,6 +91,14 @@
         input.value = '';
       }
     };
+    textarea.addEventListener('dragover', event => { event.preventDefault(); });
+    textarea.addEventListener('drop', event => {
+      if (!event.dataTransfer.files.length) return;
+      event.preventDefault();
+      if (event.dataTransfer.files.length !== 1) { status.textContent='Drop one image at a time.'; return; }
+      input.files=event.dataTransfer.files;
+      input.dispatchEvent(new Event('change'));
+    });
   }
 
   function insertImage(textarea, token) {
@@ -119,6 +127,7 @@
       const enabled = modal.querySelector('#modalAssignmentType').value === 'lab_report';
       modal.classList.toggle('is-lab-composer', enabled);
       box.hidden = !enabled;
+      print.hidden = !enabled;
       const tab = modal.querySelector('#composer-tab-questions');
       const label = [...(tab?.childNodes || [])].find(node => node.nodeType === 3);
       if (label) label.textContent = enabled ? 'Report sections' : 'Skills & questions';
@@ -132,6 +141,9 @@
       else preview.dispose();
     };
     modal.labPreviewRefresh = refresh;
+    const print=document.createElement('button');print.type='button';print.className='btn secondary';print.textContent='Print blank report';
+    (modal.querySelector('.assignment-composer-footer')||box).prepend(print);
+    print.onclick=async()=>{try{await content().printReport({assignment:{id:assignmentId,name:name.value,task:task.value,targetClassId:classId()},questions:getQuestions(),blank:true});}catch(error){alert(error.message);}};
     for (const field of [task, name]) {
       field.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, 180); });
     }
@@ -168,6 +180,7 @@
     modal.querySelector('[role=dialog]').setAttribute('aria-label', index < 0 ? 'Add report section' : 'Edit report section');
     modal.querySelector('h3').textContent = index < 0 ? 'Add section' : 'Edit section';
     const form = modal.querySelector('form'), {type, question, points, answers, steps} = form.elements;
+    let mediaId=existing.mediaId||'', mediaBusy=false;
     type.value = existing.type;
     question.value = text;
     points.value = existing.points || 10;
@@ -182,11 +195,13 @@
     let timer, previousMarkers;
     const getQuestion = () => ({
       ...existing, type:type.value,
+      mediaId:['image','video'].includes(type.value)?mediaId:undefined,
+      mediaAlt:form.elements.mediaAlt.value,
       question:question.value.replace(markerPattern, (marker, number) => {
         const image = images.get(Number(number));
         return image ? imageToken(image.id, image.alt) : marker;
       }),
-      points:type.value === 'text_box' ? 0 : Number(points.value),
+      points:['text_box','image','video'].includes(type.value) ? 0 : Number(points.value),
       steps:type.value === 'procedure' ? lines(steps) : [],
       acceptedAnswers:type.value === 'fill_blank' ? lines(answers) : [],
     });
@@ -210,7 +225,14 @@
     }
     function render() {
       const isText = type.value === 'text_box';
-      form.querySelector('[data-points]').hidden = points.disabled = isText;
+      const isMedia = ['image','video'].includes(type.value);
+      form.querySelector('[data-points]').hidden = points.disabled = isText||isMedia;
+      form.querySelector('[data-media]').hidden=!isMedia;
+      question.required=!isMedia;
+      const mediaFile=form.querySelector('[data-media-file]');
+      mediaFile.accept=type.value==='video'?'video/mp4,video/webm':'image/jpeg,image/png';
+      form.querySelector('[data-media-help]').textContent=type.value==='video'?'MP4 / WebM · up to 50 MB':'JPEG / PNG · up to 5 MB';
+      form.querySelector('[data-media-button]').textContent=mediaId?'Replace '+type.value:'Upload '+type.value;
       form.querySelector('[data-answers]').hidden = type.value !== 'fill_blank';
       form.querySelector('[data-steps]').hidden = type.value !== 'procedure';
       form.querySelector('[data-question-label]').textContent = isText ? 'Text box content' : 'Instructions';
@@ -250,11 +272,36 @@
       return 'Image inserted. Move its marker to place it anywhere in the text.';
     });
     form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 180); });
-    type.onchange = render;
+    type.onchange = () => {mediaId=type.value===existing.type?existing.mediaId||'':'';render();};
+    form.elements.mediaAlt.value=existing.mediaAlt||'';
+    const mediaBox=form.querySelector('[data-media]'),mediaInput=form.querySelector('[data-media-file]'),mediaButton=form.querySelector('[data-media-button]');
+    mediaButton.onclick=()=>mediaInput.click();
+    async function uploadMedia(file){
+      if(!file||mediaBusy)return;
+      const kind=type.value,limit=(kind==='video'?50:5)*1024*1024;
+      if(file.size>limit||!(kind==='video'?/^video\/(mp4|webm)$/:/^image\/(jpeg|png)$/).test(file.type)){status.textContent='Choose a supported '+kind+' file within the size limit.';return;}
+      const auth=JSON.stringify(content().headers());
+      mediaBusy=true;mediaButton.disabled=true;type.disabled=true;status.textContent='Uploading '+kind+'…';
+      try{
+        const data=new FormData();data.append(kind,file);
+        const response=await fetch('/api/lab-reports/'+(kind==='video'?'videos':'images')+'?class_id='+encodeURIComponent(classId),{method:'POST',headers:content().headers(),body:data,signal:AbortSignal.timeout(120000)});
+        const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||'Upload failed');
+        if(!modal.isConnected||auth!==JSON.stringify(content().headers()))return;
+        mediaId=result.data.id;if(!form.elements.mediaAlt.value)form.elements.mediaAlt.value=file.name.replace(/\.[^.]+$/,'').slice(0,200);
+        status.textContent='Upload complete.';render();
+      }catch(error){status.textContent=error.message;}
+      finally{mediaBusy=false;mediaButton.disabled=false;type.disabled=false;mediaInput.value='';}
+    }
+    mediaInput.onchange=()=>uploadMedia(mediaInput.files[0]);
+    mediaBox.ondragover=event=>{event.preventDefault();mediaBox.classList.add('is-dragging');};
+    mediaBox.ondragleave=()=>mediaBox.classList.remove('is-dragging');
+    mediaBox.ondrop=event=>{event.preventDefault();mediaBox.classList.remove('is-dragging');if(event.dataTransfer.files.length===1)uploadMedia(event.dataTransfer.files[0]);else status.textContent='Drop one file at a time.';};
     form.onsubmit = event => {
       event.preventDefault();
+      if(mediaBusy){status.textContent='Wait for the upload to finish.';return;}
       const q = getQuestion();
-      if (!q.question.trim() || q.question.length > 20000) {
+      if (['image','video'].includes(q.type)&&!mediaId){status.textContent='Upload a file for this item.';return;}
+      if ((!q.question.trim()&&!['image','video'].includes(q.type)) || q.question.length > 20000) {
         status.textContent = 'Use 1–20,000 characters for this section, including image references.';
         return;
       }
@@ -280,10 +327,11 @@
   const SECTION_EDITOR = `<section class="modal-content" role="dialog" aria-modal="true">
     <header class="workspace-modal-header"><div><h3></h3></div><button type="button" class="btn secondary" data-cancel>Cancel</button></header>
     <div class="lab-section-editor-grid"><form>
-      <label>Section type<select name="type"><option value="written">Written response</option><option value="fill_blank">Fill in the blank</option><option value="procedure">Procedure checklist</option><option value="text_box">Text box</option></select></label>
+      <label>Section type<select name="type"><option value="written">Written response</option><option value="fill_blank">Fill in the blank</option><option value="procedure">Procedure checklist</option><option value="image_upload">Student image upload</option><option value="image">Image</option><option value="video">Video</option><option value="text_box">Text box</option></select></label>
       <label><span data-question-label>Instructions</span><textarea name="question" rows="6" maxlength="20000" required></textarea></label>
       <p class="lab-editor-help">Wrap commands or multiple lines in {curly braces} to make them click-to-copy. Add an image at the cursor, then move its marker anywhere in the text.</p>
       <div class="lab-editor-attachments"></div>
+      <div data-media class="lab-upload-drop" hidden><p>Drop your file here</p><button type="button" class="btn secondary" data-media-button>Upload file</button><input type="file" data-media-file hidden><small data-media-help></small><label>Image description / video caption<input name="mediaAlt" maxlength="200"></label></div>
       <label data-points>Points<input name="points" type="number" min="1" max="10000" required></label>
       <label data-answers>Accepted answers · one per line<textarea name="answers" rows="3"></textarea><small>Matched without case or surrounding whitespace.</small></label>
       <label data-steps>Checklist steps · one per line<textarea name="steps" rows="6"></textarea><small>Every checkbox must be selected for credit. Maximum 50 steps, 500 characters per step.</small></label>

@@ -9955,7 +9955,7 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
     if isinstance(quiz, dict):
         question_types = {"multiple_choice", "written", "multiple_choice_code", "written_code", "fill_blank", "procedure"}
         if normalized["assignmentType"] == "lab_report":
-            question_types.add("text_box")
+            question_types.update({"text_box", "image", "video", "image_upload"})
         questions = []
         for q in (quiz.get("questions") or []):
             if not isinstance(q, dict):
@@ -9970,7 +9970,7 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
                 qn["points"] = max(0, int(qn.get("points", 0)))
             except Exception:
                 qn["points"] = 0
-            if q_type == "text_box":
+            if q_type in {"text_box", "image", "video"}:
                 qn["points"] = 0
             if q_type in {"multiple_choice", "multiple_choice_code"}:
                 options = [str(opt or "").strip() for opt in (qn.get("options") or [])]
@@ -10041,10 +10041,18 @@ def _lab_report_quiz_error(quiz: object) -> str:
         return ""
     if not isinstance(quiz, dict) or not isinstance(quiz.get("questions", []), list):
         return "Lab report sections must be a question list"
-    allowed = {"written", "fill_blank", "procedure", "text_box"}
+    allowed = {"written", "fill_blank", "procedure", "text_box", "image", "video", "image_upload"}
     for question in quiz.get("questions", []):
         if not isinstance(question, dict) or str(question.get("type") or "written") not in allowed:
-            return "Lab reports support written responses, fill-in-the-blank responses, procedure checklists, and text boxes"
+            return "Unsupported lab report item type"
+        if question.get("type") in {"image", "video"}:
+            if not re.fullmatch(r"[a-f0-9]{32}", str(question.get("mediaId") or "")):
+                return "Image and video items require an uploaded file"
+            if not isinstance(question.get("mediaAlt", ""), str) or len(question.get("mediaAlt", "")) > 200:
+                return "Media descriptions must be at most 200 characters"
+        if question.get("type") in {"image", "video", "image_upload"}:
+            if not isinstance(question.get("question", ""), str) or len(question.get("question", "")) > 20_000:
+                return "Item instructions must be at most 20,000 characters"
         if question.get("type") == "text_box":
             text = question.get("question")
             if not isinstance(text, str) or not text.strip() or len(text) > 20_000:
@@ -10112,7 +10120,7 @@ def _assignment_effective_payload(assignment: dict) -> dict:
 def _assignment_quiz_complete(assignment: dict, submission: Optional[dict]) -> tuple[bool, int, int]:
     questions = [
         q for q in ((assignment.get("quiz") or {}).get("questions") or [])
-        if isinstance(q, dict) and q.get("type") != "text_box"
+        if isinstance(q, dict) and q.get("type") not in {"text_box", "image", "video"}
     ]
     if not questions:
         return True, 0, 0
@@ -13027,7 +13035,7 @@ def _submit_quiz_locked():
         return jsonify(ok=False, error="No quiz for this assignment"), 404
 
     quiz_score = 0
-    questions = {q.get("id"): q for q in quiz.get("questions", []) if q.get("type") != "text_box"}
+    questions = {q.get("id"): q for q in quiz.get("questions", []) if q.get("type") not in {"text_box", "image", "video"}}
     if not isinstance(quiz_responses, list) or len(quiz_responses) > len(questions):
         return jsonify(ok=False, error="Invalid question responses"), 400
     clean_responses, seen = [], set()
@@ -13050,6 +13058,11 @@ def _submit_quiz_locked():
         elif not isinstance(answer, str) or len(answer) > 20000:
             return jsonify(ok=False, error="Written answers must be text of at most 20,000 characters"), 400
         clean_responses.append({"questionId": identity, "answer": answer, "questionType": question.get("type")})
+    if assignment.get("assignmentType") == "lab_report":
+        try:
+            app.extensions["lab_report_response_images"].validate(assignment, student_email, clean_responses)
+        except ValueError as exc:
+            return jsonify(ok=False, error=str(exc)), 400
     quiz_responses = clean_responses
     for response in quiz_responses:
         question = questions[response["questionId"]]

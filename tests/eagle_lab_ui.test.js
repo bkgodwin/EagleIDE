@@ -34,7 +34,7 @@ test('teacher composer exposes only report controls for lab report assignments',
 });
 
 function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexpected submission'); }) {
-  const events = {}, closeButtons = [{}, {}], submit = {}, status = {}, submitStatus = {};
+  const events = {}, closeButtons = [{}, {}], submit = {remove(){}}, status = {}, submitStatus = {};
   const field = { value: 'My observation' };
   const page = { addEventListener(name, callback) { events[name] = callback; } };
   const overlay = {
@@ -45,9 +45,11 @@ function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexp
       if (selector === '[data-report-submit]') return submit;
       if (selector === '[data-report-status]') return submitStatus;
       if (selector === '[data-report-reset]') return null;
+      if (selector === '.lab-report-navigation') return null;
+      if (selector === '.lab-report-progress') return {querySelector:()=>({})};
       return field;
     },
-    querySelectorAll(selector) { return selector === '[data-report-close]' ? closeButtons : [submit, field]; },
+    querySelectorAll(selector) { return selector.includes('[data-report-close]') ? closeButtons : selector === '[data-report-print]' ? [] : [submit, field]; },
     remove() { this.isConnected = false; },
   };
   const ctx = { USER_TOKEN: 'session-one', currentConfig: { eagle_lab_enabled: true } };
@@ -72,7 +74,7 @@ function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexp
         return writeDraft(body);
       }
       if (url === '/api/quiz/submit') return submitReport(body);
-      const data = url.startsWith('/api/quiz/')
+      const data = url.endsWith('/report')
         ? { ok: true, quiz: { questions: [{ id: 'intro', type: 'text_box', question: 'Display-only text', points: 0 }, { id: 'q1', type: 'written', question: 'Observation', points: 5 }] } }
         : { ok: true, data: { revision: 0, responses: [{ questionId: 'q1', answer: 'Restored observation' }] } };
       return { ok: true, json: async () => data };
@@ -155,7 +157,8 @@ test('a conflicting draft still allows submission and a failed submission can be
   fixture.events.input();
   await fixture.submit.onclick();
   assert.equal(submitted[1].quizResponses[0].answer, 'Latest observation');
-  assert.equal(fixture.overlay.isConnected, false);
+  assert.equal(fixture.overlay.isConnected, true);
+  assert.match(fixture.status.textContent, /Submitted/);
   assert.equal(fixture.sent.length, 1);
 });
 

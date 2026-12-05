@@ -8823,7 +8823,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
                 <td>${assignmentScoreValue(sub) ?? '—'} / ${assignmentTotalMaxScore(assignment)}<div class="meta">${assignmentPercentValue(sub, assignment) ?? '—'}</div></td>
                 <td><div style="display:flex; gap:6px; flex-wrap:wrap;">
                   ${!isCoTeacher() ? `<button type="button" class="btn secondary assignment-extend-student" data-email="${escapeHtml(sub.email)}">Extend…</button>` : ''}
-                  <button class="btn secondary open-submission-btn" data-email="${escapeHtml(sub.email)}">Review</button>
+                  ${assignment.assignmentType === 'lab_report' ? '' : `<button class="btn secondary open-submission-btn" data-email="${escapeHtml(sub.email)}">Review</button>`}
                   ${assignment.allowFileSubmission === false || gradingMode === 'external' ? '' : `<button class="btn secondary ai-grade-submission-btn" data-email="${escapeHtml(sub.email)}" ${['queued', 'running'].includes(aiStatus) || aiGradingDisabled || sub.withdrawn || !(sub.hasGradableFiles ?? sub.code) ? 'disabled' : ''} ${aiGradingDisabled ? 'title="Accept a current beta rubric before grading"' : ''}>AI Grade</button>`}
                   ${assignment.quiz?.questions?.length ? `<button class="btn secondary grade-quiz-btn" data-email="${escapeHtml(sub.email)}">${assignment.assignmentType === 'lab_report' ? 'Grade report' : 'Grade Quiz'}</button>` : ''}
                   ${assignment.quiz?.questions?.length ? `<button class="btn secondary reset-quiz-counter-btn" data-email="${escapeHtml(sub.email)}">Reset Attempts</button>` : ''}
@@ -9206,8 +9206,9 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
                   q.type === 'fill_blank' ? 'Fill in the Blank' :
                   q.type === 'procedure' ? 'Procedure Checklist' :
                   q.type === 'text_box' ? 'Text box' :
+                  q.type === 'image' ? 'Image' : q.type === 'video' ? 'Video' : q.type === 'image_upload' ? 'Student image upload' :
                   'Written Response'
-                }${q.type === 'text_box' ? '' : `, ${q.points} pts`})</span>
+                }${['text_box','image','video'].includes(q.type) ? '' : `, ${q.points} pts`})</span>
                 <div style="color:#ddd; margin-top:8px;">${escapeHtml(modal.querySelector('#modalAssignmentType')?.value==='lab_report'&&window.LabReportEditor?window.LabReportEditor.summary(q.question):q.question)}</div>
                 ${(q.type === 'multiple_choice_code' || q.type === 'written_code') ? `
                   <div class="question-code-panel" style="margin-top:10px; max-height:180px;">${renderCodeSnippetBlock(q.codeSnippet || '', q.codeLanguage || 'python')}</div>
@@ -9256,12 +9257,12 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           alert('Please enter an assignment name.');
           return;
         }
-        if (assignmentType === 'lab_report' && quizQuestions.some(question => !['written', 'fill_blank', 'procedure', 'text_box'].includes(question.type))) {
-          alert('Lab reports support written responses, fill-in-the-blank responses, procedure checklists, and text boxes. Remove incompatible questions before saving.');
+        if (assignmentType === 'lab_report' && quizQuestions.some(question => !['written', 'fill_blank', 'procedure', 'text_box', 'image', 'video', 'image_upload'].includes(question.type))) {
+          alert('Remove incompatible question types before saving this lab report.');
           return;
         }
-        if (assignmentType === 'standard' && quizQuestions.some(question => question.type === 'text_box')) {
-          alert('Remove text boxes before saving this as a standard assignment.');
+        if (assignmentType === 'standard' && quizQuestions.some(question => ['text_box','image','video','image_upload'].includes(question.type))) {
+          alert('Remove report-only items before saving this as a standard assignment.');
           return;
         }
         const payload = {
@@ -10056,7 +10057,17 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         </div>
       `;
       document.body.appendChild(modal);
-      const cleanupLabContent = labContent?.mount(modal, {assignmentId:assignment.id, classId:assignment.targetClassId});
+      if(labContent){
+        modal.classList.add('lab-report-grading');
+        const body=modal.querySelector('#quizGradeBody');body.classList.add('lab-report-document');
+        body.innerHTML=`<h2>${escapeHtml(assignment.name)}</h2><div class="lab-report-description">${labContent.render(assignment.task)}</div>${labContent.sections(assignment.quiz?.questions||[],{answers:Object.fromEntries(quizResponses.map(r=>[r.questionId,r.answer])),readOnly:true,scores:Object.fromEntries(quizResponses.map(r=>[r.questionId,r])),previewId:'grading'})}`;
+        const actions=modal.querySelector('.modal-actions');
+        for(const blank of [false,true]){
+          const button=document.createElement('button');button.type='button';button.className='btn secondary';button.textContent=blank?'Print blank report':'Print completed report';actions.prepend(button);
+          button.onclick=async()=>{button.disabled=true;try{await labContent.printReport({assignment,questions:assignment.quiz?.questions||[],answers:Object.fromEntries(quizResponses.map(r=>[r.questionId,r.answer])),studentName:submission.name||studentEmail,studentEmail,blank});}catch(error){alert(error.message);}finally{button.disabled=false;}};
+        }
+      }
+      const cleanupLabContent = labContent?.mount(modal, {assignmentId:assignment.id, classId:assignment.targetClassId,studentEmail});
       const remove = () => {
         cleanupLabContent?.();
         window.removeEventListener('eagle-context-updated', accountChanged);

@@ -101,12 +101,13 @@ def register(app, eagle, *, base_dir: Path):
             class_id = assignment.get('targetClassId')
             teacher = eagle._require_teacher(request, allow_coteacher=True)
             student = eagle._require_user(request)
-            allowed = eagle._require_admin(request) or (teacher and eagle._class_dashboard_access(teacher['email'], class_id)) or (student and eagle._user_in_class(eagle._find_user(student['email']) or {}, class_id))
+            allowed = eagle._require_admin(request) or (teacher and eagle._class_dashboard_access(teacher['email'], class_id)) or (student and (assignment.get('releasedAt') or assignment.get('active')) and eagle._user_in_class(eagle._find_user(student['email']) or {}, class_id))
             if not allowed:
                 return jsonify(ok=False, error='Report access required'), 403
             questions = (assignment.get('quiz') or {}).get('questions') or []
             text = '\n'.join([str(assignment.get('task') or '')] + [str(q.get('question') or '') + '\n' + '\n'.join(q.get('steps') or []) for q in questions])
-            if image_id not in IMAGE_TOKEN.findall(text):
+            dedicated = any(q.get('type') == 'image' and q.get('mediaId') == image_id for q in questions)
+            if image_id not in IMAGE_TOKEN.findall(text) and not dedicated:
                 return jsonify(ok=False, error='Image not found'), 404
             # Only an explicitly referenced immutable ID is readable. No URL,
             # account identity or filesystem path comes from the browser.
