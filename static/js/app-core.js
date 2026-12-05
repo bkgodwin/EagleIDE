@@ -9205,10 +9205,10 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
                   q.type === 'written_code' ? 'Written Response (Code Reading)' :
                   q.type === 'fill_blank' ? 'Fill in the Blank' :
                   q.type === 'procedure' ? 'Procedure Checklist' :
-                  q.type === 'text_box' ? 'Text box' :
+                  q.type === 'diagram' ? 'Diagram instruction' : q.type === 'diagram_response' ? 'Diagram response' : q.type === 'text_box' ? 'Text box' :
                   q.type === 'image' ? 'Image' : q.type === 'video' ? 'Video' : q.type === 'image_upload' ? 'Student image upload' :
                   'Written Response'
-                }${['text_box','image','video'].includes(q.type) ? '' : `, ${q.points} pts`})</span>
+                }${['text_box','image','video','diagram'].includes(q.type) ? '' : `, ${q.points} pts`})</span>
                 <div style="color:#ddd; margin-top:8px;">${escapeHtml(modal.querySelector('#modalAssignmentType')?.value==='lab_report'&&window.LabReportEditor?window.LabReportEditor.summary(q.question):q.question)}</div>
                 ${(q.type === 'multiple_choice_code' || q.type === 'written_code') ? `
                   <div class="question-code-panel" style="margin-top:10px; max-height:180px;">${renderCodeSnippetBlock(q.codeSnippet || '', q.codeLanguage || 'python')}</div>
@@ -9257,11 +9257,11 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           alert('Please enter an assignment name.');
           return;
         }
-        if (assignmentType === 'lab_report' && quizQuestions.some(question => !['written', 'fill_blank', 'procedure', 'text_box', 'image', 'video', 'image_upload'].includes(question.type))) {
+        if (assignmentType === 'lab_report' && quizQuestions.some(question => !['written', 'fill_blank', 'procedure', 'text_box', 'image', 'video', 'image_upload', 'diagram', 'diagram_response'].includes(question.type))) {
           alert('Remove incompatible question types before saving this lab report.');
           return;
         }
-        if (assignmentType === 'standard' && quizQuestions.some(question => ['text_box','image','video','image_upload'].includes(question.type))) {
+        if (assignmentType === 'standard' && quizQuestions.some(question => ['text_box','image','video','image_upload','diagram','diagram_response'].includes(question.type))) {
           alert('Remove report-only items before saving this as a standard assignment.');
           return;
         }

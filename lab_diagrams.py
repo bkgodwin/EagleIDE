@@ -1,0 +1,294 @@
+"""Bounded, data-only diagrams and private revision-checked personal documents."""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import os
+import re
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from flask import jsonify, request
+
+CATALOG = json.loads((Path(__file__).parent / 'static' / 'diagram-catalog.json').read_text(encoding='utf-8'))
+MAX_BYTES = 192_000
+MAX_NODES, MAX_WIRES = 150, 240
+ENDS = {'none', 'dot', 'arrow', 'square', 'rj45', 'fiber', 'usb', 'sata', 'power'}
+
+
+def empty():
+    return {'version': 1, 'nodes': [], 'wires': []}
+
+
+def identifier(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', value):
+        raise ValueError('Invalid diagram element identifier')
+    return value
+
+
+def number(value, low, high):
+    if type(value) not in (int, float) or not low <= value <= high or not math.isfinite(value):
+        raise ValueError('Diagram coordinates or sizes are outside their limits')
+    return round(value, 2)
+
+
+def text(value, limit=200):
+    if not isinstance(value, str) or len(value) > limit or any(ord(c) < 32 and c not in '\n\t' for c in value):
+        raise ValueError('Diagram labels are too long or invalid')
+    return value
+
+
+def color(value):
+    if not isinstance(value, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', value):
+        raise ValueError('Choose a six-digit diagram color')
+    return value.lower()
+
+
+def ports(node):
+    kind = CATALOG[node['kind']]
+    if node['kind'] == 'blueprint':
+        return [{'id': side + str(i), 'x': 0 if side == 'in' else 260, 'y': 55 + i * 26,
+                 'label': label, 'media': 'signal'}
+                for side, key in [('in', 'inputs'), ('out', 'outputs')] for i, label in enumerate(node[key])]
+    return kind['ports']
+
+
+def size(node):
+    spec = CATALOG[node['kind']]
+    if node['kind'] == 'rack':
+        return 460, node['rackUnits'] * 40 + 88
+    if node['kind'] == 'blueprint':
+        return 260, max(100, 65 + max(len(node['inputs']), len(node['outputs'])) * 26)
+    return spec['w'], spec['h']
+
+
+def validate(raw):
+    if not isinstance(raw, dict) or raw.get('version') != 1 or type(raw.get('version')) is not int:
+        raise ValueError('Unsupported diagram version')
+    nodes, wires = raw.get('nodes'), raw.get('wires')
+    if not isinstance(nodes, list) or not isinstance(wires, list) or len(nodes) > MAX_NODES or len(wires) > MAX_WIRES:
+        raise ValueError('A diagram supports at most 150 elements and 240 wires')
+    result = empty()
+    by_id = {}
+    for source in nodes:
+        if not isinstance(source, dict) or not isinstance(source.get('kind'), str) or source['kind'] not in CATALOG:
+            raise ValueError('Unsupported diagram symbol')
+        node = {'id': identifier(source.get('id')), 'kind': source['kind'],
+                'x': number(source.get('x'), 0, 6000), 'y': number(source.get('y'), 0, 4000),
+                'label': text(source.get('label', ''), 500), 'color': color(source.get('color', '#2563eb')),
+                'textColor': color(source.get('textColor', '#edf4fb' if source['kind'] in ('rack', 'blueprint', 'firewall', 'network_server') else '#15334a')),
+                'fontSize': number(source.get('fontSize', 16), 10, 36)}
+        if node['id'] in by_id:
+            raise ValueError('Duplicate diagram element')
+        if node['kind'] == 'rack':
+            units = source.get('rackUnits', 16)
+            if type(units) is not int or units not in (12, 16, 24, 42):
+                raise ValueError('Choose a 12, 16, 24 or 42 U rack')
+            node['rackUnits'] = units
+        if node['kind'] == 'blueprint':
+            for key in ('inputs', 'outputs'):
+                values = source.get(key, ['Execute'] if key == 'inputs' else ['Then'])
+                if not isinstance(values, list) or len(values) > 16:
+                    raise ValueError('Blueprints support up to 16 inputs and outputs per side')
+                node[key] = [text(v, 60) for v in values]
+        if source.get('parent'):
+            node['parent'] = identifier(source['parent'])
+            node['slot'] = text(source.get('slot', ''), 30)
+        by_id[node['id']] = node
+        result['nodes'].append(node)
+    occupied = set()
+    for node in result['nodes']:
+        if 'parent' not in node:
+            continue
+        parent = by_id.get(node['parent'])
+        if not parent or parent.get('parent') or parent is node:
+            raise ValueError('Invalid diagram mounting parent')
+        if parent['kind'] == 'rack' and CATALOG[node['kind']].get('rackSize'):
+            if not re.fullmatch(r'U\d{1,2}', node['slot']):
+                raise ValueError('Invalid rack unit')
+            u, height = int(node['slot'][1:]), CATALOG[node['kind']]['rackSize']
+            if not 1 <= u <= parent['rackUnits'] + 1 - height:
+                raise ValueError('Equipment does not fit in this rack')
+            slots = [(parent['id'], f'U{i}') for i in range(u, u + height)]
+            node['x'], node['y'] = parent['x'] + 44, parent['y'] + 44 + (parent['rackUnits'] + 1 - u - height) * 40
+        elif parent['kind'] == 'motherboard':
+            mount = next((m for m in CATALOG['motherboard']['mounts'] if m['id'] == node['slot'] and m['kind'] == node['kind']), None)
+            if not mount:
+                raise ValueError('This component does not fit that motherboard socket')
+            slots = [(parent['id'], node['slot'])]
+            node['x'], node['y'] = parent['x'] + mount['x'], parent['y'] + mount['y']
+        else:
+            raise ValueError('Unsupported equipment mounting')
+        if any(slot in occupied for slot in slots):
+            raise ValueError('The rack unit or motherboard socket is already occupied')
+        occupied.update(slots)
+    seen, used = set(), set()
+    def endpoint(source):
+        if not isinstance(source, dict):
+            raise ValueError('Invalid wire endpoint')
+        if 'node' not in source:
+            return {'x': number(source.get('x'), 0, 6000), 'y': number(source.get('y'), 0, 4000)}
+        node = by_id.get(identifier(source['node']))
+        port = next((p for p in ports(node) if p['id'] == source.get('port')), None) if node else None
+        if not port:
+            raise ValueError('Wire endpoints must use an existing connector')
+        # Physical connectors take one cable; abstract flow pins permit branches.
+        key = (node['id'], port['id'])
+        if port['media'] != 'signal' and key in used:
+            raise ValueError('That physical connector already has a cable')
+        used.add(key)
+        return {'node': node['id'], 'port': port['id']}
+    for source in wires:
+        if not isinstance(source, dict):
+            raise ValueError('Invalid diagram wire')
+        wid = identifier(source.get('id'))
+        if wid in seen or wid in by_id:
+            raise ValueError('Duplicate diagram wire')
+        seen.add(wid)
+        bends = source.get('bends', [])
+        if not isinstance(bends, list) or len(bends) > 32:
+            raise ValueError('A wire supports up to 32 bends')
+        dash = source.get('dash', 'solid')
+        start, end = source.get('start', 'none'), source.get('end', 'arrow')
+        if dash not in ('solid', 'dashed', 'dotted') or not isinstance(start, str) or not isinstance(end, str) or start not in ENDS or end not in ENDS:
+            raise ValueError('Invalid wire style')
+        wire = {'id': wid, 'from': endpoint(source.get('from')), 'to': endpoint(source.get('to')),
+                'bends': [{'x': number(p.get('x'), 0, 6000), 'y': number(p.get('y'), 0, 4000)} for p in bends if isinstance(p, dict)],
+                'color': color(source.get('color', '#2563eb')), 'width': number(source.get('width', 2), 1, 8),
+                'dash': dash, 'start': start, 'end': end, 'label': text(source.get('label', ''), 200)}
+        if len(wire['bends']) != len(bends) or wire['from'] == wire['to']:
+            raise ValueError('Invalid wire route')
+        if wire['width'] not in range(1, 9):
+            raise ValueError('Choose a line weight from 1 to 8')
+        result['wires'].append(wire)
+    if len(json.dumps(result, ensure_ascii=False).encode('utf-8')) > MAX_BYTES:
+        raise ValueError('Diagram exceeds the 192 KB limit')
+    return result
+
+
+class DiagramStore:
+    def __init__(self, root):
+        self.root, self.lock = Path(root).resolve(), threading.RLock()
+
+    def folder(self, account):
+        return self.root / hashlib.sha256(account.strip().lower().encode()).hexdigest()
+
+    def path(self, account, identity):
+        if not re.fullmatch(r'[a-f0-9]{32}', str(identity)):
+            raise ValueError('Invalid saved diagram identifier')
+        return self.folder(account) / (identity + '.json')
+
+    def get(self, account, identity):
+        with self.lock:
+            path = self.path(account, identity)
+            if not path.exists():
+                raise FileNotFoundError('Saved diagram not found')
+            try:
+                if path.stat().st_size > MAX_BYTES + 2000:
+                    raise ValueError('Oversized stored document')
+                row = json.loads(path.read_text(encoding='utf-8'))
+                if not isinstance(row, dict) or row.get('id') != identity or type(row.get('revision')) is not int or row['revision'] < 1 or type(row.get('updatedAt')) is not int:
+                    raise ValueError('Invalid stored document')
+                return dict(id=identity, name=text(row.get('name'), 100), document=validate(row.get('document')),
+                            revision=row['revision'], updatedAt=row['updatedAt'])
+            except (ValueError, UnicodeError) as exc:
+                raise OSError('Saved diagram storage is unavailable') from exc
+
+    def listing(self, account):
+        with self.lock:
+            files = list(self.folder(account).glob('*.json'))[:40]
+            rows = [self.get(account, p.stem) for p in files]
+            return sorted([{k: row[k] for k in ('id', 'name', 'revision', 'updatedAt')} for row in rows], key=lambda r: r['updatedAt'], reverse=True)
+
+    def save(self, account, identity, name, document, revision):
+        document, name = validate(document), text(name, 100).strip()
+        if not name or type(revision) is not int or revision < 0:
+            raise ValueError('A name and current diagram revision are required')
+        with self.lock:
+            path = self.path(account, identity)
+            current = self.get(account, identity) if path.exists() else None
+            if revision != (current['revision'] if current else 0):
+                error = ValueError('Diagram changed in another session. Your local work is retained; download it before reopening.')
+                error.current = current
+                raise error
+            if not current and len(list(path.parent.glob('*.json'))) >= 40:
+                raise ValueError('Your account can save up to 40 diagrams')
+            row = dict(id=identity, name=name, document=document, revision=revision + 1, updatedAt=int(time.time()))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            os.chmod(path.parent, 0o700)
+            temporary = path.with_suffix('.' + uuid.uuid4().hex + '.tmp')
+            try:
+                temporary.write_text(json.dumps(row, ensure_ascii=False), encoding='utf-8')
+                os.chmod(temporary, 0o600)
+                temporary.replace(path)
+            finally:
+                temporary.unlink(missing_ok=True)
+            return row
+
+    def delete_account(self, account):
+        with self.lock:
+            folder = self.folder(account)
+            for path in folder.glob('*'):
+                if re.fullmatch(r'[a-f0-9]{32}(?:\.json|\.[a-f0-9]{32}\.tmp)', path.name):
+                    path.unlink()
+            if folder.exists():
+                folder.rmdir()
+
+
+def register(app, eagle, root):
+    store = DiagramStore(root)
+    def actor():
+        teacher = eagle._require_teacher(request)
+        user = teacher or eagle._require_user(request)
+        return user['email'].strip().lower() if user else None
+
+    @app.after_request
+    def private(response):
+        if request.path.startswith('/api/lab-diagrams'):
+            response.headers['Cache-Control'] = 'private, no-store'
+        return response
+
+    @app.route('/api/lab-diagrams', methods=['GET', 'POST'])
+    @app.route('/api/lab-diagrams/<identity>', methods=['GET', 'PUT', 'DELETE'])
+    def documents(identity=None):
+        account = actor()
+        if not account:
+            return jsonify(ok=False, error='Student or teacher login required'), 401
+        try:
+            if request.method == 'GET':
+                return jsonify(ok=True, data=store.get(account, identity) if identity else store.listing(account))
+            if request.content_length and request.content_length > 240_000:
+                return jsonify(ok=False, error='Diagram request is too large'), 413
+            data = request.get_json(silent=True)
+            if not isinstance(data, dict):
+                raise ValueError('A diagram document and revision are required')
+            if request.method == 'DELETE':
+                with store.lock:
+                    if actor() != account:
+                        return jsonify(ok=False, error='Your account session changed'), 401
+                    current = store.get(account, identity)
+                    if type(data.get('revision')) is not int or current['revision'] != data['revision']:
+                        return jsonify(ok=False, error='Diagram changed; refresh the menu before deleting'), 409
+                    store.path(account, identity).unlink()
+                return jsonify(ok=True)
+            with store.lock:
+                if actor() != account:
+                    return jsonify(ok=False, error='Your account session changed'), 401
+                if request.method == 'PUT':
+                    store.get(account, identity)  # A stale tab cannot recreate a deleted document.
+                saved = store.save(account, identity or uuid.uuid4().hex, data.get('name', ''), data.get('document'), data.get('revision'))
+            return jsonify(ok=True, data=saved)
+        except FileNotFoundError:
+            return jsonify(ok=False, error='Saved diagram not found'), 404
+        except ValueError as exc:
+            current = getattr(exc, 'current', None)
+            return jsonify(ok=False, error=str(exc), data=current), 409 if hasattr(exc, 'current') else 400
+        except (OSError, json.JSONDecodeError):
+            return jsonify(ok=False, error='Diagram storage is temporarily unavailable'), 503
+
+    app.extensions['lab_diagrams'] = store
+    return store

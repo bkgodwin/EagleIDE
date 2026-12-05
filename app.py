@@ -55,7 +55,8 @@ import assignment_organization
 import workspace_history
 from lesson_plan_features import register as register_lesson_plan_features
 from eagle_lab_features import register as register_eagle_lab_features
-from lab_reports import register as register_lab_reports
+from lab_reports import register as register_lab_reports, MAX_DRAFT_BYTES as MAX_LAB_REPORT_RESPONSE_BYTES
+import lab_diagrams
 from network_features import register as register_network_features
 from sandbox_containment import landlock_status
 from sandbox_policy import (
@@ -4875,6 +4876,7 @@ def _delete_user_by_email(email: str) -> bool:
         if deleted_user.get("tool_storage_id"):
             _external_tools.storage.delete_account(deleted_user["tool_storage_id"])
         app.extensions["network_store"].delete_account_wifi(email)
+        app.extensions["lab_diagrams"].delete_account(email)
     except (OSError, ValueError, sqlite3.Error) as exc:
         raise AccountCleanupError("Account disabled, but storage cleanup failed. Retry deletion; the account record was retained.") from exc
     _invalidate_workspace_tree_cache(user_dir)
@@ -9955,7 +9957,7 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
     if isinstance(quiz, dict):
         question_types = {"multiple_choice", "written", "multiple_choice_code", "written_code", "fill_blank", "procedure"}
         if normalized["assignmentType"] == "lab_report":
-            question_types.update({"text_box", "image", "video", "image_upload"})
+            question_types.update({"text_box", "image", "video", "image_upload", "diagram", "diagram_response"})
         questions = []
         for q in (quiz.get("questions") or []):
             if not isinstance(q, dict):
@@ -9966,11 +9968,13 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
                 q_type = "written"
             qn["type"] = q_type
             qn["question"] = str(qn.get("question") or "").strip()
+            if q_type in {"diagram", "diagram_response"}:
+                qn["diagram"] = lab_diagrams.validate(qn.get("diagram", lab_diagrams.empty()))
             try:
                 qn["points"] = max(0, int(qn.get("points", 0)))
             except Exception:
                 qn["points"] = 0
-            if q_type in {"text_box", "image", "video"}:
+            if q_type in {"text_box", "image", "video", "diagram"}:
                 qn["points"] = 0
             if q_type in {"multiple_choice", "multiple_choice_code"}:
                 options = [str(opt or "").strip() for opt in (qn.get("options") or [])]
@@ -10041,16 +10045,25 @@ def _lab_report_quiz_error(quiz: object) -> str:
         return ""
     if not isinstance(quiz, dict) or not isinstance(quiz.get("questions", []), list):
         return "Lab report sections must be a question list"
-    allowed = {"written", "fill_blank", "procedure", "text_box", "image", "video", "image_upload"}
+    allowed = {"written", "fill_blank", "procedure", "text_box", "image", "video", "image_upload", "diagram", "diagram_response"}
+    diagram_bytes = 0
     for question in quiz.get("questions", []):
         if not isinstance(question, dict) or str(question.get("type") or "written") not in allowed:
             return "Unsupported lab report item type"
+        if question.get("type") in {"diagram", "diagram_response"}:
+            try:
+                diagram = lab_diagrams.validate(question.get("diagram", lab_diagrams.empty()))
+                diagram_bytes += len(json.dumps(diagram, ensure_ascii=False).encode('utf-8'))
+                if diagram_bytes > 384_000:
+                    return "Report diagrams together must fit within 384 KB"
+            except ValueError as exc:
+                return str(exc)
         if question.get("type") in {"image", "video"}:
             if not re.fullmatch(r"[a-f0-9]{32}", str(question.get("mediaId") or "")):
                 return "Image and video items require an uploaded file"
             if not isinstance(question.get("mediaAlt", ""), str) or len(question.get("mediaAlt", "")) > 200:
                 return "Media descriptions must be at most 200 characters"
-        if question.get("type") in {"image", "video", "image_upload"}:
+        if question.get("type") in {"image", "video", "image_upload", "diagram", "diagram_response"}:
             if not isinstance(question.get("question", ""), str) or len(question.get("question", "")) > 20_000:
                 return "Item instructions must be at most 20,000 characters"
         if question.get("type") == "text_box":
@@ -10120,7 +10133,7 @@ def _assignment_effective_payload(assignment: dict) -> dict:
 def _assignment_quiz_complete(assignment: dict, submission: Optional[dict]) -> tuple[bool, int, int]:
     questions = [
         q for q in ((assignment.get("quiz") or {}).get("questions") or [])
-        if isinstance(q, dict) and q.get("type") not in {"text_box", "image", "video"}
+        if isinstance(q, dict) and q.get("type") not in {"text_box", "image", "video", "diagram"}
     ]
     if not questions:
         return True, 0, 0
@@ -13035,7 +13048,7 @@ def _submit_quiz_locked():
         return jsonify(ok=False, error="No quiz for this assignment"), 404
 
     quiz_score = 0
-    questions = {q.get("id"): q for q in quiz.get("questions", []) if q.get("type") not in {"text_box", "image", "video"}}
+    questions = {q.get("id"): q for q in quiz.get("questions", []) if q.get("type") not in {"text_box", "image", "video", "diagram"}}
     if not isinstance(quiz_responses, list) or len(quiz_responses) > len(questions):
         return jsonify(ok=False, error="Invalid question responses"), 400
     clean_responses, seen = [], set()
@@ -13055,11 +13068,20 @@ def _submit_quiz_locked():
             steps = question.get("steps") or []
             if not isinstance(answer, list) or len(answer) != len(steps) or any(type(item) is not bool for item in answer):
                 return jsonify(ok=False, error="Invalid procedure checklist"), 400
+        elif question.get("type") == "diagram_response":
+            try:
+                answer = lab_diagrams.validate(answer)
+                if not answer["nodes"] and not answer["wires"]:
+                    raise ValueError("Complete the diagram response before submitting")
+            except ValueError as exc:
+                return jsonify(ok=False, error=str(exc)), 400
         elif not isinstance(answer, str) or len(answer) > 20000:
             return jsonify(ok=False, error="Written answers must be text of at most 20,000 characters"), 400
         clean_responses.append({"questionId": identity, "answer": answer, "questionType": question.get("type")})
     if assignment.get("assignmentType") == "lab_report":
         try:
+            if len(json.dumps(clean_responses, ensure_ascii=False).encode("utf-8")) > MAX_LAB_REPORT_RESPONSE_BYTES:
+                raise ValueError("Lab report responses together must fit within 512 KB")
             app.extensions["lab_report_response_images"].validate(assignment, student_email, clean_responses)
         except ValueError as exc:
             return jsonify(ok=False, error=str(exc)), 400
@@ -13970,6 +13992,7 @@ _eagle_lab_store = register_eagle_lab_features(
     config_provider=_load_config,
 )
 _lab_report_drafts = register_lab_reports(app, sys.modules[__name__], base_dir=LAB_REPORT_DATA_DIR)
+_lab_diagrams = lab_diagrams.register(app, sys.modules[__name__], EAGLE_LAB_DATA_DIR / "diagrams")
 register_classroom_features(app, socketio)
 editor_annotations.register(app, sys.modules[__name__])
 group_projects.register(app, sys.modules[__name__])

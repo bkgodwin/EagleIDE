@@ -61,6 +61,51 @@ The report retains the same revision conflict and account isolation controls.
 
 ## Teacher workflow
 
+### Diagrams
+
+In a lab report section, choose **Diagram instruction** to draw a read-only reference,
+or **Student diagram response** to collect a graded diagram. **Enter Diagram Tool**
+opens the fullscreen canvas. For a response, draw the starting layout or leave the
+canvas blank; students receive their own copy and can **Reset to starting diagram**.
+Reset can be undone. Diagram instruction sections have no points. Teachers grade
+submitted diagram responses manually alongside the other report sections.
+
+The palette includes flowchart shapes, networking symbols, rack equipment, desktop
+computer parts, programming blocks and a generic Blueprint node with editable input
+and output pin labels. Drag equipment over a rack to snap into free numbered U slots,
+or use Properties to choose a rack and bottom U. Compatible CPU, RAM, GPU and M.2
+components snap to motherboard sockets. Move the parent to move installed components.
+This is a physical diagram; it does not run network or electrical simulations.
+
+Tap two connectors to make a wire. The Properties panel also provides element/port
+selectors for small connectors. Physical connectors take one cable. Use **Wire / line**
+for free endpoints, tap canvas points for bends, then **Finish line here**. Select a
+wire to edit its label, color, weight, line type, independent end symbols and bends.
+Use **Edit bends on canvas** for drag handles, or enter bend coordinates in Properties.
+Reconnect either end independently. Node labels support multiple lines, font size
+and text color. Blueprint inputs and outputs are listed one per line.
+
+Drag the empty canvas to pan. Pinch, use Ctrl/Command with the wheel, or use the zoom
+buttons to change scale. Arrow keys move a selected element; Shift moves farther.
+Delete removes it; Ctrl/Command Z and Shift Z undo/redo. Symbols and Properties panels
+can be collapsed to leave more drawing space on a tablet. All main controls have
+touch targets, and connectors have an alternate selection workflow in Properties.
+
+Diagrams autosave as you edit. **Done** returns to the report or server session;
+the Proxmox frame stays mounted, including work in its console. If a report cannot
+save, its local diagram remains in the report with a warning. Keep the tab open,
+retry saving, or download a backup. Completed and blank report printing includes
+vector diagrams, with starters shown on blank worksheets.
+
+**Diagram Tool** below **Lab Manual** opens **My diagrams**. Personal diagrams save to
+your account independently of assignments. Create, open, import a JSON backup, export
+SVG, or delete a diagram there. Within any editable canvas, **My diagrams → Use as copy**
+copies a personal diagram into the current canvas without changing the original.
+Revision conflicts keep your local canvas; **Save a copy** preserves it as a new
+personal diagram. The account limit is 40 personal documents, with 150 elements and
+240 wires per document. Diagram data remains private to its account unless included
+in an assigned or submitted lab report.
+
 Teachers can open their class reports from the Lab page or console toolbar,
 work through them, and resume their own autosaved practice. **Reset my practice**
 clears their practice responses. Student drafts and submitted work remain private

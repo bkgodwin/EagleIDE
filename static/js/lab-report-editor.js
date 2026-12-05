@@ -180,7 +180,7 @@
     modal.querySelector('[role=dialog]').setAttribute('aria-label', index < 0 ? 'Add report section' : 'Edit report section');
     modal.querySelector('h3').textContent = index < 0 ? 'Add section' : 'Edit section';
     const form = modal.querySelector('form'), {type, question, points, answers, steps} = form.elements;
-    let mediaId=existing.mediaId||'', mediaBusy=false;
+    let mediaId=existing.mediaId||'', mediaBusy=false,diagram=existing.diagram||{version:1,nodes:[],wires:[]};
     type.value = existing.type;
     question.value = text;
     points.value = existing.points || 10;
@@ -195,13 +195,14 @@
     let timer, previousMarkers;
     const getQuestion = () => ({
       ...existing, type:type.value,
+      diagram:['diagram','diagram_response'].includes(type.value)?diagram:undefined,
       mediaId:['image','video'].includes(type.value)?mediaId:undefined,
       mediaAlt:form.elements.mediaAlt.value,
       question:question.value.replace(markerPattern, (marker, number) => {
         const image = images.get(Number(number));
         return image ? imageToken(image.id, image.alt) : marker;
       }),
-      points:['text_box','image','video'].includes(type.value) ? 0 : Number(points.value),
+      points:['text_box','image','video','diagram'].includes(type.value) ? 0 : Number(points.value),
       steps:type.value === 'procedure' ? lines(steps) : [],
       acceptedAnswers:type.value === 'fill_blank' ? lines(answers) : [],
     });
@@ -224,10 +225,12 @@
       });
     }
     function render() {
-      const isText = type.value === 'text_box';
+      const isText = type.value === 'text_box'||type.value==='diagram';
       const isMedia = ['image','video'].includes(type.value);
       form.querySelector('[data-points]').hidden = points.disabled = isText||isMedia;
       form.querySelector('[data-media]').hidden=!isMedia;
+      form.querySelector('[data-diagram-author]').hidden=!['diagram','diagram_response'].includes(type.value);
+      form.querySelector('[data-diagram-help]').textContent=type.value==='diagram'?'Create the diagram students will view as instructions.':'Create a starting diagram for students, or leave it empty for a blank canvas. Students can reset to this starting point.';
       question.required=!isMedia;
       const mediaFile=form.querySelector('[data-media-file]');
       mediaFile.accept=type.value==='video'?'video/mp4,video/webm':'image/jpeg,image/png';
@@ -263,6 +266,7 @@
     }
     document.addEventListener('keydown', key);
     modal.querySelector('[data-cancel]').onclick = close;
+    form.querySelector('[data-diagram-edit]').onclick=async()=>{try{await window.EagleFeatures.load('labDiagrams');if(!modal.isConnected)return;await window.LabDiagram.open({isCurrent:()=>modal.isConnected&&original===JSON.stringify(content().headers()),title:type.value==='diagram'?'Instruction diagram':'Student starting diagram',document:diagram,savedMessage:'Saved to assignment draft',onChange:doc=>{diagram=doc;render();},save:async()=>true});}catch(e){status.textContent=e.message;}};
     imageTools(modal, question, () => classId, image => {
       if (visibleImages().length >= 12) return 'Use at most 12 images per section.';
       const number = nextImage++;
@@ -327,10 +331,11 @@
   const SECTION_EDITOR = `<section class="modal-content" role="dialog" aria-modal="true">
     <header class="workspace-modal-header"><div><h3></h3></div><button type="button" class="btn secondary" data-cancel>Cancel</button></header>
     <div class="lab-section-editor-grid"><form>
-      <label>Section type<select name="type"><option value="written">Written response</option><option value="fill_blank">Fill in the blank</option><option value="procedure">Procedure checklist</option><option value="image_upload">Student image upload</option><option value="image">Image</option><option value="video">Video</option><option value="text_box">Text box</option></select></label>
+      <label>Section type<select name="type"><option value="written">Written response</option><option value="fill_blank">Fill in the blank</option><option value="procedure">Procedure checklist</option><option value="diagram">Diagram instruction</option><option value="diagram_response">Student diagram response</option><option value="image_upload">Student image upload</option><option value="image">Image</option><option value="video">Video</option><option value="text_box">Text box</option></select></label>
       <label><span data-question-label>Instructions</span><textarea name="question" rows="6" maxlength="20000" required></textarea></label>
       <p class="lab-editor-help">Wrap commands or multiple lines in {curly braces} to make them click-to-copy. Add an image at the cursor, then move its marker anywhere in the text.</p>
       <div class="lab-editor-attachments"></div>
+      <div data-diagram-author hidden><button class="btn secondary" type="button" data-diagram-edit>Enter Diagram Tool</button><p data-diagram-help class="lab-editor-help"></p></div>
       <div data-media class="lab-upload-drop" hidden><p>Drop your file here</p><button type="button" class="btn secondary" data-media-button>Upload file</button><input type="file" data-media-file hidden><small data-media-help></small><label>Image description / video caption<input name="mediaAlt" maxlength="200"></label></div>
       <label data-points>Points<input name="points" type="number" min="1" max="10000" required></label>
       <label data-answers>Accepted answers · one per line<textarea name="answers" rows="3"></textarea><small>Matched without case or surrounding whitespace.</small></label>

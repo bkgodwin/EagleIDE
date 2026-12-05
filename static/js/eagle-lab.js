@@ -165,7 +165,7 @@
     $('eagleLabReportList').innerHTML=reportLinks();
   }
   function reportNavigation(activeId='',manual=false) {
-    return `<aside class="lab-report-navigation" id="labReportNavigation"><div class="lab-report-navigation-top"><button class="btn secondary" data-report-back type="button">← Eagle Lab</button><button class="btn secondary" data-report-nav-toggle type="button" aria-label="Hide report sidebar" aria-controls="labReportNavigation">✕</button></div><h2>Lab Reports</h2><nav aria-label="Lab reports">${reportLinks(activeId)}</nav><button class="eagle-lab-manual-card" data-report-manual type="button" ${manual?'aria-current="page"':''}><span aria-hidden="true">⌘</span><strong>Lab Manual</strong><span>Commands &amp; reference →</span></button></aside>`;
+    return `<aside class="lab-report-navigation" id="labReportNavigation"><div class="lab-report-navigation-top"><button class="btn secondary" data-report-back type="button">← Eagle Lab</button><button class="btn secondary" data-report-nav-toggle type="button" aria-label="Hide report sidebar" aria-controls="labReportNavigation">✕</button></div><h2>Lab Reports</h2><nav aria-label="Lab reports">${reportLinks(activeId)}</nav><button class="eagle-lab-manual-card" data-report-manual type="button" ${manual?'aria-current="page"':''}><span aria-hidden="true">⌘</span><strong>Lab Manual</strong><span>Commands &amp; reference →</span></button><button class="eagle-lab-manual-card eagle-lab-diagram-card" data-report-diagrams type="button"><strong>Diagram Tool</strong><span>Create &amp; saved diagrams →</span></button></aside>`;
   }
   function attachReportNavigation(root) {
     const sidebar=root.querySelector('.lab-report-navigation');
@@ -186,6 +186,7 @@
       const report=event.target.closest('[data-lab-report]');
       if(report)openReportById(report.dataset.labReport);
       if(event.target.closest('[data-report-manual]'))openManual();
+      if(event.target.closest('[data-report-diagrams]'))openDiagramLibrary();
     });
     root.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&!root.classList.contains('is-navigation-collapsed')){
@@ -196,6 +197,7 @@
     update();
     return ()=>media?.removeEventListener('change',update);
   }
+  async function openDiagramLibrary(){try{await window.EagleFeatures.load('labDiagrams');await window.LabDiagram.openLibrary();}catch(e){alert(e.message);}}
   async function openManual() {
     if(state.reportOpening)return;
     const fullPage=!state.workspace,original=sessionKey();
@@ -411,7 +413,7 @@
     finally{state.teacherSaving=false;$('eagleLabTeacherSaveBtn').disabled=false;}
   }
 
-  function reportResponses(questions, root, partial=true){const responses=[],missing=[];questions.forEach((question,index)=>{if(['text_box','image','video'].includes(question.type))return;let answer;if(question.type==='procedure'){answer=(question.steps||[]).map((_,step)=>!!root.querySelector(`[data-report-question="${CSS.escape(question.id)}"][data-step="${step}"]`)?.checked);if(!partial&&!answer.every(Boolean))missing.push(index+1);}else{answer=root.querySelector(`[data-report-question="${CSS.escape(question.id)}"]`)?.value||'';if(!partial&&!answer.trim())missing.push(index+1);}responses.push({questionId:question.id,questionType:question.type,answer});});return{responses,missing};}
+  function reportResponses(questions, root, partial=true){const responses=[],missing=[];questions.forEach((question,index)=>{if(['text_box','image','video','diagram'].includes(question.type))return;let answer;if(question.type==='procedure'){answer=(question.steps||[]).map((_,step)=>!!root.querySelector(`[data-report-question="${CSS.escape(question.id)}"][data-step="${step}"]`)?.checked);if(!partial&&!answer.every(Boolean))missing.push(index+1);}else{answer=root.querySelector(`[data-report-question="${CSS.escape(question.id)}"]`)?.value||'';if(question.type==='diagram_response'){try{answer=answer?JSON.parse(answer):null;}catch{answer=null;}if(!partial&&!answer?.nodes?.length&&!answer?.wires?.length)missing.push(index+1);}else if(!partial&&!answer.trim())missing.push(index+1);}responses.push({questionId:question.id,questionType:question.type,answer});});return{responses,missing};}
   async function openReportById(assignmentId, assignmentHint=null){
     const reportSession=sessionKey();
     const openingWorkspace=state.workspace,openingClass=state.classId;
@@ -476,7 +478,7 @@
             const currentAnswers = new Map(current?.responses?.map(item => [item.questionId, item.answer]));
             // A write can succeed even when its response never reaches the browser.
             if (current && currentAnswers.size === responses.length &&
-                responses.every(item => JSON.stringify(currentAnswers.get(item.questionId)) === JSON.stringify(item.answer))) {
+                responses.every(item => (window.LabDiagramModel?.equal?.(currentAnswers.get(item.questionId),item.answer) ?? (JSON.stringify(currentAnswers.get(item.questionId)) === JSON.stringify(item.answer))))) {
               nextRevision = current.revision;
             } else {
               savedOkay = false;
@@ -635,7 +637,7 @@
     [$('wikiViewBtn'),$('wikiHomeBtn'),$('ideViewBtn'),$('networkViewBtn'),$('eagleLabViewBtn')].forEach(button=>button?.addEventListener('click',()=>closeWorkspace()));
     window.addEventListener('popstate',()=>{closeWorkspace();state.report?.close?.();window.LabManual?.close();});
     window.addEventListener('beforeunload',event=>{if(state.report?.dirty?.()){event.preventDefault();event.returnValue='';}});
-    $('eagleLabManualBtn')?.addEventListener('click',openManual);$('eagleLabManualCard')?.addEventListener('click',openManual);$('eagleLabViewBtn')?.addEventListener('click',()=>show());$('eagleLabClassSelect')?.addEventListener('change',event=>{state.classId=event.target.value;loadLab();});$('eagleLabSearch')?.addEventListener('input',event=>{state.search=event.target.value;renderServers();});$('eagleLabRefreshBtn')?.addEventListener('click',loadLab);$('eagleLabServerGrid')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-server]');if(card)openServer(card.dataset.labServer);});$('eagleLabReportList')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-report]');if(card)openReportById(card.dataset.labReport,state.assignments.find(item=>item.id===card.dataset.labReport));});
+    $('eagleLabDiagramBtn')?.addEventListener('click',openDiagramLibrary);$('eagleLabManualBtn')?.addEventListener('click',openManual);$('eagleLabManualCard')?.addEventListener('click',openManual);$('eagleLabViewBtn')?.addEventListener('click',()=>show());$('eagleLabClassSelect')?.addEventListener('change',event=>{state.classId=event.target.value;loadLab();});$('eagleLabSearch')?.addEventListener('input',event=>{state.search=event.target.value;renderServers();});$('eagleLabRefreshBtn')?.addEventListener('click',loadLab);$('eagleLabServerGrid')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-server]');if(card)openServer(card.dataset.labServer);});$('eagleLabReportList')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-report]');if(card)openReportById(card.dataset.labReport,state.assignments.find(item=>item.id===card.dataset.labReport));});
     $('eagleLabServerForm')?.addEventListener('submit',saveAdminServer);$('eagleLabServerEnrollBtn')?.addEventListener('click',()=>openAdminEditor());
     $('eagleLabServerCancelBtn')?.addEventListener('click',closeAdminEditor);$('eagleLabServerDialogClose')?.addEventListener('click',closeAdminEditor);
     $('eagleLabServerDialog')?.addEventListener('cancel',event=>{event.preventDefault();closeAdminEditor();});

@@ -1,0 +1,141 @@
+import copy
+import tempfile
+import types
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+from flask import Flask
+from lab_diagrams import DiagramStore, empty, register, validate
+from lab_reports import _clean_responses
+
+
+def node(kind, identity='n1', **extra):
+    return dict(id=identity, kind=kind, x=100, y=100, label='Example', color='#2563eb', fontSize=16, **extra)
+
+
+class DiagramTests(unittest.TestCase):
+    def test_bounds_types_and_arbitrary_markup_are_data_only(self):
+        document=empty();document['nodes']=[node('cpu')]
+        document['nodes'][0].update(label='<script>alert(1)</script>', html='<img src=x>')
+        saved=validate(document)
+        self.assertEqual(saved['nodes'][0]['label'], '<script>alert(1)</script>')
+        self.assertNotIn('html', saved['nodes'][0])
+        for bad in [None, {}, {'version':True,'nodes':[],'wires':[]}, {'version':1,'nodes':[node('cpu')]*151,'wires':[]}]:
+            with self.subTest(bad=type(bad)), self.assertRaises(ValueError): validate(bad)
+        for key,value in [('x',float('nan')),('y',-1),('color','url(javascript:x)'),('kind',{}),('fontSize',1000)]:
+            bad=copy.deepcopy(document);bad['nodes'][0][key]=value
+            with self.subTest(key=key), self.assertRaises(ValueError):validate(bad)
+
+    def test_rack_occupancy_and_board_sockets_are_canonical(self):
+        rack=node('rack','rack',rackUnits=16);a=node('server','a',parent='rack',slot='U1');b=node('switch','b',parent='rack',slot='U2')
+        document=dict(version=1,nodes=[rack,a,b],wires=[])
+        with self.assertRaisesRegex(ValueError,'occupied'):validate(document)
+        b['slot']='U3';saved=validate(document)
+        self.assertEqual(saved['nodes'][1]['y'],704)
+        board=node('motherboard','board');cpu=node('cpu','cpu',parent='board',slot='cpu')
+        saved=validate(dict(version=1,nodes=[cpu,board],wires=[]))
+        self.assertEqual(saved['nodes'][0]['x'],295)
+        cpu['kind']='gpu'
+        with self.assertRaisesRegex(ValueError,'socket'):validate(dict(version=1,nodes=[cpu,board],wires=[]))
+
+    def test_real_connectors_cannot_be_multiply_patched_and_dangling_ids_are_rejected(self):
+        nodes=[node('switch','a'),node('server','b')]
+        wire=dict(id='w',**{'from':{'node':'a','port':'ETH1'},'to':{'node':'b','port':'ETH1'}})
+        doc=dict(version=1,nodes=nodes,wires=[wire])
+        self.assertEqual(validate(doc)['wires'][0]['end'],'arrow')
+        doc['wires'].append(dict(wire,id='w2'))
+        with self.assertRaisesRegex(ValueError,'already'):validate(doc)
+        doc['wires']=[wire];wire['from']['node']=['bad']
+        with self.assertRaises(ValueError):validate(doc)
+
+    def test_drafts_exclude_instruction_diagrams_and_preserve_structured_answers(self):
+        assignment={'quiz':{'questions':[{'id':'instruction','type':'diagram'},{'id':'answer','type':'diagram_response'}]}}
+        with self.assertRaises(ValueError):_clean_responses(assignment,[{'questionId':'instruction','answer':empty()}])
+        answer=empty();answer['nodes']=[node('process')]
+        self.assertEqual(_clean_responses(assignment,[{'questionId':'answer','answer':answer}])[0]['answer'],validate(answer))
+        self.assertIsNone(_clean_responses(assignment,[{'questionId':'answer','answer':None}])[0]['answer'])
+
+
+class PersonalDiagramTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.app=Flask(__name__)
+        eagle=types.SimpleNamespace(_require_teacher=lambda r:{'email':'teacher'} if r.headers.get('X-Teacher-Token')=='teacher' else None,
+            _require_user=lambda r:{'email':r.headers['X-User-Token']} if r.headers.get('X-User-Token') in ('student','other') else None)
+        self.store=register(self.app,eagle,Path(self.temp.name));self.client=self.app.test_client();self.headers={'X-User-Token':'student'}
+
+    def create(self):
+        return self.client.post('/api/lab-diagrams',headers=self.headers,json=dict(name='My diagram',document=empty(),revision=0))
+
+    def test_auth_isolation_cas_revision_and_deletion(self):
+        self.assertEqual(self.client.get('/api/lab-diagrams').status_code,401)
+        row=self.create().json['data'];url='/api/lab-diagrams/'+row['id']
+        self.assertEqual(self.client.get(url,headers={'X-User-Token':'other'}).status_code,404)
+        changed=dict(row['document'],nodes=[node('cpu')]);payload=dict(name='Changed',document=changed,revision=1)
+        self.assertEqual(self.client.put(url,headers=self.headers,json=payload).status_code,200)
+        conflict=self.client.put(url,headers=self.headers,json=payload)
+        self.assertEqual(conflict.status_code,409);self.assertEqual(conflict.json['data']['revision'],2)
+        self.assertEqual(self.client.delete(url,headers=self.headers,json={'revision':1}).status_code,409)
+        self.assertEqual(self.client.delete(url,headers=self.headers,json={'revision':2}).status_code,200)
+        self.assertEqual(self.client.get(url,headers=self.headers).status_code,404)
+        self.assertEqual(self.client.put(url,headers=self.headers,json=dict(name='Stale recreation',document=empty(),revision=0)).status_code,404)
+
+    def test_quota_private_cache_headers_and_account_cleanup(self):
+        for _ in range(40):self.assertEqual(self.create().status_code,200)
+        self.assertEqual(self.create().status_code,400)
+        self.assertEqual(self.client.get('/api/lab-diagrams',headers=self.headers).headers['Cache-Control'],'private, no-store')
+        self.store.delete_account('student');self.assertEqual(self.client.get('/api/lab-diagrams',headers=self.headers).json['data'],[])
+        self.assertEqual(self.create().status_code,200)
+
+    def test_bad_payloads_fail_without_writing(self):
+        for doc in [None,{},dict(version=1,nodes=[node('cpu',parent='missing',slot='cpu')],wires=[])]:
+            self.assertEqual(self.client.post('/api/lab-diagrams',headers=self.headers,json=dict(name='bad',document=doc,revision=0)).status_code,400)
+        self.assertEqual(self.client.get('/api/lab-diagrams',headers=self.headers).json['data'],[])
+
+    def test_corrupt_saved_data_is_not_silently_replaced(self):
+        row=self.create().json['data'];path=self.store.path('student',row['id']);path.write_text('{corrupt',encoding='utf-8')
+        url='/api/lab-diagrams/'+row['id']
+        self.assertEqual(self.client.get(url,headers=self.headers).status_code,503)
+        self.assertEqual(self.client.put(url,headers=self.headers,json=dict(name='Replace',document=empty(),revision=0)).status_code,503)
+        self.assertEqual(path.read_text(encoding='utf-8'),'{corrupt')
+
+
+from tests import test_assignments as fixture
+eagle=fixture.eagle
+
+
+class DiagramReportIntegrationTests(unittest.TestCase):
+    setUp=fixture.AssignmentWorkflowTestCase.setUp
+    tearDown=fixture.AssignmentWorkflowTestCase.tearDown
+    teacher_headers=fixture.AssignmentWorkflowTestCase.teacher_headers
+    student_headers=fixture.AssignmentWorkflowTestCase.student_headers
+
+    def test_structured_drafts_submission_isolation_and_manual_grading(self):
+        doc=empty();doc['nodes']=[node('cpu')]
+        created=self.client.post('/api/assignments/create',headers=self.teacher_headers,json=dict(name='Diagram report',classId=self.class_one,assignmentType='lab_report',allowSubmissionAnyTime=True,quiz={'questions':[
+            {'id':'instruction','type':'diagram','question':'Identify the component.','diagram':doc,'points':100},
+            {'id':'answer','type':'diagram_response','question':'Draw a component.','diagram':empty(),'points':10}]}))
+        self.assertEqual(created.status_code,200,created.json)
+        assignment=created.json['assignment'];identity=assignment['id'];self.assertEqual(assignment['quiz']['totalPoints'],10)
+        self.client.post('/api/assignments/update',headers=self.teacher_headers,json=dict(assignmentId=identity,active=True))
+        with patch.object(eagle._lab_report_drafts,'base_dir',self.root/'drafts'):
+            url='/api/lab-reports/'+identity+'/draft'
+            draft=self.client.put(url,headers=self.student_headers,json=dict(revision=0,responses=[{'questionId':'answer','answer':doc}]))
+            self.assertEqual(draft.status_code,200,draft.json)
+            self.assertEqual(draft.json['data']['responses'][0]['answer'],validate(doc))
+            self.assertEqual(self.client.get('/api/lab-reports/'+identity+'/preview',headers=self.teacher_headers).json['draft']['responses'],[])
+            self.assertEqual(self.client.put(url,headers=self.student_headers,json=dict(revision=0,responses=[])).status_code,409)
+            base=dict(assignmentId=identity,closedByStudent=False)
+            self.assertEqual(self.client.post('/api/quiz/submit',headers=self.student_headers,json=dict(base,quizResponses=[{'questionId':'instruction','answer':doc}])).status_code,400)
+            self.assertEqual(self.client.post('/api/quiz/submit',headers=self.student_headers,json=dict(base,quizResponses=[{'questionId':'answer','answer':empty()}])).status_code,400)
+            submitted=self.client.post('/api/quiz/submit',headers=self.student_headers,json=dict(base,quizResponses=[{'questionId':'answer','answer':doc,'pointsEarned':1000}]))
+            self.assertEqual(submitted.status_code,200,submitted.json)
+            self.assertEqual(self.client.get(url,headers=self.student_headers).json['data']['responses'],[])
+        saved=eagle._load_assignment(identity);sub=saved['submissions'][0]
+        self.assertEqual(sub['quizResponses'][0]['answer'],validate(doc));self.assertEqual(sub['quizScore'],0)
+        grade=dict(assignmentId=identity,studentEmail=self.student_email,questionId='answer',manualScore=8,revisionId=sub.get('revisionId'))
+        self.assertEqual(self.client.post('/api/quiz/override-score',headers=self.teacher_headers,json=grade).status_code,200)
+        self.assertEqual(eagle._load_assignment(identity)['submissions'][0]['quizScore'],8)
+
+
+if __name__=='__main__':unittest.main()
