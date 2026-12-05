@@ -331,8 +331,8 @@ Reports opened from the Eagle Lab sidebar fill the page, with folder navigation,
 completion progress, revision-checked autosave and print controls. They do not
 require a server session. Teacher-owned assignment folders supply the student
 report grouping through a membership-checked read-only catalog. Closed reports
-and exhausted attempts open read-only for review and printing. Console reports
-and the Lab Manual are nonmodal, movable, resizable windows with pointer
+and exhausted attempts open read-only for review and printing. Inside server
+sessions, reports and the Lab Manual are nonmodal, movable, resizable windows with pointer
 capture for mouse and pen, an explicit touch gesture path, keyboard controls,
 visualViewport clamping, and minimization. The
 48px restore tiles and shared controls support touch, trackpad and mouse.
@@ -341,6 +341,17 @@ Keep the background interactive and retain dirty report close/unload protections
 conflicts preserve both drafts and allow explicit submission of the answers shown
 in the open window. Report text is escaped; `{text}` creates a copy button, never
 executable markup.
+The full-page report and Lab Manual share a collapsible sidebar with bounded
+description excerpts and the manual pinned below its scrolling report list.
+`LabReportContent.documentView` keeps background controls inert and follows the
+visual viewport during touch-keyboard changes; dispose it on every close/account
+change. Console reports/manuals retain their floating controls and offer no print
+buttons. Full-page print uses the named `eagle-lab-report` portrait page so wiki
+landscape rules cannot override it. Preserve command borders without relying on
+printed backgrounds and keep blank image-response space together across pages.
+Report/folder reads run in parallel with server probes once the class is known;
+the initial bootstrap supplies a class if account restoration has not yet done so.
+Reject report opens after their class, server workspace or account changes.
 `lab_report_media.py` stores immutable metadata-free JPEGs below
 `assignments/.lab-report-media/<hashed author>/`. Uploads require current class
 author access (including current CoTeachers), accept static JPEG/PNG up to 5 MB

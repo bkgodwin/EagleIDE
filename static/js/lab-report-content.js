@@ -30,7 +30,7 @@
 
   function copyMarkup(text) {
     const attribute = value => esc(value).replace(/\r/g, '&#13;').replace(/\n/g, '&#10;');
-    const button = (value, label) => `<button type="button" class="lab-copy-text" data-lab-copy="${attribute(value)}" title="Copy to clipboard">${label}<span aria-hidden="true">⧉</span></button>`;
+    const button = (value, label) => `<button type="button" class="lab-copy-text${/[\r\n]/.test(value)?' lab-copy-block':''}" data-lab-copy="${attribute(value)}" title="Copy to clipboard">${label}<span aria-hidden="true">⧉</span></button>`;
     const images = [...text.matchAll(imagePattern)];
     if (!images.length) return button(text, `<code>${esc(text)}</code>`);
     const code = value => value ? `<code>${esc(value)}</code>` : '';
@@ -407,6 +407,25 @@
       viewport?.removeEventListener('scroll', clamp);
     }};
   }
+  function documentView(root) {
+    const background=document.querySelector?.('.app-shell'),previousFocus=document.activeElement;
+    const wasInert=background?.inert,viewport=window.visualViewport;
+    if(background)background.inert=true;
+    const fit=()=>{
+      if(!viewport)return;
+      Object.assign(root.style,{top:viewport.offsetTop+'px',left:viewport.offsetLeft+'px',width:viewport.width+'px',height:viewport.height+'px'});
+    };
+    viewport?.addEventListener('resize',fit);
+    viewport?.addEventListener('scroll',fit);
+    fit();root.querySelector('.lab-report-window')?.focus?.({preventScroll:true});
+    return ()=>{
+      viewport?.removeEventListener('resize',fit);
+      viewport?.removeEventListener('scroll',fit);
+      if(background)background.inert=wasInert;
+      if(previousFocus?.isConnected)previousFocus.focus?.({preventScroll:true});
+    };
+  }
+
   async function printReport({assignment, questions, answers={}, blank=false, studentName='', studentEmail='', teacherPreview=false, student=false}) {
     if(document.querySelector('.lab-print-sheet'))throw Error('A report is already being prepared for printing.');
     const sheet=document.createElement('article');sheet.className='lab-print-sheet';
@@ -435,7 +454,7 @@
       window.print();
     }catch(error){remove();throw error;}
   }
-  window.LabReportContent={render,sections,displayOnly,imagePattern,mount,floating,headers,writeClipboard,readClipboard,printReport};
+  window.LabReportContent={render,sections,displayOnly,imagePattern,mount,floating,documentView,headers,writeClipboard,readClipboard,printReport};
   window.addEventListener('eagle-context-updated',()=>{
     if(clipboardSession!==identity()){copiedText=null;clipboardSession='';}
   });

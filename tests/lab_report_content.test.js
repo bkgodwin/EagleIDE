@@ -5,6 +5,20 @@ const vm=require('node:vm');
 const path=require('node:path');
 const source=name=>fs.readFileSync(path.join(__dirname,'../static/js',name),'utf8');
 
+test('full-page reports follow the visible keyboard viewport and release focus and listeners on close',()=>{
+  const events={},background={inert:false},previous={isConnected:true,focus(){this.restored=true;}};
+  const viewport={offsetLeft:0,offsetTop:0,width:390,height:844,
+    addEventListener:(name,fn)=>events[name]=fn,removeEventListener:(name,fn)=>{assert.equal(events[name],fn);delete events[name];}};
+  const panel={focus(){this.focused=true;}},root={style:{},querySelector:()=>panel};
+  const sandbox={window:{visualViewport:viewport,addEventListener(){}},document:{querySelector:()=>background,activeElement:previous}};
+  vm.runInNewContext(source('lab-report-content.js'),sandbox);
+  const dispose=sandbox.window.LabReportContent.documentView(root);
+  assert.equal(background.inert,true);assert.equal(panel.focused,true);
+  viewport.height=420;viewport.offsetTop=20;events.resize();
+  assert.equal(root.style.height,'420px');assert.equal(root.style.top,'20px');
+  dispose();assert.equal(background.inert,false);assert.equal(previous.restored,true);assert.deepEqual(events,{});
+});
+
 test('report copy commands preserve exact text and never turn HTML or remote images into markup',()=>{
   const sandbox={window:{addEventListener(){}}};vm.runInNewContext(source('lab-report-content.js'),sandbox);
   const html=sandbox.window.LabReportContent.render('Use {printf "<script>"} then <img onerror="alert(1)">. ![remote](https://tracker.test/a)');
