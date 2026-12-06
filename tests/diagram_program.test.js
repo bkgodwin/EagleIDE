@@ -43,8 +43,8 @@ test('Program orders imports, classes, functions, then procedural code with clas
   assert.ok(r.source.indexOf('import math') < r.source.indexOf('class Person'));
   assert.ok(r.source.indexOf('class Person') < r.source.indexOf('def answer'));
   assert.ok(r.source.indexOf('def answer') < r.source.indexOf('print(Person'));
-  assert.match(r.source, /def __init__\(self, name\):\n        self.name = name/);
-  assert.match(r.source, /def greet\(self\):\n        return "Hello " \+ self.name/);
+  assert.match(r.source, /def __init__\(self, name\):\n\t\tself.name = name/);
+  assert.match(r.source, /def greet\(self\):\n\t\treturn "Hello " \+ self.name/);
 });
 test('containers grow, nested blocks move with them, and detach does not lose descendants', () => {
   let d = M.empty(),

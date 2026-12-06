@@ -1481,9 +1481,19 @@ quotes for strings, True/False for booleans, numeric values normally, brackets
 and commas for lists, and a variable's name to use it. Advanced expression,
 statement and custom body blocks let you write less common Python syntax.
 
-Show Python or Code viewer displays the program as it changes. Open in IDE saves
+Show Python or Code viewer opens an editable, syntax-colored Python pane and
+Shell using your IDE colors. Type Python here to update the blocks when the code
+is valid. Incomplete text stays saved while blocks show the last valid program.
+Run executes through the normal IDE runner without leaving the diagram; enter
+input in its Shell and use Stop to end a run. Closing the diagram stops its run.
+Small buttons below appropriate blocks add related blocks (Elif, Else, Return,
+and others). The function chooser groups and colors expressions by category.
+Adding blocks keeps the camera in place; use Fit diagram, pan or zoom as needed.
+Dragging previews a snap target and attaches the block on release.
+
+Open in IDE saves
 a .py file named after the diagram in Home and opens it ready to run. Imports
-come first, then classes, functions and procedural code. Existing files with
+come first, then classes, functions and procedural code. Indentation uses tabs. Existing files with
 different contents are preserved by creating a numbered copy. Return to blocks
 restores your diagram and the same server session; text changes in the IDE stay
 in its file and do not change the blocks. Teachers can enable Focus diagrams on
@@ -1493,7 +1503,9 @@ Blueprint, material and landscape nodes with links to Epic's references.
 Select rack equipment and use Front/Back on the canvas or in Properties. Selecting
 the rack switches all mounted equipment. Power is on the back; the server has two
 separate redundant power inputs and rear network/management I/O. Both views keep
-the same wiring. Networking includes logical routers, switches and other devices.
+the same wiring. Rack Properties accepts a height from 1 to 60 U and separate Draw
+top support / Draw bottom support options. Shortening a rack cannot discard mounted
+equipment. Networking includes logical routers, switches and other devices.
 Computer components and Server use matching vector illustrations with realistic
 connector shapes and layouts. The canvas supports positions up to one million
 units in every direction, including left and above the starting view.

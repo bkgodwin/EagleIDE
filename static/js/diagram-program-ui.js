@@ -8,26 +8,16 @@
       esc = M.esc;
     let pending = null,
       editTimer,
-      compileTimer,
       disposed = false,
       focusJob = null,
-      preview = false,
-      result = { source: '', errors: [], lineBlocks: [] },
-      syntaxError = null,
-      launchMessage = null,
-      launching = false,
       menu;
-    const panel = document.createElement('aside');
-    panel.className = 'diagram-python-view';
-    panel.hidden = true;
-    panel.setAttribute('aria-label', 'Python code viewer');
-    panel.innerHTML =
-      '<header><strong>Python code</strong><button type="button" data-open-python>Open in IDE</button><button type="button" data-close-python aria-label="Close Python viewer">×</button></header><p role="status" data-python-status></p><pre tabindex="0" data-python-source></pre><p class="diagram-python-note">Use quotes for strings, True/False for booleans, and brackets for lists. Opening in the IDE creates a Home file; existing files are preserved.</p>';
-    editor.append(panel);
     const get = () => options.document(),
       catalog = () => M.catalog();
+    const workspace = root.LabDiagramCode.attach({ ...options, document: draft, commitFields: commit });
+    const changed = () => workspace.changed();
+
     function draft() {
-      const d = M.clone(get());
+      const d = M.clone(options.committedDocument?.() || get());
       if (pending) apply(d, pending);
       return d;
     }
@@ -53,85 +43,6 @@
         };
       options.mutate((d) => apply(d, edit));
     }
-    function update() {
-      if (disposed) return;
-      clearTimeout(compileTimer);
-      result = P.compile(draft(), catalog());
-      if (syntaxError && syntaxError.source !== result.source) syntaxError = null;
-      if (launchMessage && launchMessage.source !== result.source) launchMessage = null;
-      panel.querySelector('[data-python-status]').textContent =
-        launchMessage?.text ||
-        syntaxError?.text ||
-        (result.errors.length
-          ? result.errors
-              .map((e) => e.message)
-              .slice(0, 4)
-              .join(' · ')
-          : result.blocks
-            ? 'Ready to open in the IDE'
-            : 'Add Python blocks to start');
-      const pre = panel.querySelector('[data-python-source]');
-      pre.replaceChildren();
-      result.source.split('\n').forEach((line, i) => {
-        const span = document.createElement('span');
-        span.textContent = line || ' ';
-        span.dataset.pythonLine = String(i + 1);
-        if (result.lineBlocks[i] === options.selected()) span.className = 'is-current';
-        pre.append(span);
-      });
-      panel.querySelector('[data-open-python]').disabled =
-        launching || !!result.errors.length || !result.blocks || !!syntaxError;
-    }
-    const changed = () => {
-      clearTimeout(compileTimer);
-      compileTimer = setTimeout(update, 80);
-    };
-    function show(value = true) {
-      preview = value;
-      panel.hidden = !value;
-      editor.classList.toggle('python-view-open', value);
-      if (value) options.overview?.();
-      for (const toggle of editor.querySelectorAll('[data-python-preview]')) toggle.checked = value;
-      update();
-    }
-    panel.querySelector('[data-close-python]').onclick = () => show(false);
-    panel.querySelector('[data-open-python]').onclick = async () => {
-      if (launching) return;
-      commit();
-      update();
-      if (result.errors.length || !result.blocks) return;
-      const button = panel.querySelector('[data-open-python]');
-      button.disabled = true;
-      launching = true;
-      launchMessage = null;
-      const identity = JSON.stringify(root.LabReportContent.headers(true)),
-        source = result.source;
-      try {
-        const response = await fetch('/api/lab-diagrams/python/check', {
-          method: 'POST',
-          headers: { ...root.LabReportContent.headers(true), 'Content-Type': 'application/json' },
-          body: JSON.stringify({ source }),
-          signal: AbortSignal.timeout(15000)
-        });
-        const data = await response.json();
-        if (disposed || identity !== JSON.stringify(root.LabReportContent.headers(true))) return;
-        if (P.compile(draft(), catalog()).source !== source)
-          throw Error('Your blocks changed. Open the updated program again.');
-        if (!response.ok || !data.ok) throw Error(data.error || 'The program could not be checked');
-        if (!data.data.valid) {
-          syntaxError = { source, text: 'Line ' + data.data.line + ': ' + data.data.message };
-          panel.querySelector('[data-python-status]').textContent =
-            'Line ' + data.data.line + ': ' + data.data.message;
-          return;
-        }
-        await options.openIDE(source);
-      } catch (error) {
-        if (!disposed) launchMessage = { source: P.compile(draft(), catalog()).source, text: error.message };
-      } finally {
-        launching = false;
-        if (!disposed) update();
-      }
-    };
     function choose(parent, key) {
       let level = options.level?.() || 'basic';
       commit();
@@ -147,18 +58,28 @@
         search = menu.querySelector('input');
       const render = () => {
         const q = search.value.toLowerCase();
-        list.innerHTML = Object.entries(catalog())
-          .filter(
-            ([k, s]) =>
-              s.code?.expression &&
-              (level === 'advanced' || s.code.basic) &&
-              (s.label + ' ' + k).toLowerCase().includes(q)
+        const groups = {};
+        for (const [kind, s] of Object.entries(catalog())) {
+          if (
+            !s.code?.expression ||
+            (level !== 'advanced' && !s.code.basic) ||
+            !(s.label + ' ' + kind + ' ' + s.subcategory).toLowerCase().includes(q)
           )
+            continue;
+          const category = s.subcategory || 'Other expressions';
+          (groups[category] ||= []).push([kind, s]);
+        }
+        list.innerHTML = Object.entries(groups)
           .map(
-            ([k, s]) =>
-              `<button type="button" data-expression-kind="${k}">${esc(s.code.name || s.label)}</button>`
+            ([name, items]) =>
+              `<details class="program-expression-category" ${q ? 'open' : ''}><summary>${esc(name)}<small>${items.length}</small></summary><div>${items.map(([k, s]) => `<button type="button" data-expression-kind="${k}" style="--symbol-color:${s.accent}"><span aria-hidden="true">ƒ</span>${esc(s.code.name || s.label)}</button>`).join('')}</div></details>`
           )
           .join('');
+        menu
+          .querySelectorAll('[data-expression-level]')
+          .forEach((button) =>
+            button.setAttribute('aria-pressed', String(button.dataset.expressionLevel === level))
+          );
       };
       search.oninput = render;
       render();
@@ -201,7 +122,7 @@
           const n = d.nodes.find((n) => n.id === parent);
           identity = P.nest(d, n, key, kind, catalog(), M.id()).id;
         });
-        if (identity) options.focusBlock(identity);
+        if (identity) options.select(identity);
       };
     }
     function render(view) {
@@ -214,6 +135,8 @@
       P.layout(d, catalog());
       const scale = canvas.clientWidth / view.w;
       for (const n of d.nodes.filter((n) => n.program && P.is(n, catalog()))) {
+        const moving = d.nodes.find((v) => v.id === options.dragged?.());
+        if (moving?.program && (moving.id === n.id || P.descendants(d, moving).has(n))) continue;
         const g = P.size(n);
         if (!g || n.x + g.w < view.x || n.y + g.h < view.y || n.x > view.x + view.w || n.y > view.y + view.h)
           continue;
@@ -225,10 +148,11 @@
           top: (n.y - view.y) * scale + 'px',
           width: g.w + 'px',
           height: g.h + 'px',
-          transform: 'scale(' + scale + ')'
+          transform: 'scale(' + scale + ')',
+          '--block-color': n.color
         });
         const readonly = options.readOnly ? 'disabled' : '';
-        let html = `<div class="program-header-actions"><button type="button" data-block-code title="View this program's Python">Code</button>${catalog()[n.kind].code?.args || catalog()[n.kind].code?.fields?.some((f) => f.advanced) ? `<button type="button" data-block-details ${readonly} title="More parameters and options" aria-label="More block options">⋯</button>` : ''}${catalog()[n.kind].code?.args ? `<button type="button" data-add-argument ${readonly} aria-label="Add argument">＋</button><button type="button" data-remove-argument ${readonly} aria-label="Remove last argument">−</button>` : ''}</div>`;
+        let html = `<div class="program-header-actions">${catalog()[n.kind].code?.args || catalog()[n.kind].code?.fields?.some((f) => f.advanced) ? `<button type="button" data-block-details ${readonly} title="More parameters and options" aria-label="More block options">⋯</button>` : ''}${catalog()[n.kind].code?.args ? `<button type="button" data-add-argument ${readonly} aria-label="Add argument">＋</button><button type="button" data-remove-argument ${readonly} aria-label="Remove last argument">−</button>` : ''}</div>`;
         for (const row of g.rows) {
           const f = row.field,
             child = row.child;
@@ -251,19 +175,11 @@
           else
             html += `<input class="program-inline-input" style="${style}" ${attrs} value="${esc(current)}" placeholder="${esc(f.placeholder || f.label)}" autocomplete="off" spellcheck="false">${f.acceptExpression === false ? '' : `<button type="button" class="program-add-function" style="left:${g.w - 49}px;top:${row.y + 5}px" data-add-function="${f.key}" ${readonly} title="Put a function or expression in this box" aria-label="Add function to ${esc(f.label)}">ƒ＋</button>`}`;
         }
+        if (g.follow.length)
+          html += `<div class="program-follow-ups" style="top:${g.followY}px">${g.follow.map((kind) => `<button type="button" data-suggest-block="${kind}" ${readonly} style="--follow-color:${catalog()[kind].accent}">+ ${esc(catalog()[kind].label.replace('()', ''))}</button>`).join('')}</div>`;
         form.innerHTML = html;
         form.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
-          const field = e.target.closest('[data-program-field]');
-          if (field && scale < 0.75) {
-            e.preventDefault();
-            options.focusBlock(n.id);
-            canvas
-              .querySelector(
-                `[data-program-node="${n.id}"][data-program-field="${field.dataset.programField}"]`
-              )
-              ?.focus({ preventScroll: true });
-          }
         });
         form.addEventListener('wheel', (e) => {
           if (
@@ -294,9 +210,19 @@
         form.addEventListener('click', (e) => {
           const button = e.target.closest('button');
           if (!button) return;
-          if (button.hasAttribute('data-block-code')) {
-            options.select(n.id);
-            show();
+          if (button.dataset.suggestBlock) {
+            commit();
+            let id;
+            options.mutate((doc) => {
+              id = P.followUp(
+                doc,
+                doc.nodes.find((v) => v.id === n.id),
+                button.dataset.suggestBlock,
+                catalog(),
+                M.id()
+              ).id;
+            });
+            if (id) options.select(id);
             return;
           }
           if (button.dataset.addFunction) {
@@ -346,26 +272,28 @@
       }
       changed();
     }
-    update();
+    workspace.update();
     return {
       render,
-      commit,
+      commit: () => {
+        commit();
+        workspace.commit();
+      },
       changed,
-      show,
+      show: (value) => workspace.show(value),
+      hasPendingCode: () => workspace.hasPendingCode(),
       get shown() {
-        return preview;
+        return workspace.shown;
       },
       source: () => {
         commit();
-        update();
-        return result;
+        return workspace.source();
       },
       dispose() {
         disposed = true;
         clearTimeout(editTimer);
-        clearTimeout(compileTimer);
         menu?.remove();
-        panel.remove();
+        workspace.dispose();
       }
     };
   }

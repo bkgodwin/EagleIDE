@@ -85,7 +85,7 @@
     if (codeOnly) {
       root.querySelector('[data-symbol-search]').placeholder = 'print, variable, if…';
       root.querySelector('.diagram-help').textContent =
-        'Start with Program, then add blocks inside it. Fill in the boxes; use ƒ＋ to nest functions. Strings need quotes, booleans use True/False, and lists use brackets. Code viewer opens the finished Python in your IDE.';
+        'Use parameter boxes or edit Python in Code viewer. Follow-up buttons add related blocks. Run and use the Shell here, or Open in IDE. Drag the canvas to pan; pinch or wheel to zoom.';
     }
     const $ = (s) => root.querySelector(s),
       canvas = $('.diagram-canvas'),
@@ -104,6 +104,9 @@
       wireCursor = null,
       draftWire = null,
       reconnect = null,
+      snapPreview = null,
+      moveFrame = 0,
+      queuedMove = null,
       view = { x: 0, y: 0, w: 1200, h: 800 },
       timer,
       version = 0,
@@ -141,12 +144,15 @@
       if (!readOnly) timer = setTimeout(flush, 650);
       render();
     }
-    function mutate(fn) {
+    function mutate(fn, { keepSource = false } = {}) {
       commitProperty();
       if (readOnly) return;
-      const before = JSON.stringify(doc);
+      const before = JSON.stringify(doc),
+        previousProgram = window.LabDiagramProgram.signature(doc);
       try {
         fn();
+        if (!keepSource && previousProgram !== window.LabDiagramProgram.signature(doc))
+          delete doc.pythonDraft;
         doc = M.normalize(doc);
         if (JSON.stringify(doc) !== before) {
           history.push(before);
@@ -154,17 +160,19 @@
           future = [];
           changed();
         }
+        return true;
       } catch (e) {
         doc = JSON.parse(before);
         message(e.message);
         render();
+        return false;
       }
     }
     function flush() {
       commitProperty();
       clearTimeout(timer);
       if (readOnly || version === saved) return chain;
-      const snapshot = M.clone(doc),
+      const snapshot = M.clone(drag?.before ? JSON.parse(drag.before) : doc),
         v = version;
       chain = chain.then(async () => {
         if (disposed || original !== auth()) return false;
@@ -186,6 +194,16 @@
     }
     async function done() {
       if (closing) return;
+      if (drag?.before) {
+        doc = JSON.parse(drag.before);
+        drag = null;
+        snapPreview = null;
+      }
+      commitProperty();
+      if (programUI?.hasPendingCode?.()) {
+        message('Keep this view open and shorten the Python draft so it can save.');
+        return;
+      }
       closing = true;
       $('[data-diagram-done]').disabled = true;
       try {
@@ -205,7 +223,7 @@
         if (root.isConnected) $('[data-diagram-done]').disabled = false;
       }
     }
-    async function openProgramIDE(source) {
+    async function openProgramIDE(source, expectedSource = source) {
       commitProperty();
       const ctx = window.EagleIDE?.getContext?.();
       if (!ctx?.createDiagramPython || !ctx.canAccessIDE)
@@ -215,7 +233,7 @@
       const snapshot = M.clone(doc),
         path = await ctx.createDiagramPython(source, options.title || 'Diagram');
       if (original !== auth() || disposed) return;
-      if (programUI.source().source !== source)
+      if (programUI.source().source !== expectedSource)
         throw Error('Your blocks changed while the file saved. Open the updated program again.');
       await done();
       if (root.isConnected) throw Error('The diagram is not saved yet. Retry after it saves.');
@@ -294,6 +312,8 @@
       if (disposed) return;
       disposed = true;
       clearTimeout(timer);
+      cancelAnimationFrame(moveFrame);
+      queuedMove = null;
       clearTimeout(propertyTimer);
       propertyJob = null;
       root.remove();
@@ -356,8 +376,39 @@
         viewBox: `${view.x} ${view.y} ${view.w} ${view.h}`
       });
       const svg = canvas.querySelector('svg');
+      root.classList.toggle(
+        'program-dragging',
+        !!(drag?.moved && doc.nodes.find((n) => n.id === drag.node)?.program)
+      );
+      if (drag?.node) {
+        const moving = doc.nodes.find((n) => n.id === drag.node);
+        if (moving?.program)
+          for (const n of [moving, ...window.LabDiagramProgram.descendants(doc, moving)]) {
+            const node = svg.querySelector(`[data-node="${n.id}"]`);
+            if (node) {
+              node.dataset.programDragged = '';
+              svg.append(node);
+            }
+          }
+      }
+      if (snapPreview?.marker) {
+        const marker = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        for (const [key, value] of Object.entries({
+          x: snapPreview.marker.x,
+          y: snapPreview.marker.y,
+          width: snapPreview.marker.w,
+          height: snapPreview.marker.h,
+          fill: '#28a78d',
+          opacity: '.65',
+          rx: 3,
+          'pointer-events': 'none',
+          'data-program-drop': ''
+        }))
+          marker.setAttribute(key, value);
+        svg.append(marker);
+      }
       programUI?.render(view);
-      $('[data-code-viewer]').disabled = !doc.nodes.some((n) => M.isProgram(n));
+      $('[data-code-viewer]').disabled = readOnly && !doc.nodes.some((n) => M.isProgram(n));
       canvas.dataset.canvasTool = tool;
       svg.setAttribute('preserveAspectRatio', 'none');
       const n = doc.nodes.find((n) => n.id === selected),
@@ -480,7 +531,12 @@
       inspector.querySelectorAll('[data-property]').forEach((input) => {
         const apply = (refresh = true) => {
           const key = input.dataset.property,
-            value = input.type === 'number' ? Number(input.value) : input.value;
+            value =
+              input.type === 'checkbox'
+                ? input.checked
+                : input.type === 'number'
+                  ? Number(input.value)
+                  : input.value;
           mutate(() => {
             const n = doc.nodes.find((n) => n.id === selected) || doc.wires.find((n) => n.id === selected);
             if (n) {
@@ -670,8 +726,15 @@
         if (n.kind === 'rack')
           inspector.innerHTML += label(
             'Rack size',
-            `<select data-property="rackUnits">${[12, 16, 24, 42].map((u) => `<option ${u === n.rackUnits ? 'selected' : ''}>${u}</option>`).join('')}</select>`
+            `<input data-property="rackUnits" type="number" min="1" max="60" step="1" value="${n.rackUnits}">`
           );
+        if (n.kind === 'rack')
+          inspector.innerHTML += ['rackTop', 'rackBottom']
+            .map(
+              (key) =>
+                `<label class="diagram-property-check"><input type="checkbox" data-property="${key}" ${n[key] !== false ? 'checked' : ''}>${key === 'rackTop' ? 'Draw top support' : 'Draw bottom support'}</label>`
+            )
+            .join('');
         const rack = !!M.catalog()[n.kind].rackSize,
           mounts = M.catalog().motherboard.mounts.filter((m) => m.kind === n.kind),
           parents = doc.nodes.filter(
@@ -946,7 +1009,7 @@
       event.preventDefault();
       canvas.focus({ preventScroll: true });
     });
-    canvas.addEventListener('pointermove', (event) => {
+    function movePointer(event) {
       if (draftWire && !pointers.has(event.pointerId)) {
         wireCursor = clamp(screenPoint(event));
         const p = M.point(doc, draftWire.from);
@@ -1053,7 +1116,18 @@
         const n = doc.nodes.find((n) => n.id === drag.node),
           p = screenPoint(event);
         try {
-          M.move(doc, n, n.x + p.x - drag.p.x, n.y + p.y - drag.p.y);
+          if (n.program) {
+            const P = window.LabDiagramProgram;
+            P.layout(doc, M.catalog());
+            P.float(
+              doc,
+              n,
+              clamp({ x: n.x + p.x - drag.p.x, y: n.y + p.y - drag.p.y }).x,
+              clamp({ x: n.x + p.x - drag.p.x, y: n.y + p.y - drag.p.y }).y,
+              M.catalog()
+            );
+            snapPreview = P.target(doc, n, n.x, n.y, M.catalog(), p);
+          } else M.move(doc, n, n.x + p.x - drag.p.x, n.y + p.y - drag.p.y);
         } catch (e) {
           message(e.message);
         }
@@ -1068,8 +1142,26 @@
         };
       }
       render();
+    }
+    canvas.addEventListener('pointermove', (event) => {
+      queuedMove = event;
+      if (!moveFrame)
+        moveFrame = requestAnimationFrame(() => {
+          moveFrame = 0;
+          const latest = queuedMove;
+          queuedMove = null;
+          if (latest && !disposed) movePointer(latest);
+        });
     });
+
     function end(event, cancel = false) {
+      if (moveFrame) {
+        cancelAnimationFrame(moveFrame);
+        moveFrame = 0;
+        const latest = queuedMove;
+        queuedMove = null;
+        if (latest && !cancel) movePointer(latest);
+      }
       pointers.delete(event.pointerId);
       if (pinch) {
         if (pointers.size < 2) pinch = null;
@@ -1080,6 +1172,7 @@
       const d = drag;
       drag = null;
       if (cancel) {
+        snapPreview = null;
         fenceDraft = null;
         doc = JSON.parse(d.before);
         render();
@@ -1104,6 +1197,20 @@
         return;
       }
       if (d.moved) {
+        const moving = doc.nodes.find((n) => n.id === d.node);
+        if (moving?.program) {
+          try {
+            window.LabDiagramProgram.attach(doc, moving, snapPreview, M.catalog());
+          } catch (error) {
+            doc = JSON.parse(d.before);
+            message(error.message);
+          }
+        }
+        snapPreview = null;
+        if (
+          window.LabDiagramProgram.signature(doc) !== window.LabDiagramProgram.signature(JSON.parse(d.before))
+        )
+          delete doc.pythonDraft;
         if (JSON.stringify(doc) !== d.before) {
           try {
             doc = M.normalize(doc);
@@ -1119,6 +1226,7 @@
           changed();
           properties();
         }
+        render();
         return;
       }
       if (d.bundle && tool === 'select' && !draftWire && !reconnect) {
@@ -1173,7 +1281,7 @@
     }
     function key(event) {
       if (disposed) return;
-      if (event.target.closest('.diagram-expression-picker')) return;
+      if (event.target.closest('.diagram-expression-picker,.diagram-python-view')) return;
       if (event.key === 'Tab') {
         const els = [...root.querySelectorAll('button,input,textarea,select,[tabindex="0"]')].filter(
           (e) => !e.disabled && e.getClientRects().length
@@ -1300,13 +1408,6 @@
     const paletteState = new Set();
     let paletteDrag = null,
       suppressPaletteClick = null;
-    function focusProgramBlock(id) {
-      const n = doc.nodes.find((n) => n.id === id);
-      if (!n) return;
-      const width = Math.max(canvas.clientWidth, Math.min(1800, M.size(n).w + 80));
-      view = { x: n.x - 40, y: n.y - 50, w: width, h: (width * canvas.clientHeight) / canvas.clientWidth };
-      render();
-    }
     function insertSymbol(kind, p, automatic = false) {
       tool = 'select';
       autoWiring = false;
@@ -1356,7 +1457,7 @@
         selected = n.id;
       });
       properties();
-      if (automatic && M.catalog()[kind].shape === 'program') focusProgramBlock(selected);
+
       if (innerWidth < 1000) {
         root.classList.add('palette-collapsed');
         $('[data-toggle-palette]').setAttribute('aria-expanded', 'false');
@@ -1682,36 +1783,27 @@
       root,
       canvas,
       document: () => doc,
+      committedDocument: () => (drag?.moved && drag.before ? JSON.parse(drag.before) : doc),
       selected: () => selected,
       select,
       readOnly,
-      mutate: (fn) => mutate(() => fn(doc)),
+      mutate: (fn, config) => mutate(() => fn(doc), config),
+      dragged: () => drag?.node,
       openIDE: openProgramIDE,
-      focusBlock: focusProgramBlock,
-      level: () => programLevel,
-      overview: () => {
-        if (canvas.clientWidth < 680) return;
-        const nodes = doc.nodes.filter((n) => M.isProgram(n));
-        if (!nodes.length) return;
-        const b = M.bounds({ nodes, wires: [] }),
-          available = canvas.clientWidth - Math.min(500, canvas.clientWidth * 0.6);
-        let w = ((b.w + 60) * canvas.clientWidth) / available,
-          h = (w * canvas.clientHeight) / canvas.clientWidth;
-        if (h < b.h + 60) {
-          h = b.h + 60;
-          w = (h * canvas.clientWidth) / canvas.clientHeight;
-        }
-        view = { x: b.x - 30, y: b.y - 30, w, h };
-        render();
-      }
+      level: () => programLevel
     });
     if (codeOnly) {
       root.classList.add('inspector-collapsed');
       $('[data-toggle-inspector]').setAttribute('aria-expanded', 'false');
     }
+    let previousCanvasWidth = canvas.clientWidth;
     const resize = new ResizeObserver(() => {
       const box = canvas.getBoundingClientRect();
-      if (box.width && box.height) view.h = (view.w * box.height) / box.width;
+      if (box.width && box.height) {
+        if (previousCanvasWidth) view.w *= box.width / previousCanvasWidth;
+        view.h = (view.w * box.height) / box.width;
+        previousCanvasWidth = box.width;
+      }
       render();
     });
     resize.observe(canvas);

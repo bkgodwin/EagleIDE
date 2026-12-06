@@ -73,7 +73,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     let executionQueueState = null;
     let adminExecutionPoll = null;
     let adminExecutionRequestPending = false;
-    let notebookRunHandlers = null;
+    let inlineRunHandlers = null;
     let csvEditorActive = false;
     let csvAutosaveTimer = null;
     let fileArtifactPreviewActive = false;
@@ -1262,14 +1262,14 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       return true;
     }
 
-    function runNotebookCode({ code, language, fileName, onOutput, onFinished, onAck } = {}) {
+    function runInlineCode(source, { code, language, fileName, onOutput, onFinished, onAck } = {}) {
       if (isProgramRunning || !canExecuteCode()) return false;
-      notebookRunHandlers = {
+      inlineRunHandlers = {
         onOutput: typeof onOutput === 'function' ? onOutput : null,
         onFinished: typeof onFinished === 'function' ? onFinished : null,
         onAck: typeof onAck === 'function' ? onAck : null,
       };
-      setRunButtonState(true, 'notebook');
+      setRunButtonState(true, source);
       socket.emit('run_code', {
         code: String(code || ''),
         language: String(language || 'python'),
@@ -1283,17 +1283,24 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       return true;
     }
 
-    function sendNotebookInput(data) {
-      if (!isProgramRunning || activeRunSource !== 'notebook' || !canExecuteCode()) return false;
+    function sendInlineInput(source, data) {
+      if (!isProgramRunning || activeRunSource !== source || !canExecuteCode()) return false;
       socket.emit('send_input', { data: String(data ?? '') });
       return true;
     }
 
-    function stopNotebookRun() {
-      if (!isProgramRunning || activeRunSource !== 'notebook') return false;
+    function stopInlineRun(source) {
+      if (!isProgramRunning || activeRunSource !== source) return false;
       if (socket?.connected) socket.emit('stop', {});
       return true;
     }
+
+    const runNotebookCode = options => runInlineCode('notebook', options);
+    const sendNotebookInput = data => sendInlineInput('notebook', data);
+    const stopNotebookRun = () => stopInlineRun('notebook');
+    const runDiagramCode = options => runInlineCode('diagram', options);
+    const sendDiagramInput = data => sendInlineInput('diagram', data);
+    const stopDiagramRun = () => stopInlineRun('diagram');
 
     async function startStepTrace(snapshot = null) {
       if (isProgramRunning || !canExecuteCode()) return false;
@@ -1391,6 +1398,9 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           getEditorSnapshot,
           setEditorSnapshot,
           runNotebookCode,
+          runDiagramCode,
+          sendDiagramInput,
+          stopDiagramRun,
           sendNotebookInput,
           stopNotebookRun,
           startStepTrace,
@@ -1791,7 +1801,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           renderExecutionQueueState();
           setRunButtonState(true, activeRunSource || 'editor');
           const notice = `[Awaiting execution… (${ordinal(executionQueueState.position)} in line)]\n`;
-          if (activeRunSource === 'notebook') notebookRunHandlers?.onOutput?.(notice);
+          if (['notebook', 'diagram'].includes(activeRunSource)) inlineRunHandlers?.onOutput?.(notice);
           else appendOut(notice);
         });
         socket.on('run_queue_update', msg => {
@@ -1809,8 +1819,8 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         socket.on('run_ack', () => {
           clearExecutionQueueState();
           setRunButtonState(true, activeRunSource || 'editor');
-          if (activeRunSource === 'notebook') {
-            notebookRunHandlers?.onAck?.();
+          if (['notebook', 'diagram'].includes(activeRunSource)) {
+            inlineRunHandlers?.onAck?.();
             return;
           }
           appendOut('[Run acknowledged]\n');
@@ -1818,8 +1828,8 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         socket.on('output', msg => {
           let s = msg.data || '';
           if (!s) return;
-          if (activeRunSource === 'notebook') {
-            notebookRunHandlers?.onOutput?.(s);
+          if (['notebook', 'diagram'].includes(activeRunSource)) {
+            inlineRunHandlers?.onOutput?.(s);
             return;
           }
           if (s.includes(INPUT_TOKEN)) {
@@ -1870,10 +1880,10 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         socket.on('finished', () => {
           flushQueuedShellOutput();
           clearExecutionQueueState();
-          if (activeRunSource === 'notebook') {
-            notebookRunHandlers?.onFinished?.();
-            notebookRunHandlers = null;
-            setRunButtonState(false, 'notebook');
+          if (['notebook', 'diagram'].includes(activeRunSource)) {
+            inlineRunHandlers?.onFinished?.();
+            inlineRunHandlers = null;
+            setRunButtonState(false);
             if (USER_TOKEN || TEACHER_TOKEN || ADMIN_TOKEN || WIKI_MANAGER_TOKEN) loadFileTree();
             return;
           }
@@ -2104,10 +2114,10 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       clearExecutionQueueState();
       waitingForUserInput = false;
       _inTraceback = false;
-      if (activeRunSource === 'notebook') {
-        notebookRunHandlers?.onOutput?.('[Connection lost. Check your network connection and keep this tab open.]\n');
-        notebookRunHandlers?.onFinished?.();
-        notebookRunHandlers = null;
+      if (['notebook', 'diagram'].includes(activeRunSource)) {
+        inlineRunHandlers?.onOutput?.('[Connection lost. Check your network connection and keep this tab open.]\n');
+        inlineRunHandlers?.onFinished?.();
+        inlineRunHandlers = null;
       }
       if (activeRunSource === 'step') window.StepMode?.onConnectionLost?.();
       setRunButtonState(false);
@@ -2150,8 +2160,8 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         notifyRunState();
         refreshEagleIDEContext();
         return;
-      } else if (isProgramRunning && activeRunSource === 'notebook') {
-        runBtn.textContent = 'Notebook Running';
+      } else if (isProgramRunning && ['notebook', 'diagram'].includes(activeRunSource)) {
+        runBtn.textContent = activeRunSource === 'diagram' ? 'Diagram Running' : 'Notebook Running';
         runBtn.disabled = true;
         runBtn.classList.remove('stop');
         runBtn.classList.add('run-disabled');
@@ -2168,7 +2178,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       }
       runBtn.classList.toggle('run', !isProgramRunning);
       runBtn.title = isProgramRunning
-        ? (activeRunSource === 'notebook' ? 'Notebook code is running' : (activeRunSource === 'step' ? 'Step Mode is recording this execution' : 'Stop current program'))
+        ? (['notebook', 'diagram'].includes(activeRunSource) ? 'Inline code is running' : (activeRunSource === 'step' ? 'Step Mode is recording this execution' : 'Stop current program'))
         : 'Run current program';
       if (!isProgramRunning) document.getElementById('stepModeBtn')?.removeAttribute('disabled');
       notifyRunState();

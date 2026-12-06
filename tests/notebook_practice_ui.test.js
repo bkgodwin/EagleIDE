@@ -168,13 +168,13 @@ test('tab padlock persists the buffer before locking and can unlock assignment t
 
 test('notebook run claims the shared execution state synchronously before emitting', () => {
   const core = fs.readFileSync(path.join(root, 'static/js/app-core.js'), 'utf8');
-  const snippet = core.slice(core.indexOf('    function runNotebookCode('), core.indexOf('    function sendNotebookInput('));
+  const snippet = core.slice(core.indexOf('    function runInlineCode('), core.indexOf('    function sendInlineInput('));
   const requests = [];
   const context = { socket: { emit(type, data) { requests.push({ type, data }); } } };
-  vm.runInNewContext(`let isProgramRunning=false, notebookRunHandlers=null, USER_TOKEN='student', TEACHER_TOKEN='', ADMIN_TOKEN='', WIKI_MANAGER_TOKEN='';
+  vm.runInNewContext(`let isProgramRunning=false, inlineRunHandlers=null, USER_TOKEN='student', TEACHER_TOKEN='', ADMIN_TOKEN='', WIKI_MANAGER_TOKEN='';
     function canExecuteCode() { return true; } function setRunButtonState(value) { isProgramRunning=value; }
     function isCoTeacher() { return false; } function getCurrentClassContext() { return {id:'class'}; }
-    ${snippet} globalThis.run=runNotebookCode;`, context);
+    ${snippet} globalThis.run=options=>runInlineCode('notebook',options);`, context);
   assert.equal(context.run({ code: 'print(1)' }), true); assert.equal(context.run({ code: 'print(2)' }), false);
   assert.equal(requests.length, 1);
 });

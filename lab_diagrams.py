@@ -14,6 +14,7 @@ from pathlib import Path
 
 from flask import jsonify, request
 from diagram_python import clean_program, validate_graph, check_source
+from diagram_python_import import parse_program
 
 CATALOG = json.loads((Path(__file__).parent / 'static' / 'diagram-catalog.json').read_text(encoding='utf-8'))
 MAX_BYTES = 192_000
@@ -77,6 +78,8 @@ def validate(raw):
     if not isinstance(nodes, list) or not isinstance(wires, list) or len(nodes) > MAX_NODES or len(wires) > MAX_WIRES:
         raise ValueError('A diagram supports at most 150 elements and 240 wires')
     result = empty()
+    if 'pythonDraft' in raw:
+        result['pythonDraft'] = text(raw['pythonDraft'], 64000)
     by_id = {}
     for source in nodes:
         if not isinstance(source, dict) or not isinstance(source.get('kind'), str) or source['kind'] not in CATALOG:
@@ -106,9 +109,14 @@ def validate(raw):
             raise ValueError('Duplicate diagram element')
         if node['kind'] == 'rack':
             units = source.get('rackUnits', 16)
-            if type(units) is not int or units not in (12, 16, 24, 42):
-                raise ValueError('Choose a 12, 16, 24 or 42 U rack')
+            if type(units) is not int or not 1 <= units <= 60:
+                raise ValueError('Choose a rack height from 1 to 60 U')
             node['rackUnits'] = units
+            for key in ('rackTop', 'rackBottom'):
+                if key in source:
+                    if type(source[key]) is not bool:
+                        raise ValueError('Rack supports must be on or off')
+                    node[key] = source[key]
         if CATALOG[node['kind']].get('shape') == 'blueprint':
             for key in ('inputs', 'outputs'):
                 values = source.get(key, CATALOG[node['kind']].get(key, ['Execute'] if key == 'inputs' else ['Then']))
@@ -270,6 +278,8 @@ class DiagramStore:
 
 def register(app, eagle, root):
     store = DiagramStore(root)
+    python_slots = threading.BoundedSemaphore(2)
+    python_rates, python_lock = {}, threading.Lock()
     def actor():
         teacher = eagle._require_teacher(request)
         user = teacher or eagle._require_user(request)
@@ -282,16 +292,39 @@ def register(app, eagle, root):
         return response
 
     @app.post('/api/lab-diagrams/python/check')
+    @app.post('/api/lab-diagrams/python/parse')
     def python_check():
-        if not actor():
+        account = actor()
+        if not account:
             return jsonify(ok=False, error='Student or teacher login required'), 401
-        if request.content_length and request.content_length > 80000:
+        if request.content_length and request.content_length > 272000:
             return jsonify(ok=False, error='Python preview is too large'), 413
-        data = request.get_json(silent=True)
+        with python_lock:
+            now = time.monotonic()
+            recent = [v for v in python_rates.get(account, []) if v > now - 10]
+            if len(recent) >= 30:
+                return jsonify(ok=False, error='Pause briefly before checking more code'), 429
+            if len(python_rates) >= 256 and account not in python_rates:
+                python_rates.pop(next(iter(python_rates)))
+            python_rates[account] = recent + [now]
+        if not python_slots.acquire(blocking=False):
+            return jsonify(ok=False, error='Python checking is busy. Try again shortly.'), 429
         try:
-            return jsonify(ok=True, data=check_source(data.get('source') if isinstance(data, dict) else None))
+            body = request.stream.read(272001)
+            if len(body) > 272000:
+                return jsonify(ok=False, error='Python preview is too large'), 413
+            data = json.loads(body)
+            source = data.get('source') if isinstance(data, dict) else None
+            result = parse_program(source, CATALOG) if request.path.endswith('/parse') else check_source(source)
+            if not actor() or actor() != account:
+                return jsonify(ok=False, error='Your account session changed'), 401
+            return jsonify(ok=True, data=result)
         except ValueError as exc:
             return jsonify(ok=False, error=str(exc)), 400
+        except (RecursionError, MemoryError):
+            return jsonify(ok=False, error='This program is too deeply nested'), 400
+        finally:
+            python_slots.release()
 
     @app.route('/api/lab-diagrams', methods=['GET', 'POST'])
     @app.route('/api/lab-diagrams/<identity>', methods=['GET', 'PUT', 'DELETE'])

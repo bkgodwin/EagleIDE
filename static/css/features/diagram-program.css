@@ -1,19 +1,11 @@
-.diagram-canvas {
-  position: relative;
-}
+/* Structured Python controls, source editor and bounded live shell. */
 .lab-diagram-editor .diagram-canvas {
+  position: relative;
   touch-action: auto;
+  background: #b5cbdc;
 }
 .lab-diagram-editor .diagram-canvas > svg {
   touch-action: none;
-}
-.program-inline-input {
-  touch-action: pan-y;
-}
-@media (pointer: coarse) {
-  .lab-diagram-editor .program-inline-input {
-    min-height: 44px;
-  }
 }
 .lab-report-overlay[hidden],
 .lab-section-editor[hidden],
@@ -21,6 +13,146 @@
 .lab-diagram-library[hidden],
 .eagle-lab-workspace[hidden] {
   display: none !important;
+}
+.lab-diagram-editor.lab-diagram-editor .diagram-layout {
+  --palette-width: 250px;
+  --inspector-width: 270px;
+  --python-width: 0px;
+  grid-template-columns: var(--palette-width) minmax(0, 1fr) var(--inspector-width) var(--python-width);
+}
+.lab-diagram-editor.palette-collapsed .diagram-layout {
+  --palette-width: 0px;
+}
+.lab-diagram-editor.inspector-collapsed .diagram-layout {
+  --inspector-width: 0px;
+}
+.lab-diagram-editor.python-view-open .diagram-layout {
+  --inspector-width: 0px;
+  --python-width: min(540px, 42vw);
+}
+.lab-diagram-editor.python-view-open .diagram-inspector {
+  display: none;
+}
+.lab-diagram-editor .diagram-palette {
+  grid-column: 1;
+  grid-row: 1;
+}
+.lab-diagram-editor .diagram-canvas {
+  grid-column: 2;
+  grid-row: 1;
+}
+.lab-diagram-editor .diagram-inspector {
+  grid-column: 3;
+  grid-row: 1;
+}
+.diagram-canvas [data-program-value] {
+  visibility: hidden;
+}
+.diagram-canvas [data-program-dragged] [data-program-value] {
+  visibility: visible;
+}
+.program-dragging .diagram-python-view {
+  pointer-events: none;
+}
+.diagram-program-fields {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.diagram-program-form {
+  position: absolute;
+  transform-origin: top left;
+  pointer-events: none;
+  font:
+    14px/1.3 Inter,
+    Arial,
+    sans-serif;
+}
+.diagram-program-form input,
+.diagram-program-form select,
+.diagram-program-form textarea,
+.diagram-program-form button {
+  pointer-events: auto;
+  box-sizing: border-box;
+}
+.diagram-program-form .program-inline-input {
+  position: absolute;
+  min-height: 36px;
+  border: 1px solid #7d9bb780;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--block-color) 16%, #e3edf3);
+  color: #132d40;
+  padding: 7px 9px;
+  box-shadow: inset 0 1px 2px #3b617513;
+  font:
+    14px/1.3 ui-monospace,
+    monospace;
+  resize: none;
+  touch-action: pan-y;
+}
+.diagram-program-form .program-inline-input:focus {
+  outline: 3px solid #168ad0;
+  outline-offset: 1px;
+  background: #eff7fb;
+}
+.diagram-program-form .program-inline-input::placeholder {
+  color: #536d7e;
+  font:
+    12px Inter,
+    Arial,
+    sans-serif;
+}
+.program-header-actions {
+  position: absolute;
+  right: 7px;
+  top: 4px;
+  display: flex;
+  gap: 4px;
+}
+.lab-diagram-editor .program-header-actions button,
+.lab-diagram-editor .program-add-function,
+.lab-diagram-editor .program-unplug {
+  min-height: 30px;
+  padding: 3px 7px;
+  font-size: 12px;
+  color: #173c54;
+  background: #ecf4f8a8;
+  border: 1px solid #618ba56b;
+  border-radius: 7px;
+  box-shadow: 0 1px 2px #16455a12;
+}
+.program-add-function,
+.program-unplug {
+  position: absolute;
+  min-width: 36px;
+}
+.program-follow-ups {
+  position: absolute;
+  left: 14px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lab-diagram-editor .program-follow-ups button {
+  min-height: 30px;
+  font-size: 11px;
+  border: 1px solid #7a9aab80;
+  border-left: 4px solid var(--follow-color);
+  border-radius: 16px;
+  padding: 4px 9px;
+  color: #173b50;
+  background: #edf5f9c9;
+}
+.program-palette-options {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 8px 2px;
+}
+.program-palette-options button {
+  flex: 1;
 }
 body .lab-diagram-editor .diagram-palette .program-palette-options label {
   display: flex;
@@ -39,152 +171,126 @@ body .lab-diagram-editor .diagram-palette .program-palette-options input[type='c
   margin: 0;
   transform: none;
 }
-@media (pointer: coarse) {
-  body .lab-diagram-editor .program-header-actions button,
-  body .lab-diagram-editor .program-add-function,
-  body .lab-diagram-editor .program-unplug {
-    min-height: 44px;
-    min-width: 40px;
-  }
-}
-.diagram-program-fields {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-.diagram-program-form {
-  position: absolute;
-  transform-origin: top left;
-  pointer-events: none;
-  font:
-    14px/1.3 Arial,
-    sans-serif;
-}
-.diagram-program-form input,
-.diagram-program-form select,
-.diagram-program-form textarea,
-.diagram-program-form button {
-  pointer-events: auto;
-  box-sizing: border-box;
-}
-.diagram-program-form .program-inline-input {
-  position: absolute;
-  min-height: 36px;
-  border: 1px solid #8aaabf;
-  border-radius: 5px;
-  background: #fff;
-  color: #152e40;
-  padding: 8px;
-  font:
-    14px/1.25 ui-monospace,
-    monospace;
-  resize: none;
-}
-.diagram-program-form .program-inline-input:focus {
-  outline: 3px solid #168ad0;
-  outline-offset: 1px;
-}
-.diagram-program-form .program-inline-input::placeholder {
-  color: #6e7f8a;
-  font:
-    12px Arial,
-    sans-serif;
-}
-.program-header-actions {
-  position: absolute;
-  right: 7px;
-  top: 4px;
-  display: flex;
-  gap: 3px;
-}
-.lab-diagram-editor .program-header-actions button,
-.lab-diagram-editor .program-add-function,
-.lab-diagram-editor .program-unplug {
-  min-height: 30px;
-  padding: 3px 7px;
-  font-size: 12px;
-  color: #13364d;
-  background: #f6fbff;
-  border: 1px solid #6e96b0;
-}
-.program-add-function,
-.program-unplug {
-  position: absolute;
-  min-width: 36px;
-}
-.program-palette-options {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  padding: 8px 2px;
-}
-.program-palette-options button {
-  flex: 1;
-}
-.program-palette-options label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  margin: 3px;
-}
-.program-palette-options input {
-  width: 20px;
-  min-height: 20px;
-}
 .diagram-python-view {
-  position: absolute;
-  right: 0;
-  top: 142px;
-  bottom: 28px;
-  width: min(500px, 100%);
+  grid-column: 4;
+  grid-row: 1;
+  position: relative;
+  inset: auto;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto auto minmax(140px, 1fr) minmax(140px, 0.6fr);
   box-sizing: border-box;
   background: var(--lab-panel);
   color: var(--lab-text);
   border-left: 1px solid var(--lab-line);
   box-shadow: -8px 0 28px #193a5524;
   padding: 12px;
+  gap: 8px;
+  overflow: auto;
 }
 .diagram-python-view[hidden] {
   display: none;
 }
 .diagram-python-view header {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   flex-wrap: wrap;
 }
 .diagram-python-view header strong {
   flex: 1;
 }
-.diagram-python-view pre {
+.diagram-python-view [data-python-status] {
+  font-size: 12px;
+  margin: 0;
+  min-height: 18px;
+  max-height: 42px;
+  overflow: auto;
+}
+.diagram-source-editor {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+}
+.diagram-source-editor .CodeMirror {
+  height: 100%;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.diagram-source-editor textarea {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  background: var(--workspace-shell, #1e2229);
+  color: var(--workspace-foreground, #edf5fc);
+  font:
+    14px/1.55 ui-monospace,
+    monospace;
+  border: 0;
+  padding: 12px;
+  resize: none;
+  tab-size: 4;
+}
+.diagram-code-current {
+  background: color-mix(in srgb, var(--editor-variable) 13%, transparent);
+}
+.diagram-python-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+  background: var(--workspace-shell, #16242f);
+  color: var(--workspace-foreground, #e1ecf4);
+  overflow: hidden;
+}
+.diagram-python-shell header {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--lab-line);
+  font-size: 12px;
+}
+.diagram-python-shell header button {
+  font-size: 11px;
+  min-height: 28px;
+  padding: 3px 7px;
+}
+.diagram-python-shell pre {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 12px;
-  background: #f5f9fc;
-  color: #122d40;
-  border-radius: 8px;
+  margin: 0;
+  padding: 10px;
   font:
-    14px/1.6 ui-monospace,
+    13px/1.45 ui-monospace,
     monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   tab-size: 4;
+  user-select: text;
 }
-.diagram-python-view pre span {
-  display: block;
-  white-space: pre;
-  min-height: 1.6em;
+.diagram-python-shell form {
+  display: flex;
+  gap: 6px;
+  padding: 7px;
+  border-top: 1px solid var(--lab-line);
 }
-.diagram-python-view pre .is-current {
-  background: #cde8fa;
-}
-.diagram-python-note {
-  font-size: 12px;
-  color: var(--lab-muted);
+.diagram-python-shell form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  font:
+    13px ui-monospace,
+    monospace;
+  color: inherit;
+  background: color-mix(in srgb, var(--workspace-shell, #16242f) 80%, #b7cbd8);
+  border: 1px solid var(--lab-line);
+  border-radius: 6px;
+  padding: 7px;
 }
 .diagram-expression-picker {
   position: absolute;
@@ -197,7 +303,7 @@ body .lab-diagram-editor .diagram-palette .program-palette-options input[type='c
   padding: 18px;
 }
 .diagram-expression-picker > div {
-  width: min(540px, 100%);
+  width: min(600px, 100%);
   max-height: 85%;
   display: flex;
   flex-direction: column;
@@ -205,23 +311,77 @@ body .lab-diagram-editor .diagram-palette .program-palette-options input[type='c
   background: var(--lab-panel);
   padding: 18px;
   border: 1px solid var(--lab-line);
-  border-radius: 12px;
+  border-radius: 15px;
+  box-sizing: border-box;
 }
 .diagram-expression-picker header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
 .diagram-expression-picker input {
   min-height: 44px;
   font: inherit;
   padding: 10px;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+  color: var(--lab-text);
+  background: var(--lab-glass);
 }
 .diagram-expression-picker [data-expression-options] {
   overflow: auto;
+  display: block;
+  min-height: 0;
+}
+.program-expression-category {
+  margin: 0 0 8px;
+  border: 1px solid var(--lab-line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.program-expression-category summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  padding: 11px;
+  background: var(--lab-glass);
+  font-size: 13px;
+}
+.program-expression-category > div {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+  padding: 8px;
+}
+.lab-diagram-editor .program-expression-category button {
+  text-align: left;
+  min-height: 38px;
+  border: 1px solid var(--lab-line);
+  border-left: 4px solid var(--symbol-color);
+  border-radius: 7px;
+  padding: 7px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+}
+.program-expression-category button span {
+  background: var(--symbol-color);
+  color: #1d3548;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.diagram-inspector .diagram-property-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.diagram-inspector .diagram-property-check input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
 }
 .diagram-code-only .diagram-inspector,
 .diagram-code-only [data-tool='wire'],
@@ -248,16 +408,53 @@ body .lab-diagram-editor .diagram-palette .program-palette-options input[type='c
   box-shadow: 0 6px 24px #183d5940;
   cursor: pointer;
 }
-@media (max-width: 700px) {
-  .diagram-python-view {
-    top: 190px;
-    bottom: 30px;
+@media (pointer: coarse) {
+  body .lab-diagram-editor .program-inline-input {
+    min-height: 44px;
   }
-  .diagram-expression-picker [data-expression-options] {
-    grid-template-columns: 1fr;
+  body .lab-diagram-editor .program-header-actions button,
+  body .lab-diagram-editor .program-add-function,
+  body .lab-diagram-editor .program-unplug {
+    min-height: 40px;
+    min-width: 40px;
+  }
+  body .lab-diagram-editor .program-follow-ups button {
+    min-height: 36px;
+  }
+  .diagram-python-shell input,
+  .diagram-python-shell form button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 1000px) {
+  .lab-diagram-editor .diagram-canvas {
+    grid-column: 1;
+  }
+  .diagram-python-view {
+    grid-column: auto;
+  }
+  .lab-diagram-editor.lab-diagram-editor .diagram-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .diagram-python-view {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(540px, 100%);
   }
   .diagram-return-to-blocks {
     top: auto;
     bottom: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .program-expression-category > div {
+    grid-template-columns: 1fr;
+  }
+  .diagram-python-view {
+    padding: 8px;
+  }
+  .diagram-python-view header button {
+    font-size: 11px;
+    padding: 6px;
   }
 }

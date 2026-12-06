@@ -17,7 +17,7 @@
     const s = spec(n, c);
     if (!s) return [];
     if (n.program?.source !== undefined)
-      return [{ key: 'source', label: 'Python', multiline: true, required: true }];
+      return [{ key: 'source', label: 'Python', multiline: true, required: true, acceptExpression: false }];
     const out = (s.fields || []).map((f) => ({
       ...f,
       acceptExpression:
@@ -72,6 +72,8 @@
           acceptExpression: false,
           advanced: true
         });
+    if (n.program?.values?.comment !== undefined || n.program?.details)
+      out.push({ key: 'comment', label: 'Comment', advanced: true, acceptExpression: false });
     return out;
   }
   const children = (d, n, slot) =>
@@ -187,7 +189,9 @@
         body = { x: 24, y: y + 8, w: 0, h };
         y += h + 24;
       }
-      const g = { w, h: Math.max(70, y + 12), rows, body };
+      const follow = suggestions(n),
+        followY = y + 6;
+      const g = { w, h: Math.max(70, y + (follow.length ? 46 : 12)), rows, body, follow, followY };
       for (const row of rows) row.w = w - 24;
       if (body) body.w = w - 40;
       geometry.set(n, g);
@@ -225,10 +229,36 @@
     init(n, c);
     if (original !== c[n.kind].template && original !== c[n.kind].label) n.program.source = original;
   }
-  function drop(d, n, x, y, c) {
-    migrate(n, c);
+  const signature = (d) =>
+    JSON.stringify(
+      d.nodes.filter((n) => n.program).map((n) => ({ id: n.id, kind: n.kind, program: n.program }))
+    );
+  function suggestions(n) {
+    const map = {
+      py_if: ['py_elif', 'py_else'],
+      py_elif: ['py_elif', 'py_else'],
+      loop: ['py_else'],
+      py_while: ['py_else'],
+      py_try: ['py_except', 'py_finally'],
+      py_except: ['py_except', 'py_else', 'py_finally'],
+      function: ['py_return'],
+      py_async: ['py_return'],
+      py_class: ['function'],
+      variable: ['program']
+    };
+    return map[n.kind] || [];
+  }
+  function target(d, n, x, y, c, point = { x: x + 30, y: y + 15 }) {
     const excluded = new Set([n, ...descendants(d, n)]);
-    let target;
+    const depth = (p) => {
+      let count = 0;
+      while (p?.program?.parent && count < 25) {
+        count++;
+        p = d.nodes.find((v) => v.id === p.program.parent);
+      }
+      return count;
+    };
+    let best;
     for (const parent of d.nodes) {
       if (excluded.has(parent) || !parent.program) continue;
       const g = size(parent);
@@ -236,42 +266,98 @@
       const candidates = [
         ...(g.body ? [{ ...g.body, slot: 'body' }] : []),
         ...g.rows
-          .filter((r) => (!r.child || r.child === n) && r.field.acceptExpression !== false)
+          .filter(
+            (r) => (!r.child || r.child === n) && r.field.acceptExpression !== false && spec(n, c)?.expression
+          )
           .map((r) => ({ ...r, x: 94, w: g.w - 106, slot: r.field.key }))
       ];
-      for (const r of candidates)
+      for (const r of candidates) {
         if (
-          x + 30 >= parent.x + r.x &&
-          x + 30 <= parent.x + r.x + r.w &&
-          y + 15 >= parent.y + r.y &&
-          y + 15 <= parent.y + r.y + r.h &&
-          (r.slot === 'body' || spec(n, c)?.expression)
-        ) {
-          const depth = (p) => {
-            let count = 0;
-            while (p?.program?.parent && count < 25) {
-              count++;
-              p = d.nodes.find((v) => v.id === p.program.parent);
-            }
-            return count;
+          point.x < parent.x + r.x - 12 ||
+          point.x > parent.x + r.x + r.w + 12 ||
+          point.y < parent.y + r.y - 10 ||
+          point.y > parent.y + r.y + r.h + 10
+        )
+          continue;
+        const siblings = children(d, parent, r.slot).filter((v) => v !== n);
+        let index = siblings.findIndex((v) => point.y < v.y + (size(v)?.h || 70) / 2);
+        if (index < 0) index = siblings.length;
+        const score = depth(parent) * 10 + (r.slot === 'body' ? 0 : 5);
+        if (!best || score > best.score)
+          best = {
+            parent,
+            slot: r.slot,
+            index,
+            score,
+            marker:
+              r.slot === 'body'
+                ? {
+                    x: parent.x + r.x,
+                    y: index < siblings.length ? siblings[index].y - 5 : parent.y + r.y + r.h - 36,
+                    w: r.w,
+                    h: 5
+                  }
+                : { x: parent.x + r.x, y: parent.y + r.y, w: r.w, h: r.h }
           };
-          if (!target || depth(parent) > depth(target.parent)) target = { parent, slot: r.slot };
-        }
+      }
     }
+    return best;
+  }
+  function float(d, n, x, y, c) {
+    migrate(n, c);
     delete n.program.parent;
     delete n.program.slot;
     n.x = x;
     n.y = y;
-    if (target) {
-      n.program.parent = target.parent.id;
-      n.program.slot = target.slot;
-      const siblings = children(d, target.parent, target.slot).filter((v) => v !== n),
-        at = siblings.findIndex((v) => y < v.y + size(v).h / 2);
-      siblings.splice(at < 0 ? siblings.length : at, 0, n);
+    layout(d, c);
+  }
+  function attach(d, n, t, c) {
+    if (t) {
+      n.program.parent = t.parent.id;
+      n.program.slot = t.slot;
+      const siblings = children(d, t.parent, t.slot).filter((v) => v !== n);
+      siblings.splice(t.index, 0, n);
       siblings.forEach((v, i) => (v.program.order = i));
     }
+    validate(d, c);
     layout(d, c);
-    return target;
+  }
+  function drop(d, n, x, y, c, point) {
+    migrate(n, c);
+    layout(d, c);
+    const t = target(d, n, x, y, c, point);
+    float(d, n, x, y, c);
+    attach(d, n, t, c);
+    return t;
+  }
+  function followUp(d, anchor, kind, c, id) {
+    if (d.nodes.length >= 150) throw Error('Use up to 150 blocks');
+    const s = c[kind],
+      n = {
+        id,
+        kind,
+        x: anchor.x,
+        y: anchor.y + (size(anchor)?.h || 80) + 12,
+        label: s.template ?? s.label,
+        color: s.accent,
+        fontSize: 14,
+        textColor: '#111111'
+      };
+    init(n, c);
+    const inside = ['function', 'py_async', 'py_class'].includes(anchor.kind);
+    const parent = inside ? anchor : d.nodes.find((v) => v.id === anchor.program.parent);
+    const siblings = parent
+      ? children(d, parent, 'body')
+      : d.nodes.filter((v) => v.program && !v.program.parent).sort((a, b) => a.y - b.y);
+    let index = inside ? siblings.length : siblings.indexOf(anchor) + 1;
+    if (kind === 'py_else' && siblings.slice(index).some((v) => v.kind === 'py_else'))
+      throw Error('This stack already has an Else block');
+    if (kind === 'program' && anchor.kind === 'variable')
+      n.program.values.arg0 = anchor.program.values.target || '';
+    d.nodes.push(n);
+    if (parent) attach(d, n, { parent, slot: 'body', index }, c);
+    else layout(d, c);
+    return n;
   }
   function nest(d, parent, key, kind, c, id) {
     if (!fields(parent, c).some((f) => f.key === key && f.acceptExpression !== false))
@@ -344,7 +430,7 @@
     }
     const emit = (n, text, indent) => {
       for (const line of text.split('\n')) {
-        lines.push('    '.repeat(indent) + line);
+        lines.push('\t'.repeat(indent) + line);
         lineBlocks.push(n.id);
       }
     };
@@ -380,6 +466,7 @@
             .filter(Boolean);
         if (
           spec(parent || {}, c)?.op === 'class' &&
+          n.program.values.explicitParameters !== 'true' &&
           !decorators.includes('staticmethod') &&
           !['self', 'cls'].includes((n.program.values.arg0 || '').split(/[ :]/)[0])
         )
@@ -409,7 +496,8 @@
       else if (s.op === 'call' || s.expression) text = expression(n);
       else text = s.text || '';
       if (!text.trim()) return;
-      emit(n, text.replace(/\s+$/, ''), indent);
+      const comment = n.program?.values?.comment;
+      emit(n, text.replace(/\s+$/, '') + (comment ? '  # ' + comment.replace(/[\r\n]/g, ' ') : ''), indent);
       if (s?.body) {
         const body = children(d, n, 'body');
         if (body.length) for (const child of body) statement(child, indent + 1);
@@ -457,6 +545,12 @@
     size,
     migrate,
     drop,
+    target,
+    float,
+    attach,
+    suggestions,
+    followUp,
+    signature,
     nest,
     compile
   };
