@@ -38,8 +38,11 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   const endpointOptions = () =>
-    ['none', 'dot', 'arrow', 'square', 'rj45', 'fiber', 'usb', 'sata', 'power']
-      .map((v) => `<option>${v}</option>`)
+    ['none', 'dot', 'arrow', 'square', 'rj45', 'fiber', 'usb', 'sata', 'power', 'atx', 'fan', 'hdmi']
+      .map(
+        (v) =>
+          `<option value="${v}">${{ rj45: 'RJ45', fiber: 'LC fiber', usb: 'USB', sata: 'SATA', power: 'IEC power', atx: 'ATX power', fan: '4-pin fan', hdmi: 'HDMI' }[v] || v}</option>`
+      )
       .join('');
   async function open(options = {}) {
     const openingAuth = auth();
@@ -50,6 +53,8 @@
       if (active) return;
     }
     if (openingAuth !== auth() || (options.isCurrent && !options.isCurrent())) return;
+    const artFailures = await M.prepare(options.document || M.empty());
+    if (openingAuth !== auth() || (options.isCurrent && !options.isCurrent())) return;
     let doc = M.normalize(options.document || M.empty()),
       starter = M.clone(options.starter || M.empty());
     const original = auth(),
@@ -58,9 +63,9 @@
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', options.title || 'Diagram tool');
-    root.innerHTML = `<header class="diagram-header"><div><span class="lab-report-eyebrow">EAGLE LAB · DIAGRAM TOOL</span><h1>${esc(options.title || 'Untitled diagram')}</h1></div><span data-diagram-status role="status" aria-live="polite"></span><button type="button" class="btn secondary" data-export-json>Download backup</button><button type="button" class="btn secondary" data-export-svg>Export SVG</button>${options.saveCopy ? '<button type="button" class="btn secondary" data-save-copy>Save a copy</button>' : ''}<button type="button" class="btn run" data-diagram-done>Done</button></header>
-      <div class="diagram-toolbar" role="toolbar" aria-label="Diagram controls"><button type="button" data-tool="select" aria-pressed="true">Select / move</button><button type="button" data-tool="pan">Pan</button><button type="button" data-tool="wire">Wire / line</button><button type="button" data-finish-wire hidden>Finish line here</button><button type="button" data-cancel-wire hidden>Cancel line</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button><button type="button" data-delete>Delete</button>${options.starter ? '<button type="button" data-reset>Reset to starting diagram</button>' : ''}<button type="button" data-zoom-out aria-label="Zoom out">−</button><button type="button" data-fit>Fit diagram</button><button type="button" data-zoom-in aria-label="Zoom in">+</button><button type="button" data-toggle-palette aria-expanded="true">Symbols</button><button type="button" data-toggle-inspector aria-expanded="true">Properties</button><button type="button" data-retry>Save now</button>${!options.readOnly ? '<details class="diagram-saved-picker"><summary>My diagrams</summary><div><select data-saved-copy aria-label="Saved diagram to copy"></select><button type="button" data-load-copy>Use as copy</button><span data-copy-error role="status"></span></div></details>' : ''}</div>
-      <div class="diagram-layout"><aside class="diagram-palette" aria-label="Diagram symbols"><label>Find a symbol<input type="search" data-symbol-search placeholder="CPU, rack, loop…"></label><div data-symbols></div></aside><div class="diagram-canvas" tabindex="0" role="group" aria-label="Diagram canvas. Drag shapes to move; use arrow keys to nudge. Tap two connectors to wire. Pinch or use zoom controls."></div><aside class="diagram-inspector" aria-label="Selected element properties"></aside></div><footer class="diagram-help">Drag a symbol to move it. Tap two ports to connect; use Wire / line for free lines and bends. Drag the empty canvas to pan; pinch to zoom. Delete removes the selection. Ctrl/⌘ Z undoes.</footer>`;
+    root.innerHTML = `<header class="diagram-header"><div><span class="lab-report-eyebrow">EAGLE LAB · DIAGRAM TOOL</span><h1>${esc(options.title || 'Untitled diagram')}</h1></div><span data-diagram-status role="status" aria-live="polite"></span><button type="button" class="btn secondary" data-export-json>Download backup</button><button type="button" class="btn secondary" data-export-png>Save as PNG</button><button type="button" class="btn secondary" data-export-svg>Export SVG</button>${options.saveCopy ? '<button type="button" class="btn secondary" data-save-copy>Save a copy</button>' : ''}<button type="button" class="btn run" data-diagram-done>Done</button></header>
+      <div class="diagram-toolbar" role="toolbar" aria-label="Diagram controls"><button type="button" data-tool="select" aria-pressed="true">Select / move</button><button type="button" data-tool="pan">Pan</button><button type="button" data-tool="wire">Wire / line</button><button type="button" data-tool="fence" title="Draw a labeled fence behind related elements (F)">Fence</button><button type="button" data-finish-wire hidden>Finish line here</button><button type="button" data-cancel-wire hidden>Cancel line</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button><button type="button" data-delete>Delete</button>${options.starter ? '<button type="button" data-reset>Reset to starting diagram</button>' : ''}<button type="button" data-zoom-out aria-label="Zoom out">−</button><button type="button" data-fit>Fit diagram</button><button type="button" data-zoom-in aria-label="Zoom in">+</button><button type="button" data-toggle-palette aria-expanded="true">Symbols</button><button type="button" data-toggle-inspector aria-expanded="true">Properties</button><button type="button" data-retry>Save now</button>${!options.readOnly ? '<details class="diagram-saved-picker"><summary>My diagrams</summary><div><select data-saved-copy aria-label="Saved diagram to copy"></select><button type="button" data-load-copy>Use as copy</button><span data-copy-error role="status"></span></div></details>' : ''}</div>
+      <div class="diagram-layout"><aside class="diagram-palette" aria-label="Diagram symbols"><label>Find a symbol<input type="search" data-symbol-search placeholder="CPU, rack, loop…"></label><p class="diagram-palette-hint">Click to add · drag to place<br>Touch: drag the grip beside a symbol</p><div data-symbols></div></aside><div class="diagram-canvas" tabindex="0" role="group" aria-label="Diagram canvas. Drag shapes to move; use arrow keys to nudge. Tap two connectors to wire. Pinch or use zoom controls."></div><aside class="diagram-inspector" aria-label="Selected element properties"></aside></div><footer class="diagram-help">Drag symbols from the menu or click to add. Tap a port to start wiring. Python blocks snap into stacks. Use Wire / line for bends. Drag the empty canvas to pan; pinch to zoom. Delete removes the selection. Ctrl/⌘ Z undoes. <span data-art-status role="status"></span></footer>`;
     document.body.append(root);
     const $ = (s) => root.querySelector(s),
       canvas = $('.diagram-canvas'),
@@ -75,6 +80,8 @@
     const disposeDocument = window.LabReportContent.documentView(root);
     let selected = '',
       tool = 'select',
+      autoWiring = false,
+      wireCursor = null,
       draftWire = null,
       reconnect = null,
       view = { x: 0, y: 0, w: 1200, h: 800 },
@@ -87,7 +94,8 @@
       history = [],
       future = [],
       drag = null,
-      pinch = null;
+      pinch = null,
+      fenceDraft = null;
     let propertyTimer,
       propertyJob = null;
     function commitProperty() {
@@ -102,6 +110,23 @@
     function message(text) {
       status.textContent = text;
     }
+    function warmArt() {
+      const note = $('[data-art-status]');
+      if (!M.needsArtwork(doc)) {
+        note.textContent = '';
+        return;
+      }
+      note.textContent = 'Loading hardware artwork…';
+      M.prepare(doc)
+        .then((failed) => {
+          if (disposed || original !== auth()) return;
+          note.textContent = failed ? 'Hardware artwork could not load. Save now retries it.' : '';
+          render();
+        })
+        .catch((e) => {
+          if (!disposed) note.textContent = e.message;
+        });
+    }
     function changed() {
       version++;
       options.onChange?.(M.clone(doc));
@@ -109,6 +134,7 @@
       message(readOnly ? 'Read-only diagram' : 'Unsaved');
       if (!readOnly) timer = setTimeout(flush, 650);
       render();
+      warmArt();
     }
     function mutate(fn) {
       commitProperty();
@@ -175,6 +201,7 @@
       }
     }
     function dispose() {
+      cancelPaletteDrag();
       if (disposed) return;
       disposed = true;
       clearTimeout(timer);
@@ -240,6 +267,7 @@
         viewBox: `${view.x} ${view.y} ${view.w} ${view.h}`
       });
       const svg = canvas.querySelector('svg');
+      canvas.dataset.canvasTool = tool;
       svg.setAttribute('preserveAspectRatio', 'none');
       const n = doc.nodes.find((n) => n.id === selected),
         w = doc.wires.find((w) => w.id === selected);
@@ -259,6 +287,56 @@
           rect.setAttribute(k, v);
         svg.append(rect);
       }
+      if (n && (n.kind === 'rack' || M.catalog()[n.kind].rackSize)) {
+        const left = Math.max(
+          8,
+          Math.min(canvas.clientWidth - 180, ((n.x - view.x) * canvas.clientWidth) / view.w)
+        );
+        const top = Math.max(
+          8,
+          Math.min(canvas.clientHeight - 52, ((n.y - view.y) * canvas.clientHeight) / view.h - 52)
+        );
+        canvas.insertAdjacentHTML(
+          'beforeend',
+          `<div class="diagram-context-tools" style="left:${left}px;top:${top}px" role="group" aria-label="Equipment view"><button type="button" data-equipment-view="front" aria-pressed="${n.view === 'front'}">Front</button><button type="button" data-equipment-view="rear" aria-pressed="${n.view === 'rear'}">Back</button></div>`
+        );
+      }
+      const handle = (x, y, attribute, owner, title) => {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute(attribute, owner);
+        g.innerHTML = `<title>${title}</title><circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="#1283b7" stroke-width="2"/>`;
+        svg.append(g);
+      };
+      if (n && !readOnly && n.kind === 'fence')
+        handle(n.x + M.size(n).w, n.y + M.size(n).h, 'data-fence-resize', n.id, 'Drag to resize the fence');
+      if (n && !readOnly && n.kind === 'text') {
+        const size = M.size(n);
+        handle(n.x + size.w, n.y + size.h, 'data-text-resize', n.id, 'Drag to resize text');
+        handle(
+          n.x + size.w / 2,
+          n.y - 30,
+          'data-text-rotate',
+          n.id,
+          'Drag to rotate text. Shift snaps to 15 degrees.'
+        );
+      }
+      if (fenceDraft) {
+        const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        for (const [k, v] of Object.entries({
+          x: fenceDraft.x,
+          y: fenceDraft.y,
+          width: fenceDraft.w,
+          height: fenceDraft.h,
+          fill: '#308ac4',
+          'fill-opacity': '.08',
+          stroke: '#308ac4',
+          'stroke-width': 2,
+          'stroke-dasharray': '8 6',
+          'pointer-events': 'none'
+        }))
+          r.setAttribute(k, v);
+        svg.append(r);
+      }
       if (w && !readOnly)
         w.bends.forEach((p, i) => {
           const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -277,7 +355,11 @@
       if (draftWire) {
         const p = M.point(doc, draftWire.from),
           c = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-        c.setAttribute('points', [p, ...draftWire.bends].map((p) => p.x + ',' + p.y).join(' '));
+        c.dataset.wirePreview = '';
+        c.setAttribute(
+          'points',
+          [p, ...draftWire.bends, ...(wireCursor ? [wireCursor] : [])].map((p) => p.x + ',' + p.y).join(' ')
+        );
         c.setAttribute('fill', 'none');
         c.setAttribute('stroke', '#e87924');
         c.setAttribute('stroke-width', '3');
@@ -335,7 +417,18 @@
                     n.y +
                     44 +
                     (n.rackUnits + 1 - Number(v.slot.slice(1)) - M.catalog()[v.kind].rackSize) * 40;
-              } else n[key] = ['width', 'fontSize'].includes(key) ? Number(value) : value;
+              } else
+                n[key] = [
+                  'width',
+                  'fontSize',
+                  'fenceWidth',
+                  'fenceHeight',
+                  'labelOffsetX',
+                  'labelOffsetY',
+                  'labelRotation'
+                ].includes(key)
+                  ? Number(value)
+                  : value;
             } else style[key] = ['width'].includes(key) ? Number(value) : value;
           });
           if (refresh) properties();
@@ -436,7 +529,9 @@
             : '';
         });
       if (readOnly)
-        inspector.querySelectorAll('input,textarea,select,button').forEach((el) => (el.disabled = true));
+        inspector
+          .querySelectorAll('input,textarea,select,button')
+          .forEach((el) => (el.disabled = !el.hasAttribute('data-equipment-view')));
     }
     function properties() {
       const n = doc.nodes.find((n) => n.id === selected),
@@ -444,7 +539,7 @@
         item = n || w || style;
       const accent =
         !n ||
-        ['Flowchart', 'Programming', 'Blueprint'].includes(M.catalog()[n.kind].group) ||
+        ['Flowchart', 'Programming', 'Blueprint', 'Networking', 'Text'].includes(M.catalog()[n.kind].group) ||
         ['cloud', 'access_point'].includes(n.kind);
       const label = (name, body) => `<label>${name}${body}</label>`,
         prop = (key, value, type = 'text', extra = '') =>
@@ -459,11 +554,22 @@
           : '<p>Select an element to edit it. Add a symbol from the palette. These settings apply to new wires.</p>') +
         (accent ? label(n ? 'Accent color' : 'Line color', prop('color', item.color, 'color')) : '');
       if (n) {
+        if (n.kind === 'rack' || M.catalog()[n.kind].rackSize)
+          inspector.innerHTML += `<div class="diagram-view-choice" role="group" aria-label="Equipment view"><button type="button" data-equipment-view="front" aria-pressed="${n.view === 'front'}">Front</button><button type="button" data-equipment-view="rear" aria-pressed="${n.view === 'rear'}">Back</button></div><p>${n.kind === 'rack' ? 'Switch all mounted equipment. ' : ''}Back shows power and rear I/O. Both views share the same wiring.</p>`;
+        if (n.kind === 'fence')
+          inspector.innerHTML +=
+            label('Fence width', prop('fenceWidth', n.fenceWidth, 'number', 'min="120" max="3000"')) +
+            label('Fence height', prop('fenceHeight', n.fenceHeight, 'number', 'min="80" max="2000"'));
         inspector.innerHTML +=
           label('Text color', prop('textColor', n.textColor, 'color')) +
-          label('Text size', prop('fontSize', n.fontSize, 'number', 'min="10" max="36"')) +
+          label('Text size', prop('fontSize', n.fontSize, 'number', 'min="10" max="96"')) +
+          label(
+            'Text rotation (degrees)',
+            prop('labelRotation', n.labelRotation || 0, 'number', 'min="-180" max="180"')
+          ) +
+          `<div class="diagram-pair">${label('Label offset X', prop('labelOffsetX', n.labelOffsetX || 0, 'number', 'min="-2000" max="2000"'))}${label('Label offset Y', prop('labelOffsetY', n.labelOffsetY || 0, 'number', 'min="-2000" max="2000"'))}</div>` +
           `<div class="diagram-pair">${label('X', `<input name="posX" type="number" value="${n.x}" min="0" max="6000">`)}${label('Y', `<input name="posY" type="number" value="${n.y}" min="0" max="4000">`)}</div><button type="button" data-position>Move / snap to position</button>`;
-        if (n.kind === 'blueprint')
+        if (M.isBlueprint(n))
           for (const k of ['inputs', 'outputs'])
             inspector.innerHTML += label(
               k === 'inputs' ? 'Input pins · one per line' : 'Output pins · one per line',
@@ -493,6 +599,21 @@
             ) +
             `<button type="button" data-mount>Snap into place</button><p>${n.parent ? 'Mounted · ' + esc(n.slot) : 'Or drag close to the matching slot.'}</p>`;
       } else {
+        if (w)
+          inspector.innerHTML +=
+            label('Label text size', prop('fontSize', w.fontSize || 14, 'number', 'min="10" max="96"')) +
+            label(
+              'Label rotation',
+              prop('labelRotation', w.labelRotation || 0, 'number', 'min="-180" max="180"')
+            ) +
+            label(
+              'Label offset X',
+              prop('labelOffsetX', w.labelOffsetX || 0, 'number', 'min="-2000" max="2000"')
+            ) +
+            label(
+              'Label offset Y',
+              prop('labelOffsetY', w.labelOffsetY || 0, 'number', 'min="-2000" max="2000"')
+            );
         inspector.innerHTML +=
           label(
             'Line weight',
@@ -505,7 +626,7 @@
         for (const end of ['start', 'end'])
           inspector.innerHTML += label(
             end === 'start' ? 'Start endpoint' : 'End endpoint',
-            `<select data-property="${end}">${endpointOptions().replace('<option>' + item[end] + '</option>', '<option selected>' + item[end] + '</option>')}</select>`
+            `<select data-property="${end}">${endpointOptions().replace('value="' + item[end] + '"', 'selected value="' + item[end] + '"')}</select>`
           );
         if (w)
           inspector.innerHTML +=
@@ -533,14 +654,72 @@
           inspector.innerHTML += '<button type="button" data-connect>Connect ports</button>';
         }
       }
+      if (n && M.catalog()[n.kind].reference)
+        inspector.innerHTML += `<p>Editable UE5 diagram preset. <a href="${esc(M.catalog()[n.kind].reference)}" target="_blank" rel="noopener noreferrer">Open Epic node reference</a></p>`;
+      if (n && n.kind !== 'text')
+        inspector.innerHTML += '<p>Move the label with its offsets, or Alt + drag the label.</p>';
+      if (n && n.kind === 'text')
+        inspector.innerHTML +=
+          '<p>Drag the label to move it. The corner handle resizes the text; the top handle rotates it. Shift snaps rotation to 15 degrees.</p>';
+      if (n && M.catalog()[n.kind].rackSize) {
+        const hidden = doc.wires.filter((w) =>
+          [w.from, w.to].some(
+            (e) =>
+              e.node === n.id &&
+              !M.portVisible(
+                n,
+                M.ports(n).find((p) => p.id === e.port)
+              )
+          )
+        ).length;
+        if (hidden)
+          inspector.innerHTML += `<p>${hidden} connection${hidden === 1 ? '' : 's'} on the other side.</p>`;
+      }
+      if (n && M.isProgram(n))
+        inspector.innerHTML +=
+          '<p>Edit the label as Python. Drag blocks close to a stack or inside a loop to snap. Pull a block away to separate it.</p>';
       attachProperties();
     }
+    root.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-equipment-view]');
+      if (!button) return;
+      const contextButton = !!button.closest('.diagram-context-tools'),
+        face = button.dataset.equipmentView;
+      const apply = () => {
+        const n = doc.nodes.find((n) => n.id === selected);
+        if (!n) return;
+        n.view = button.dataset.equipmentView;
+        if (n.kind === 'rack')
+          for (const child of doc.nodes.filter((v) => v.parent === n.id && M.catalog()[v.kind].rackSize))
+            child.view = n.view;
+      };
+      if (readOnly) apply();
+      else mutate(apply);
+      properties();
+      render();
+      warmArt();
+      (contextButton ? canvas : inspector)
+        .querySelector(`[data-equipment-view="${face}"]`)
+        ?.focus({ preventScroll: true });
+    });
     function endpointAt(event) {
       const p = event.target.closest('[data-port]');
       return p ? { node: p.dataset.owner, port: p.dataset.port } : clamp(screenPoint(event));
     }
+    function syncTools() {
+      root
+        .querySelectorAll('[data-tool]')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
+      canvas.dataset.canvasTool = tool;
+    }
     function activateEndpoint(endpoint) {
       if (readOnly) return;
+      if (tool !== 'wire' && !reconnect) {
+        autoWiring = true;
+        tool = 'wire';
+        syncTools();
+      }
+      wireCursor = null;
       if (reconnect) {
         mutate(() => {
           const w = doc.wires.find((w) => w.id === selected),
@@ -552,11 +731,18 @@
           }
         });
         reconnect = null;
+        if (autoWiring) {
+          tool = 'select';
+          autoWiring = false;
+          syncTools();
+        }
         render();
         return;
       }
       if (!draftWire) {
         draftWire = { from: endpoint, bends: [] };
+        selected = '';
+        properties();
         message(
           'Tap the destination connector. Tap canvas points for bends; Finish line here ends a free line.'
         );
@@ -568,11 +754,17 @@
           selected = w.id;
         });
         draftWire = null;
+        if (autoWiring) {
+          tool = 'select';
+          autoWiring = false;
+          syncTools();
+        }
         properties();
       }
       render();
     }
     canvas.addEventListener('pointerdown', (event) => {
+      if (event.target.closest('.diagram-context-tools')) return;
       if (event.button !== 0 && event.pointerType === 'mouse') return;
       canvas.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -592,7 +784,8 @@
         wire = event.target.closest('[data-wire]'),
         bend = event.target.closest('[data-bend]'),
         port = event.target.closest('[data-port]');
-      const p = screenPoint(event);
+      const p = screenPoint(event),
+        labelNode = node && doc.nodes.find((n) => n.id === node.dataset.node);
       drag = {
         id: event.pointerId,
         x: event.clientX,
@@ -602,11 +795,42 @@
         before: JSON.stringify(doc),
         node: node?.dataset.node,
         bend: bend?.dataset.bend,
+        wireEnd: event.target.closest('[data-wire-end]')?.dataset.wireEnd,
+        wire: wire?.dataset.wire,
+        fenceDraw: tool === 'fence' && !readOnly,
+        fenceResize:
+          tool === 'select' && !readOnly
+            ? event.target.closest('[data-fence-resize]')?.getAttribute('data-fence-resize')
+            : null,
+        textResize:
+          tool === 'select' && !readOnly
+            ? event.target.closest('[data-text-resize]')?.getAttribute('data-text-resize')
+            : null,
+        textRotate:
+          tool === 'select' && !readOnly
+            ? event.target.closest('[data-text-rotate]')?.getAttribute('data-text-rotate')
+            : null,
+        labelOwner:
+          tool === 'select' &&
+          !readOnly &&
+          node &&
+          labelNode.kind !== 'text' &&
+          (event.altKey ||
+            M.catalog()[labelNode.kind].group === 'Computer hardware' ||
+            M.catalog()[labelNode.kind].shape === 'network_logic')
+            ? event.target.closest('[data-label-owner]')?.dataset.labelOwner
+            : null,
+        wireLabel:
+          tool === 'select' && !readOnly
+            ? event.target.closest('[data-wire-label]')?.getAttribute('data-wire-label')
+            : null,
         endpoint: port ? endpointAt(event) : null,
         target: event.target,
         moved: false
       };
-      if (!port && tool !== 'wire' && !reconnect) {
+      if (drag.fenceResize || drag.textResize || drag.textRotate)
+        select(drag.fenceResize || drag.textResize || drag.textRotate);
+      else if (!port && tool !== 'wire' && tool !== 'fence' && !reconnect) {
         if (node) select(node.dataset.node);
         else if (wire) select(wire.dataset.wire);
         else if (!bend) select('');
@@ -615,6 +839,13 @@
       canvas.focus({ preventScroll: true });
     });
     canvas.addEventListener('pointermove', (event) => {
+      if (draftWire && !pointers.has(event.pointerId)) {
+        wireCursor = clamp(screenPoint(event));
+        const p = M.point(doc, draftWire.from);
+        canvas
+          .querySelector('[data-wire-preview]')
+          ?.setAttribute('points', [p, ...draftWire.bends, wireCursor].map((p) => p.x + ',' + p.y).join(' '));
+      }
       if (!pointers.has(event.pointerId)) return;
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (pinch && pointers.size === 2) {
@@ -649,6 +880,52 @@
       )
         return;
       drag.moved = true;
+      if (drag.fenceDraw) {
+        const a = clamp(drag.p),
+          b = clamp(screenPoint(event));
+        fenceDraft = {
+          x: Math.min(a.x, b.x),
+          y: Math.min(a.y, b.y),
+          w: Math.max(120, Math.min(3000, Math.abs(a.x - b.x))),
+          h: Math.max(80, Math.min(2000, Math.abs(a.y - b.y)))
+        };
+        render();
+        return;
+      }
+      if (drag.fenceResize || drag.textResize || drag.textRotate || drag.labelOwner || drag.wireLabel) {
+        doc = JSON.parse(drag.before);
+        const n = [...doc.nodes, ...doc.wires].find(
+            (n) =>
+              n.id ===
+              (drag.fenceResize || drag.textResize || drag.textRotate || drag.labelOwner || drag.wireLabel)
+          ),
+          p = screenPoint(event);
+        if (drag.fenceResize) {
+          n.fenceWidth = Math.max(120, Math.min(3000, p.x - n.x));
+          n.fenceHeight = Math.max(80, Math.min(2000, p.y - n.y));
+        }
+        if (drag.textResize)
+          n.fontSize = Math.max(
+            10,
+            Math.min(96, Math.round(n.fontSize * Math.max(0.2, (p.x - n.x) / M.size(n).w)))
+          );
+        if (drag.textRotate) {
+          const l = M.labelLayout(n),
+            cx = n.x + (n.labelOffsetX || 0) + l.x,
+            cy = n.y + (n.labelOffsetY || 0) + l.y;
+          let angle =
+            (n.labelRotation || 0) +
+            ((Math.atan2(p.y - cy, p.x - cx) - Math.atan2(drag.p.y - cy, drag.p.x - cx)) * 180) / Math.PI;
+          angle = ((angle + 540) % 360) - 180;
+          n.labelRotation = event.shiftKey ? Math.round(angle / 15) * 15 : Math.round(angle);
+        }
+        if (drag.labelOwner || drag.wireLabel) {
+          n.labelOffsetX = Math.max(-2000, Math.min(2000, (n.labelOffsetX || 0) + p.x - drag.p.x));
+          n.labelOffsetY = Math.max(-2000, Math.min(2000, (n.labelOffsetY || 0) + p.y - drag.p.y));
+        }
+        render();
+        return;
+      }
       if (drag.endpoint || tool === 'wire' || reconnect) return;
       if (drag.node && !readOnly && tool !== 'pan') {
         doc = JSON.parse(drag.before);
@@ -682,18 +959,55 @@
       const d = drag;
       drag = null;
       if (cancel) {
+        fenceDraft = null;
         doc = JSON.parse(d.before);
+        render();
+        return;
+      }
+      if (d.fenceDraw) {
+        const box = fenceDraft || { x: clamp(d.p).x, y: clamp(d.p).y, w: 240, h: 160 };
+        fenceDraft = null;
+        mutate(() => {
+          if (doc.nodes.length >= 150) throw Error('Use up to 150 elements');
+          const n = M.make('fence', box.x, box.y);
+          n.fenceWidth = box.w;
+          n.fenceHeight = box.h;
+          doc.nodes.push(n);
+          selected = n.id;
+        });
+        tool = 'select';
+        syncTools();
+        properties();
         render();
         return;
       }
       if (d.moved) {
         if (JSON.stringify(doc) !== d.before) {
+          try {
+            doc = M.normalize(doc);
+          } catch (e) {
+            doc = JSON.parse(d.before);
+            message(e.message);
+            render();
+            return;
+          }
           history.push(d.before);
           if (history.length > 20) history.shift();
           future = [];
           changed();
           properties();
         }
+        return;
+      }
+      if (d.wireEnd && !readOnly && !draftWire && !reconnect) {
+        selected = d.wire;
+        reconnect = d.wireEnd;
+        tool = 'wire';
+        autoWiring = true;
+        syncTools();
+        properties();
+        render();
+        message('Tap a connector or canvas position to reconnect this line end.');
         return;
       }
       if (d.endpoint || tool === 'wire' || reconnect) {
@@ -751,6 +1065,11 @@
         event.stopImmediatePropagation();
         draftWire = null;
         reconnect = null;
+        if (autoWiring) {
+          tool = 'select';
+          autoWiring = false;
+          syncTools();
+        }
         render();
         return;
       }
@@ -765,6 +1084,18 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         flush();
+        return;
+      }
+      if (
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        ['v', 'h', 'w', 'f'].includes(event.key.toLowerCase())
+      ) {
+        event.preventDefault();
+        const name = { v: 'select', h: 'pan', w: 'wire', f: 'fence' }[event.key.toLowerCase()];
+        if (!readOnly || !['wire', 'fence'].includes(name))
+          root.querySelector(`button[data-tool="${name}"]`).click();
         return;
       }
       if (
@@ -833,50 +1164,171 @@
         }
       };
     }
+    const paletteState = new Set();
+    let paletteDrag = null,
+      suppressPaletteClick = null;
+    function insertSymbol(kind, p) {
+      tool = 'select';
+      autoWiring = false;
+      draftWire = null;
+      syncTools();
+      mutate(() => {
+        if (doc.nodes.length >= 150) throw Error('Use up to 150 elements');
+        const n = M.make(kind);
+        doc.nodes.push(n);
+        M.move(doc, n, Math.max(0, Math.min(6000, p.x)), Math.max(0, Math.min(4000, p.y)));
+        selected = n.id;
+      });
+      properties();
+      if (innerWidth < 1000) {
+        root.classList.add('palette-collapsed');
+        $('[data-toggle-palette]').setAttribute('aria-expanded', 'false');
+      }
+    }
+    function cancelPaletteDrag() {
+      paletteDrag?.ghost?.remove();
+      paletteDrag = null;
+      canvas.classList.remove('diagram-drop-target');
+    }
+    function overCanvas(event) {
+      const el = document.elementFromPoint(event.clientX, event.clientY);
+      return el === canvas || canvas.contains(el);
+    }
+    const symbols = $('[data-symbols]');
+    symbols.addEventListener('pointerdown', (event) => {
+      suppressPaletteClick = null;
+      const button = event.target.closest('[data-add],[data-drag-symbol]');
+      if (
+        readOnly ||
+        !button ||
+        event.button !== 0 ||
+        (event.pointerType === 'touch' && !button.hasAttribute('data-drag-symbol'))
+      )
+        return;
+      if (paletteDrag) cancelPaletteDrag();
+      if (event.isPrimary === false) return;
+      paletteDrag = {
+        kind: button.dataset.add || button.dataset.dragSymbol,
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        button
+      };
+      button.setPointerCapture(event.pointerId);
+      if (event.pointerType === 'touch') event.preventDefault();
+    });
+    symbols.addEventListener('pointermove', (event) => {
+      const d = paletteDrag;
+      if (!d || d.id !== event.pointerId) return;
+      if (!d.ghost && Math.hypot(event.clientX - d.x, event.clientY - d.y) < 7) return;
+      if (!d.ghost) {
+        const c = M.catalog()[d.kind];
+        d.ghost = document.createElement('div');
+        d.ghost.className = 'diagram-symbol-ghost';
+        d.ghost.textContent = c.label;
+        d.ghost.style.setProperty('--symbol-color', c.accent);
+        root.append(d.ghost);
+      }
+      d.ghost.style.left = event.clientX + 14 + 'px';
+      d.ghost.style.top = event.clientY + 14 + 'px';
+      canvas.classList.toggle('diagram-drop-target', overCanvas(event));
+      event.preventDefault();
+    });
+    symbols.addEventListener('pointerup', (event) => {
+      const d = paletteDrag;
+      if (!d || d.id !== event.pointerId) return;
+      if (d.ghost) {
+        suppressPaletteClick = d.button;
+        if (overCanvas(event)) {
+          const p = screenPoint(event),
+            s = M.size(M.make(d.kind));
+          insertSymbol(d.kind, { x: p.x - s.w / 2, y: p.y - s.h / 2 });
+          canvas.focus({ preventScroll: true });
+        } else message('Drop the symbol on the blue canvas to place it.');
+      }
+      cancelPaletteDrag();
+    });
+    symbols.addEventListener('pointercancel', cancelPaletteDrag);
+    symbols.addEventListener('lostpointercapture', cancelPaletteDrag);
+    symbols.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-add]');
+      if (!button) return;
+      if (event.detail && button === suppressPaletteClick) {
+        suppressPaletteClick = null;
+        return;
+      }
+      insertSymbol(button.dataset.add, { x: view.x + view.w * 0.35, y: view.y + view.h * 0.25 });
+    });
     $('[data-symbol-search]').oninput = palette;
     function palette() {
-      const q = $('[data-symbol-search]').value.toLowerCase(),
-        groups = new Map();
-      for (const [k, c] of Object.entries(M.catalog()))
-        if ((c.label + ' ' + c.group).toLowerCase().includes(q)) {
-          if (!groups.has(c.group)) groups.set(c.group, []);
-          groups.get(c.group).push([k, c]);
-        }
-      $('[data-symbols]').innerHTML = [...groups]
-        .map(
-          ([group, items]) =>
-            `<details open><summary>${esc(group)}</summary>${items.map(([k, c]) => `<button type="button" data-add="${k}" ${readOnly ? 'disabled' : ''}>${esc(c.label)}</button>`).join('')}</details>`
-        )
-        .join('');
-      $('[data-symbols]')
-        .querySelectorAll('[data-add]')
-        .forEach(
-          (button) =>
-            (button.onclick = () => {
-              mutate(() => {
-                if (doc.nodes.length >= 150) throw Error('Use up to 150 elements');
-                const n = M.make(
-                  button.dataset.add,
-                  Math.max(0, view.x + view.w * 0.35),
-                  Math.max(0, view.y + view.h * 0.25)
-                );
-                n.x = Math.min(6000, n.x);
-                n.y = Math.min(4000, n.y);
-                doc.nodes.push(n);
-                selected = n.id;
-              });
-              properties();
-              if (innerWidth < 800) {
-                root.classList.add('palette-collapsed');
-                $('[data-toggle-palette]').setAttribute('aria-expanded', 'false');
-              }
+      const q = $('[data-symbol-search]').value.trim().toLowerCase();
+      const order = [
+        'Flowchart',
+        'Text',
+        'Networking',
+        'Rack equipment',
+        'Computer hardware',
+        'Programming',
+        'Blueprint'
+      ];
+      const icons = {
+        Flowchart: '◇',
+        Text: 'T',
+        Networking: '⌘',
+        'Rack equipment': '▤',
+        'Computer hardware': '▦',
+        Programming: '{ }',
+        Blueprint: 'ƒ'
+      };
+      const tree = {};
+      for (const [k, c] of Object.entries(M.catalog())) {
+        if (!(c.label + ' ' + c.group + ' ' + c.subcategory + ' ' + k).toLowerCase().includes(q)) continue;
+        const path = [c.group, ...(c.subcategory || 'General').split(' / ')];
+        let branch = tree;
+        for (const part of path) branch = branch[part] ||= {};
+        (branch.items ||= []).push([k, c]);
+      }
+      function entries(branch, path = []) {
+        const countItems = (b) =>
+          (b.items?.length || 0) +
+          Object.entries(b).reduce((sum, [k, v]) => sum + (k === 'items' ? 0 : countItems(v)), 0);
+        const keys = Object.keys(branch).filter((k) => k !== 'items');
+        if (!path.length) keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+        return (
+          keys
+            .map((name) => {
+              const p = [...path, name],
+                key = p.join('|'),
+                b = branch[name],
+                count = countItems(b);
+              return `<details data-symbol-category="${esc(key)}" ${q || paletteState.has(key) ? 'open' : ''}><summary><span>${esc(name === 'Blueprint' ? 'Unreal Engine 5' : name)}</span><small>${count}</small></summary>${entries(b, p)}</details>`;
             })
+            .join('') +
+          (branch.items || [])
+            .map(
+              ([k, c]) =>
+                `<div class="diagram-symbol-row" style="--symbol-color:${c.accent}"><button type="button" data-add="${k}" title="Click to add or drag onto canvas" ${readOnly ? 'disabled' : ''}><span class="diagram-symbol-icon" aria-hidden="true">${icons[c.group]}</span><span>${esc(c.label)}</span></button><button type="button" class="diagram-symbol-grip" data-drag-symbol="${k}" tabindex="-1" aria-label="Drag ${esc(c.label)} onto canvas" title="Drag to place (mouse or touch)" ${readOnly ? 'disabled' : ''}>⠿</button></div>`
+            )
+            .join('')
         );
+      }
+      symbols.innerHTML =
+        entries(tree) ||
+        '<p class="diagram-empty-search">No symbols found. Try a category or a shorter name.</p>';
+      symbols.querySelectorAll('details').forEach((el) =>
+        el.addEventListener('toggle', () => {
+          if (q) return;
+          if (el.open) paletteState.add(el.dataset.symbolCategory);
+          else paletteState.delete(el.dataset.symbolCategory);
+        })
+      );
     }
     root.querySelectorAll('[data-tool]').forEach(
       (button) =>
         (button.onclick = () => {
           tool = button.dataset.tool;
+          autoWiring = false;
+          wireCursor = null;
           draftWire = null;
           reconnect = null;
           root
@@ -894,6 +1346,11 @@
     $('[data-cancel-wire]').onclick = () => {
       draftWire = null;
       reconnect = null;
+      if (autoWiring) {
+        tool = 'select';
+        autoWiring = false;
+        syncTools();
+      }
       render();
     };
     $('[data-undo]').onclick = () => undo();
@@ -947,10 +1404,72 @@
         button.disabled = false;
       }
     });
-    $('[data-export-json]').onclick = () =>
+    $('[data-export-json]').onclick = () => {
+      commitProperty();
       download(JSON.stringify(doc, null, 2), 'diagram-backup.json', 'application/json');
-    $('[data-export-svg]').onclick = () => download(M.svg(doc), 'diagram.svg', 'image/svg+xml');
-    $('[data-retry]').onclick = () => flush();
+    };
+    $('[data-export-svg]').onclick = async () => {
+      commitProperty();
+      const snapshot = M.clone(doc),
+        button = $('[data-export-svg]');
+      button.disabled = true;
+      try {
+        if (await M.prepare(snapshot))
+          throw Error('Hardware artwork could not load. Retry the export when connected.');
+        if (!disposed) download(M.svg(snapshot), 'diagram.svg', 'image/svg+xml');
+      } catch (e) {
+        if (!disposed) message(e.message);
+      } finally {
+        button.disabled = false;
+      }
+    };
+    $('[data-export-png]').onclick = async () => {
+      commitProperty();
+      const button = $('[data-export-png]'),
+        snapshot = M.clone(doc),
+        b = M.bounds(snapshot);
+      const scale = Math.min(2, 8192 / b.w, 8192 / b.h, Math.sqrt(24000000 / (b.w * b.h)));
+      const width = Math.max(1, Math.ceil(b.w * scale)),
+        height = Math.max(1, Math.ceil(b.h * scale));
+      let url;
+      button.disabled = true;
+      try {
+        if (await M.prepare(snapshot))
+          throw Error('Hardware artwork could not load. Retry the export when connected.');
+        const source = M.svg(snapshot).replace(
+          /width="[^"]+" height="[^"]+"/,
+          `width="${width}" height="${height}"`
+        );
+        url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
+        const image = new Image();
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(Error('PNG export could not render. Try exporting SVG.'));
+          image.src = url;
+        });
+        if (disposed) return;
+        const output = document.createElement('canvas');
+        output.width = width;
+        output.height = height;
+        output.getContext('2d').drawImage(image, 0, 0, width, height);
+        const blob = await new Promise((resolve) => output.toBlob(resolve, 'image/png'));
+        if (!blob) throw Error('PNG export could not complete. Try exporting SVG.');
+        if (!disposed) {
+          download(blob, 'diagram.png', 'image/png');
+          message('PNG exported · transparent background · sized to your diagram');
+        }
+        output.width = output.height = 0;
+      } catch (e) {
+        if (!disposed) message(e.message);
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+        button.disabled = false;
+      }
+    };
+    $('[data-retry]').onclick = () => {
+      flush();
+      warmArt();
+    };
     $('[data-diagram-done]').onclick = done;
     const resize = new ResizeObserver(() => {
       const box = canvas.getBoundingClientRect();
@@ -962,13 +1481,15 @@
     properties();
     fit();
     message(readOnly ? 'Read-only diagram' : options.savedMessage || 'Ready · autosave on');
+    if (artFailures)
+      $('[data-art-status]').textContent = 'Hardware artwork could not load. Save now retries it.';
     if (innerWidth < 1000) {
       root.classList.add('inspector-collapsed');
       $('[data-toggle-inspector]').setAttribute('aria-expanded', 'false');
     }
     if (readOnly) {
       root
-        .querySelectorAll('[data-tool=wire],[data-reset],[data-retry]')
+        .querySelectorAll('[data-tool=wire],[data-tool=fence],[data-reset],[data-retry]')
         .forEach((el) => (el.disabled = true));
     }
     active = { done, dispose, flush, getDocument: () => M.clone(doc) };

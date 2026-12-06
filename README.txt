@@ -1445,6 +1445,42 @@ personal information; deleted file/record contents are not copied into the log.
 See static/docs/data-cleanup.html for defaults, exact scope, failure handling,
 deleted-account limitations, deployment and operator instructions.
 
+EAGLE LAB DIAGRAMS
+
+Open Diagram Tool below Lab Manual to create diagrams saved to your account.
+Teachers can also add diagram instructions or diagram response questions to lab
+reports, with an optional starting diagram. Students use Enter Diagram Tool,
+then Done to return to the report or the same open server connection. Changes
+autosave; Reset to starting diagram is undoable.
+
+Expand a symbol category and subcategory, or search by name. Click a symbol to
+add it, or drag it onto the blue canvas. On touch screens, use the grip beside
+the symbol to drag while the rest of the list scrolls normally. Tap a connector
+to enter wiring, then tap another connector; canvas taps add bends. Each end
+can have its own arrow or cable connector. Properties also provides precise
+position and connector selectors. Drag empty space to pan and pinch to zoom.
+V selects, H pans, W wires, and Ctrl/Command Z undoes.
+
+Hardware snaps to matching motherboard sockets or free rack units. Python-style
+blocks snap into stacks and loop bodies. UE5 presets include editable common
+Blueprint, material and landscape nodes with links to Epic's references.
+Select rack equipment and use Front/Back on the canvas or in Properties. Selecting
+the rack switches all mounted equipment. Power is on the back; the server has two
+separate redundant power inputs and rear network/management I/O. Both views keep
+the same wiring. Networking includes logical routers, switches and other devices.
+The motherboard, GPU and server front use detailed built-in hardware artwork.
+The PSU shows its connector panel head-on, with an exact 2-by-12 ATX socket.
+Connected ports show seated plugs with short cable boots and rounded cable bends.
+
+Choose Fence (or F) and drag a box to frame related elements. Its label starts in
+the top-left corner. Use its corner handle or Properties to resize the fence.
+Drag a free text label to move it; its corner and top handles resize and rotate
+the text. Text size, rotation and offsets are also in Properties. Alt+drag moves
+a shape's internal label independently; wire labels can be dragged directly.
+Save as PNG exports the diagram bounds on a transparent background. Export SVG
+keeps vector labels and embeds the built-in hardware images; Download backup
+creates an editable JSON copy. Exports and printing wait for hardware artwork.
+
 GROUP PROJECTS
 
 In Teacher Dashboard > Classes, open Group Projects to enable collaboration

@@ -168,6 +168,7 @@ Required runtime components:
 |       |-- eagle-lab-access.js  Lightweight eager class entitlement check for Lab navigation
 |       |-- lab-report-content.js Escaped copy commands, authenticated images, floating windows
 |       |-- lab-report-editor.js Teacher report sections, image attachments, and live preview
+|       |-- diagram-hardware-art.js Trusted built-in hardware raster cache and self-contained export images
 |       |-- diagram-model.js     Shared safe SVG artwork, ports, rack/socket geometry, and physical snapping
 |       |-- diagram-editor.js    Lazy fullscreen diagram canvas, personal menu, autosave and device recovery
 |       |-- lab-manual.js        Local searchable Linux/PVE/networking/hosting reference
@@ -358,13 +359,49 @@ Reject report opens after their class, server workspace or account changes.
 
 Lab diagrams are data-only version 1 documents, never uploaded SVG/HTML or executable
 code. `static/diagram-catalog.json` defines symbol sizes, physical ports, rack heights
-and motherboard sockets for both Python validation and browser geometry. The editor
-adds flowcharts, networking, rack gear, PC components, programming blocks and generic
-Blueprint pins. Physical rack placement uses numbered bottom U slots, occupancy
+and motherboard sockets for both Python validation and browser geometry. Catalog
+`shape: blueprint` entries share editable dynamic pins and sizes, including the
+generic node and UE5 presets; never special-case only the `blueprint` kind.
+The nested palette is collapsed initially, with search-expanded categories,
+compact color-coded rows and a touch drag grip. Python-style blocks have stack/body
+position snapping; moving the first block carries its geometrically joined stack.
+These remain diagrams, not executable Python or Unreal assets. Epic documentation
+references are recorded on the UE5 catalog entries and in `docs/lab-diagram-symbols.md`.
+Physical rack placement uses numbered bottom U slots, occupancy
 checks and front-port patching, matching Infra Sim's physical workflow without its
 network simulation or configuration. Mounts follow their parent; one physical
 connector accepts one wire. Preserve media-independent flow pin branching, bounded
-wire bends and independently styled endpoints. Server validation canonicalizes
+wire bends and independently styled endpoints. Automatic routes approach ports
+along their physical orientation; endpoint angles skip duplicate route points.
+Routes turn outside connected plugs, including facing-away sockets, with rounded
+cable bends. `diagram-hardware-art.js` lazily loads trusted catalog WebP assets
+under `static/diagram-hardware/`, at most two at once and 2 MB each. Validate source
+paths, dimensions and crop bounds; never accept artwork URLs from saved documents.
+Interactive SVG reuses cached Blob URLs; exports inline each image once per kind.
+Keep artwork loading out of ordinary IDE startup. All exports and report printing
+await required artwork and show a retryable failure rather than missing hardware.
+The PSU is head-on connector-side only, with procedural sockets: ATX24 has exactly
+two rows of twelve contacts. Generated textures must not determine contact counts.
+Prompts and asset provenance are in `static/diagram-hardware/README.md`.
+The viewport grid fills any pan position without a finite drawing rectangle.
+Interactive rendering omits offscreen symbols; exports always include all content.
+Transparent PNG export uses the shared grid-free SVG and content bounds, capped
+at 8192 pixels/edge and approximately 24 megapixels. Preserve transparent padding,
+connector silhouettes and complete labels in SVG, PNG and report printing.
+Every SVG instance namespaces its gradient/pattern IDs so hidden report previews
+cannot steal a printed copy's paint servers. Rack equipment and rack-wide controls
+switch `view` between `front` and `rear`; `ports()` always returns all validated
+ports while `portVisible()` controls artwork/wire visibility. Never delete wires
+when switching faces. All rack power connectors are rear-only. The PowerEdge-style
+server has rear network/management/USB/video and independently wired `POWER` and
+`POWER2` redundant PSUs; keep legacy `POWER` as PSU 1. Rack cables use compact plugs
+seated in their jacks. Existing kind/port IDs remain stable as artwork improves.
+`fence` nodes have bounded `fenceWidth`/`fenceHeight` and sort behind every other
+symbol and wire. Label offsets/rotation and 10–96 point sizes are validated for
+nodes and wire labels; include transformed text in export bounds. Free text must
+retain a draggable hit area. Shape/block centers still drag their whole element;
+Alt+drag or label offsets move an internal label independently.
+Server validation canonicalizes
 mount positions and rejects overlap, dangling ports, duplicate IDs and invalid data.
 
 `diagram` report sections are display-only with zero points. `diagram_response`
@@ -373,7 +410,8 @@ hold null until opened; final responses require nonempty diagram work and receiv
 manual scores through existing revision-checked grading. Starters remain teacher
 metadata; student reset is undoable and updates only their response. The shared
 renderer lazily draws previews, supports read-only grading and eagerly prepares
-vector diagrams for portrait printing. It does not fetch external images or code.
+diagrams for portrait printing, embedding trusted local hardware artwork. It does
+not fetch external images or code.
 Opening a diagram suspends interaction with its report/console but MUST NOT unmount
 or navigate the PVE iframe. Done returns to the exact report or server workspace.
 Report save failures retain the edited diagram in the parent report with a visible
@@ -392,10 +430,15 @@ Session-scoped device recovery lasts seven days; queued writes recheck account
 identity before admission. Back up personal diagrams with the private lab directory.
 Run `node --test tests/diagram_model.test.js` and
 `python -m unittest tests.test_lab_diagrams -v`. The isolated
+`tests/diagram_hardware_art.test.js` checks artwork admission, caching, retry and
+export embedding with bounded fetch concurrency. The isolated
 `tests/lab_diagrams_browser_checks.mjs` starts its own `--lab` fixture and uses the
 existing EAGLE_LAB_PYTHON/PLAYWRIGHT_MODULE/BROWSER/SCREENSHOT_DIR settings. Set
 EAGLE_LAB_TEST_ENGINE=webkit for simulated iPad input; physical iPads remain a
 separate deployment check.
+`tests/lab_diagram_refinement_browser_checks.mjs` uses the same isolated fixture
+and environment settings to verify the palette, native Chromium touch grip drag,
+automatic wiring, PNG alpha/bounds, artwork and narrow light/dark layouts.
 
 `lab_report_media.py` stores immutable metadata-free JPEGs below
 `assignments/.lab-report-media/<hashed author>/`. Uploads require current class

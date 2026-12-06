@@ -69,7 +69,18 @@ async function account(teacher = false) {
 }
 async function add(page, kind) {
   const button = page.locator(`[data-add="${kind}"]`);
-  if (!(await button.isVisible())) await page.locator('[data-toggle-palette]').click();
+  if (await page.locator('.lab-diagram-editor').evaluate((el) => el.classList.contains('palette-collapsed')))
+    await page.locator('[data-toggle-palette]').click();
+  const categories = await button.evaluate((el) => {
+    const result = [];
+    for (let p = el.parentElement; p; p = p.parentElement)
+      if (p.matches('details')) result.unshift(p.dataset.symbolCategory);
+    return result;
+  });
+  for (const category of categories) {
+    const d = page.locator(`[data-symbol-category="${category}"]`);
+    if (!(await d.evaluate((el) => el.open))) await d.locator(':scope > summary').click();
+  }
   await button.click();
 }
 async function position(page, x, y) {
@@ -179,7 +190,7 @@ try {
   await student.locator(`[data-lab-report="${report.id}"]`).click();
   const form = student.locator('.lab-report-fullscreen');
   await form.waitFor();
-  await form.locator('.lab-report-diagram svg').waitFor();
+  await form.locator('.lab-report-diagram .lab-diagram-preview > svg').waitFor();
   assert.equal(await form.locator('[data-report-question]').count(), 1);
   await form.locator('[data-diagram-readonly=true] [data-enter-diagram]').click();
   await student.locator('.lab-diagram-editor').waitFor();
@@ -278,7 +289,7 @@ try {
   await student.evaluate(() => (window.print = () => (window.__diagramPrinted = true)));
   await form.getByRole('button', { name: 'Print completed report' }).click();
   await student.waitForFunction(() => window.__diagramPrinted);
-  assert.equal(await student.locator('.lab-print-sheet .lab-diagram-preview svg').count(), 2);
+  assert.equal(await student.locator('.lab-print-sheet .lab-diagram-preview > svg').count(), 2);
   if (!touch && output) {
     await student.pdf({
       path: join(output, 'diagram-report-print.pdf'),

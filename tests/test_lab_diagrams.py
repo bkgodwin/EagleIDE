@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 from flask import Flask
-from lab_diagrams import DiagramStore, empty, register, validate
+from lab_diagrams import CATALOG, DiagramStore, empty, ports, size, register, validate
 from lab_reports import _clean_responses
 
 
@@ -14,6 +14,46 @@ def node(kind, identity='n1', **extra):
 
 
 class DiagramTests(unittest.TestCase):
+    def test_faces_fences_label_transforms_and_redundant_power_roundtrip(self):
+        source=node('server',view='front')
+        saved=validate(dict(version=1,nodes=[source],wires=[]))['nodes'][0]
+        self.assertEqual(saved['view'],'front')
+        self.assertTrue(any(p['id']=='POWER2' and p['face']=='rear' for p in ports(saved)))
+        source['view']='side'
+        with self.assertRaises(ValueError):validate(dict(version=1,nodes=[source],wires=[]))
+        fence=node('fence',fenceWidth=700,fenceHeight=420)
+        label=node('text','label');label.update(fontSize=72,labelRotation=-30,labelOffsetX=120,labelOffsetY=55)
+        doc=validate(dict(version=1,nodes=[fence,label],wires=[]))
+        self.assertEqual(size(doc['nodes'][0]),(700,420))
+        self.assertEqual(doc['nodes'][1]['labelRotation'],-30)
+        wire=dict(id='wire',**{'from':{'x':100,'y':100},'to':{'x':500,'y':100}},label='Cable',fontSize=24,labelRotation=45,labelOffsetX=50)
+        saved=validate(dict(version=1,nodes=[],wires=[wire]))['wires'][0]
+        self.assertEqual(saved['labelRotation'],45)
+        wire['fontSize']=97
+        with self.assertRaises(ValueError):validate(dict(version=1,nodes=[],wires=[wire]))
+        for key,value in [('labelRotation',181),('labelOffsetX',2001),('fontSize',97)]:
+            bad=copy.deepcopy(label);bad[key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):validate(dict(version=1,nodes=[bad],wires=[]))
+
+    def test_blueprint_presets_keep_dynamic_pins_and_current_catalog_geometry(self):
+        for kind, spec in CATALOG.items():
+            with self.subTest(kind=kind):
+                source=node(kind)
+                if kind=='rack':source['rackUnits']=16
+                saved=validate(dict(version=1,nodes=[source],wires=[]))['nodes'][0]
+                self.assertEqual(size(saved)[0],spec['w'])
+                if spec.get('shape')=='blueprint':
+                    self.assertEqual(saved['inputs'],spec['inputs'])
+                    self.assertEqual(saved['outputs'],spec['outputs'])
+                    for port in ports(saved):self.assertIn(port['x'],(0,spec['w']))
+        a=node('ue_move','a',inputs=['Execute','Target','World Direction'],outputs=['Then'])
+        b=node('ue_jump','b',inputs=['Execute','Target'],outputs=['Then'])
+        wire=dict(id='w',**{'from':{'node':'a','port':'out0'},'to':{'node':'b','port':'in0'}})
+        saved=validate(dict(version=1,nodes=[a,b],wires=[wire]))
+        self.assertEqual(saved['wires'][0]['to']['port'],'in0')
+        b['inputs']=[]
+        with self.assertRaises(ValueError):validate(dict(version=1,nodes=[a,b],wires=[wire]))
+
     def test_bounds_types_and_arbitrary_markup_are_data_only(self):
         document=empty();document['nodes']=[node('cpu')]
         document['nodes'][0].update(label='<script>alert(1)</script>', html='<img src=x>')
@@ -34,7 +74,7 @@ class DiagramTests(unittest.TestCase):
         self.assertEqual(saved['nodes'][1]['y'],704)
         board=node('motherboard','board');cpu=node('cpu','cpu',parent='board',slot='cpu')
         saved=validate(dict(version=1,nodes=[cpu,board],wires=[]))
-        self.assertEqual(saved['nodes'][0]['x'],295)
+        self.assertEqual(saved['nodes'][0]['x'],288)
         cpu['kind']='gpu'
         with self.assertRaisesRegex(ValueError,'socket'):validate(dict(version=1,nodes=[cpu,board],wires=[]))
 
