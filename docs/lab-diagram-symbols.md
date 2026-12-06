@@ -23,10 +23,23 @@ rename pins, add pins, or use the generic Blueprint node for another configurati
 | Materials / textures, parameters, math, output | TextureSample, TextureCoordinate, ScalarParameter, VectorParameter, Multiply, LinearInterpolate, Material Output | [Expression reference](https://dev.epicgames.com/documentation/unreal-engine/unreal-engine-material-expressions-reference), [Parameters](https://dev.epicgames.com/documentation/en-us/unreal-engine/material-parameter-expressions-in-unreal-engine), [Material inputs](https://dev.epicgames.com/documentation/en-us/unreal-engine/material-inputs-in-unreal-engine) |
 | Landscape | LandscapeLayerCoords, LandscapeLayerBlend, LandscapeLayerSwitch, LandscapeLayerWeight | [Landscape expressions](https://dev.epicgames.com/documentation/en-us/unreal-engine/landscape-material-expressions-in-unreal-engine) |
 
-Programming symbols use Python expressions and statements with stack tabs,
-condition/reporting shapes, and loop/condition cavities. Nearby statements snap
-below a block or into its body; moving the first block carries a joined stack.
-Pull a statement away to separate it. This is a diagramming aid, not a Python runner.
+Programming symbols have inline parameter boxes and expanding bodies. A Program
+container holds a stack; loops, conditions, functions and classes contain nested
+statements. Drag blocks into a body or expression box, or use the function chooser
+beside a value. Moving a container carries its descendants; pull a child away to
+detach it. Basic is the default palette; Advanced adds OOP, built-ins, exceptions,
+imports, decorators, and custom Python statement/expression/body blocks.
+
+Show Python and Code viewer display the generated source live. Open in IDE checks
+syntax without execution, saves a diagram-named Home `.py` file through ordinary
+workspace APIs, and opens the existing IDE. Different existing contents receive
+a numbered copy. Only the normal IDE runner executes Python. Return to blocks
+restores the same report/server connection; IDE edits stay in the Python file.
+Module output orders imports, classes, functions, then procedural statements.
+Common block punctuation and indentation are generated. Values still use quoted
+strings, `True`/`False`, numbers, bracketed lists and typed variable names. Rare
+syntax can be entered in Advanced custom blocks. The class owner can enable
+Python-only diagrams in Eagle Lab settings; existing non-code elements are retained.
 
 PC artwork uses ATX socket positions from the catalog; rack gear retains the same
 bottom-numbered U slots and occupancy rules. Port drawings distinguish Ethernet,
@@ -34,6 +47,10 @@ SFP/fiber, IEC, ATX, fan, SATA, USB and display connectors. Endpoint decorations
 independent at each end, always oriented along the final nonzero wire segment.
 Connected rack jacks instead show a compact seated plug and short strain relief.
 Routes respect the exit direction of both plugs and use rounded cable bends.
+Mounted cables run through shared rails beside the rack; coincident wire segments
+become thicker with a cable count. Repeated taps cycle the individual wires.
+Automatic non-rack paths try clear corridors around other symbols. Explicit bends
+preserve the user's route.
 All nine computer components use native vector illustrations in
 `static/js/diagram-components.js`, with a shared palette and outline style. The
 server front and back match the rack equipment; its name is simply **Server**.
@@ -53,8 +70,9 @@ Python templates include the built-in functions and types listed in the
 [Python 3.12 built-in reference](https://docs.python.org/3.12/library/functions.html),
 plus blank variables, values, literals, operators, control flow, function/class
 blocks, file and collection methods, exceptions and imports. Templates use empty
-arguments or `____` slots rather than filled-in example programs; these are visual
-diagrams, not executable code. Saved user labels retain their content.
+parameters rather than filled-in example programs. Customized legacy labels are
+preserved as advanced source. Python generation belongs to `diagram-program.js`;
+the diagram itself remains bounded JSON, and UE5 symbols remain non-executable.
 
 Expanding any symbol category opens all subcategories. The search-adjacent hint
 has been removed. Mouse-wheel input zooms at the cursor and the middle button

@@ -72,6 +72,20 @@ class EagleLabStoreTests(unittest.TestCase):
 
 
 class EagleLabRouteTests(unittest.TestCase):
+    def test_python_only_setting_is_owned_per_class_and_student_metadata_is_scoped(self):
+        url='/api/eagle-lab/teacher/classes/class-a'
+        self.assertEqual(self.client.put(url,headers=self.student_headers,json={'diagram_code_only':True}).status_code,401)
+        saved=self.client.put(url,headers=self.teacher_headers,json={'enabled':True,'server_ids':[],'diagram_code_only':True})
+        self.assertEqual(saved.status_code,200,saved.json);self.assertTrue(saved.json['data']['rule']['diagram_code_only'])
+        read='/api/eagle-lab/classes/class-a/diagram-settings'
+        self.assertTrue(self.client.get(read,headers=self.student_headers).json['data']['code_only'])
+        self.assertEqual(self.client.get(read).status_code,401)
+        self.student['class_ids']=[]
+        self.assertEqual(self.client.get(read,headers=self.student_headers).status_code,403)
+        self.classroom['teacher_email']='other@example.com'
+        self.assertEqual(self.client.get(read,headers=self.teacher_headers).status_code,403)
+        self.assertEqual(self.client.put(url,headers=self.teacher_headers,json={'diagram_code_only':False}).status_code,403)
+
     def test_access_is_lightweight_and_rechecks_global_class_and_membership(self):
         route='/api/eagle-lab/access'
         with patch('eagle_lab_features._probe') as probe:

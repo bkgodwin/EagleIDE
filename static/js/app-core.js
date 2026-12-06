@@ -1381,6 +1381,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           loadFileTree,
           getCurrentFile: () => currentOpenFile,
           saveCurrentFile,
+          createDiagramPython,
           openWorkspacePath: async path => {await loadFileTree(); await openFile({path, name:path.split('/').pop(), type:'file'});},
           openAgendaAssignment,
           selectAgendaClass,
@@ -7033,6 +7034,64 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       _selectedFileItems.clear();
       await loadFileTree();
       if (failures.length) alert(`Some items could not be moved:\n\n${failures.join('\n')}`);
+    }
+
+    // Save generated Python to a new Home file while preserving existing contents.
+    async function createDiagramPython(source, title) {
+      if (!canCurrentUserAccessIDE()) throw Error('Your class does not currently allow the IDE.');
+      if (typeof source !== 'string' || source.length > 64000) throw Error('The Python program is too large.');
+      const original = JSON.stringify(fileAuthHeaders()),
+        headers = fileJsonHeaders();
+      const current = () => {
+        if (original !== JSON.stringify(fileAuthHeaders())) throw Error('Account changed. Reopen the diagram.');
+      };
+      if ((await saveCurrentFile()) === false)
+        throw Error('Save your current IDE file before opening this program.');
+      current();
+      const stem =
+        String(title || 'Diagram')
+          .normalize('NFKC')
+          .replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ')
+          .replace(/\.py$/i, '')
+          .replace(/^\.+|[. ]+$/g, '')
+          .trim()
+          .slice(0, 80) || 'Diagram';
+      for (let index = 0; index < 40; index++) {
+        current();
+        const name = stem + (index ? ' (' + (index + 1) + ')' : '') + '.py';
+        const existing = await fetchWithDeadline('/api/files/read?path=' + encodeURIComponent(name), {
+          headers: fileAuthHeaders()
+        });
+        current();
+        if (existing.ok) {
+          const data = await existing.json();
+          current();
+          if (data.content === source) return name;
+          continue;
+        }
+        if (existing.status !== 404) throw Error('Could not check the Home file. Try again when connected.');
+        const created = await fetchWithDeadline('/api/files/create', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ name, type: 'file', parent: '' })
+        });
+        const result = await created.json();
+        current();
+        if (created.status === 409) continue;
+        if (!created.ok || !result.ok) throw Error(result.error || 'Could not create the Python file.');
+        const path = result.path || name;
+        const written = await fetchWithDeadline('/api/files/write', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ path, content: source, require_existing: true })
+        });
+        const saved = await written.json();
+        current();
+        if (!written.ok || !saved.ok)
+          throw Error(saved.error || 'The new file could not save. Your diagram is retained.');
+        return path;
+      }
+      throw Error('Choose a different diagram name; several Home files use this name.');
     }
 
     // Save the currently open file (if any).

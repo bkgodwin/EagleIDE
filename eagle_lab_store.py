@@ -276,6 +276,7 @@ class EagleLabStore:
             return {
                 "enabled": bool(raw.get("enabled", False)),
                 "show_credentials": bool(raw.get("show_credentials", False)),
+                "diagram_code_only": bool(raw.get("diagram_code_only", False)),
                 "server_ids": [item for item in raw.get("server_ids", []) if item in known],
                 "teacher_server_id": raw.get("teacher_server_id", "") if raw.get("teacher_server_id") in known else "",
                 "student_hours": student_hours(raw.get("student_hours")),
@@ -284,6 +285,8 @@ class EagleLabStore:
     def set_class_rule(self, class_id: object, raw: dict) -> dict:
         if not isinstance(raw, dict) or not isinstance(raw.get("enabled", False), bool) or not isinstance(raw.get("show_credentials", False), bool):
             raise EagleLabDataError("Invalid class lab settings")
+        if 'diagram_code_only' in raw and type(raw['diagram_code_only']) is not bool:
+            raise EagleLabDataError('Choose whether diagrams show only Python blocks')
         requested = raw.get("server_ids", [])
         if not isinstance(requested, list) or len(requested) > MAX_SERVERS or any(not isinstance(item, str) for item in requested):
             raise EagleLabDataError("Invalid class server selection")
@@ -299,6 +302,7 @@ class EagleLabStore:
             rule = {
                 "enabled": raw.get("enabled", False),
                 "show_credentials": raw.get("show_credentials", False),
+                "diagram_code_only": raw.get('diagram_code_only', previous.get('diagram_code_only', False)),
                 "server_ids": list(dict.fromkeys(requested)),
                 "teacher_server_id": reserved,
                 "student_hours": student_hours(raw.get("student_hours", previous.get("student_hours"))),

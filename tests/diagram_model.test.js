@@ -126,12 +126,13 @@ test('all symbol presets render safely; material templates have no execution pin
   n.inputs.push('<img src=x>');
   assert.match(M.svg({ version: 1, nodes: [n], wires: [] }), /&lt;img src=x&gt;/);
 });
-test('Python stacks and loop bodies snap and move together while a child can be pulled away', () => {
+test('Legacy Python stacks and loop bodies snap and move together while a child can be pulled away', () => {
   const d = M.empty(),
     loop = M.make('loop', 100, 100),
     body = M.make('py_input', 500, 500),
     next = M.make('py_return', 700, 700);
   d.nodes.push(loop, body, next);
+  d.nodes.forEach(n=>delete n.program);
   M.move(d, body, 126, 150);
   assert.deepEqual([body.x, body.y], [124, 148]);
   M.move(d, next, 103, 100 + M.size(loop).h + 3);

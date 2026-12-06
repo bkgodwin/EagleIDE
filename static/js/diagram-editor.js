@@ -46,6 +46,17 @@
       .join('');
   async function open(options = {}) {
     const openingAuth = auth();
+    const diagramContext = window.EagleLab?.diagramContext?.() || {};
+    const classId = options.classId || diagramContext.classId || '';
+    let codeOnly = !!diagramContext.codeOnly;
+    if (classId) {
+      try {
+        const settings = await api(
+          '/api/eagle-lab/classes/' + encodeURIComponent(classId) + '/diagram-settings'
+        );
+        codeOnly = !!settings.code_only;
+      } catch {}
+    }
     await M.ready();
     if (openingAuth !== auth() || (options.isCurrent && !options.isCurrent())) return;
     if (active) {
@@ -57,16 +68,25 @@
     if (openingAuth !== auth() || (options.isCurrent && !options.isCurrent())) return;
     let doc = M.normalize(options.document || M.empty()),
       starter = M.clone(options.starter || M.empty());
+    if (codeOnly && !doc.nodes.length && !options.readOnly) {
+      doc.nodes.push(M.make('py_program', 100, 100));
+      doc = M.normalize(doc);
+    }
     const original = auth(),
       root = document.createElement('section');
-    root.className = 'lab-diagram-editor';
+    root.className = 'lab-diagram-editor' + (codeOnly ? ' diagram-code-only' : '');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', options.title || 'Diagram tool');
     root.innerHTML = `<header class="diagram-header"><div><span class="lab-report-eyebrow">EAGLE LAB · DIAGRAM TOOL</span><h1>${esc(options.title || 'Untitled diagram')}</h1></div><span data-diagram-status role="status" aria-live="polite"></span><button type="button" class="btn secondary" data-export-json>Download backup</button><button type="button" class="btn secondary" data-export-png>Save as PNG</button><button type="button" class="btn secondary" data-export-svg>Export SVG</button>${options.saveCopy ? '<button type="button" class="btn secondary" data-save-copy>Save a copy</button>' : ''}<button type="button" class="btn run" data-diagram-done>Done</button></header>
-      <div class="diagram-toolbar" role="toolbar" aria-label="Diagram controls"><button type="button" data-tool="select" aria-pressed="true">Select / move</button><button type="button" data-tool="pan">Pan</button><button type="button" data-tool="wire">Wire / line</button><button type="button" data-tool="fence" title="Draw a labeled fence behind related elements (F)">Fence</button><button type="button" data-finish-wire hidden>Finish line here</button><button type="button" data-cancel-wire hidden>Cancel line</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button><button type="button" data-delete>Delete</button>${options.starter ? '<button type="button" data-reset>Reset to starting diagram</button>' : ''}<button type="button" data-zoom-out aria-label="Zoom out">−</button><button type="button" data-fit>Fit diagram</button><button type="button" data-zoom-in aria-label="Zoom in">+</button><button type="button" data-toggle-palette aria-expanded="true">Symbols</button><button type="button" data-toggle-inspector aria-expanded="true">Properties</button><button type="button" data-retry>Save now</button>${!options.readOnly ? '<details class="diagram-saved-picker"><summary>My diagrams</summary><div><select data-saved-copy aria-label="Saved diagram to copy"></select><button type="button" data-load-copy>Use as copy</button><span data-copy-error role="status"></span></div></details>' : ''}</div>
+      <div class="diagram-toolbar" role="toolbar" aria-label="Diagram controls"><button type="button" data-tool="select" aria-pressed="true">Select / move</button><button type="button" data-tool="pan">Pan</button><button type="button" data-tool="wire">Wire / line</button><button type="button" data-tool="fence" title="Draw a labeled fence behind related elements (F)">Fence</button><button type="button" data-finish-wire hidden>Finish line here</button><button type="button" data-cancel-wire hidden>Cancel line</button><button type="button" data-code-viewer>Code viewer</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button><button type="button" data-delete>Delete</button>${options.starter ? '<button type="button" data-reset>Reset to starting diagram</button>' : ''}<button type="button" data-zoom-out aria-label="Zoom out">−</button><button type="button" data-fit>Fit diagram</button><button type="button" data-zoom-in aria-label="Zoom in">+</button><button type="button" data-toggle-palette aria-expanded="true">Symbols</button><button type="button" data-toggle-inspector aria-expanded="true">Properties</button><button type="button" data-retry>Save now</button>${!options.readOnly ? '<details class="diagram-saved-picker"><summary>My diagrams</summary><div><select data-saved-copy aria-label="Saved diagram to copy"></select><button type="button" data-load-copy>Use as copy</button><span data-copy-error role="status"></span></div></details>' : ''}</div>
       <div class="diagram-layout"><aside class="diagram-palette" aria-label="Diagram symbols"><label>Find a symbol<input type="search" data-symbol-search placeholder="CPU, rack, loop…"></label><div data-symbols></div></aside><div class="diagram-canvas" tabindex="0" role="group" aria-label="Diagram canvas. Drag shapes to move; use arrow keys to nudge. Tap two connectors to wire. Pinch or use zoom controls."></div><aside class="diagram-inspector" aria-label="Selected element properties"></aside></div><footer class="diagram-help">Drag symbols from the menu or click to add. Tap a port to start wiring. Python blocks snap into stacks. Use Wire / line for bends. Wheel to zoom; middle mouse to pan. Touch: drag empty canvas and pinch to zoom. Delete removes the selection. Ctrl/⌘ Z undoes.</footer>`;
     document.body.append(root);
+    if (codeOnly) {
+      root.querySelector('[data-symbol-search]').placeholder = 'print, variable, if…';
+      root.querySelector('.diagram-help').textContent =
+        'Start with Program, then add blocks inside it. Fill in the boxes; use ƒ＋ to nest functions. Strings need quotes, booleans use True/False, and lists use brackets. Code viewer opens the finished Python in your IDE.';
+    }
     const $ = (s) => root.querySelector(s),
       canvas = $('.diagram-canvas'),
       inspector = $('.diagram-inspector'),
@@ -96,9 +116,12 @@
       drag = null,
       pinch = null,
       fenceDraft = null;
+    let programUI,
+      programLevel = 'basic';
     let propertyTimer,
       propertyJob = null;
     function commitProperty() {
+      programUI?.commit();
       clearTimeout(propertyTimer);
       const job = propertyJob;
       propertyJob = null;
@@ -182,8 +205,92 @@
         if (root.isConnected) $('[data-diagram-done]').disabled = false;
       }
     }
+    async function openProgramIDE(source) {
+      commitProperty();
+      const ctx = window.EagleIDE?.getContext?.();
+      if (!ctx?.createDiagramPython || !ctx.canAccessIDE)
+        throw Error('The IDE is not available for this account.');
+      if (!readOnly && (await flush()) === false)
+        throw Error('Save your diagram before opening its program.');
+      const snapshot = M.clone(doc),
+        path = await ctx.createDiagramPython(source, options.title || 'Diagram');
+      if (original !== auth() || disposed) return;
+      if (programUI.source().source !== source)
+        throw Error('Your blocks changed while the file saved. Open the updated program again.');
+      await done();
+      if (root.isConnected) throw Error('The diagram is not saved yet. Retry after it saves.');
+      const background = document.querySelector('.app-shell'),
+        previousInert = background?.inert;
+      const layers = [
+        ...document.querySelectorAll(
+          '.lab-report-overlay,.lab-section-editor,.lab-report-grading,.lab-diagram-library,.eagle-lab-workspace'
+        )
+      ].map((el) => ({ el, hidden: el.hidden, inert: el.inert }));
+      const modes = ['wiki-mode', 'network-mode', 'eagle-lab-mode', 'external-tool-mode'],
+        previousModes = modes.filter((c) => document.body.classList.contains(c)),
+        previousURL = location.pathname + location.search + location.hash;
+      const restore = () => {
+        for (const item of layers)
+          if (item.el.isConnected) {
+            item.el.hidden = item.hidden;
+            item.el.inert = item.inert;
+          }
+        if (background) background.inert = previousInert;
+        document.body.classList.remove(...modes);
+        document.body.classList.add(...previousModes);
+        window.history.pushState({}, '', previousURL);
+      };
+      layers.forEach(({ el }) => {
+        el.hidden = true;
+        el.inert = true;
+      });
+      if (background) background.inert = false;
+      const bar = document.createElement('button');
+      bar.type = 'button';
+      bar.className = 'diagram-return-to-blocks';
+      bar.textContent = 'Return to blocks';
+      const cleanup = () => {
+        bar.remove();
+        window.removeEventListener('eagle-context-updated', onContext);
+      };
+      const onContext = () => {
+        if (original !== auth()) cleanup();
+      };
+      try {
+        if (window.WikiReader?.showIDE(true) === false) throw Error('The IDE is not currently available.');
+        await ctx.openWorkspacePath(path);
+        if (original !== auth()) return;
+        if (ctx.getCurrentFile()?.path !== path)
+          throw Error('The Python file is saved in Home but could not open. Reconnect and try again.');
+        document.body.append(bar);
+        window.addEventListener('eagle-context-updated', onContext);
+        bar.onclick = async () => {
+          bar.disabled = true;
+          try {
+            if ((await window.EagleIDE.getContext().saveCurrentFile()) === false)
+              throw Error('Save the IDE file before returning.');
+            if (original !== auth()) return;
+            cleanup();
+            restore();
+            await open({ ...options, document: snapshot });
+          } catch (e) {
+            bar.disabled = false;
+            bar.textContent = 'Could not return: ' + e.message;
+            if (!bar.isConnected) document.body.append(bar);
+          }
+        };
+      } catch (error) {
+        cleanup();
+        if (original === auth()) {
+          restore();
+          await open({ ...options, document: snapshot, savedMessage: error.message });
+        }
+        throw error;
+      }
+    }
     function dispose() {
       cancelPaletteDrag();
+      programUI?.dispose();
       if (disposed) return;
       disposed = true;
       clearTimeout(timer);
@@ -249,6 +356,8 @@
         viewBox: `${view.x} ${view.y} ${view.w} ${view.h}`
       });
       const svg = canvas.querySelector('svg');
+      programUI?.render(view);
+      $('[data-code-viewer]').disabled = !doc.nodes.some((n) => M.isProgram(n));
       canvas.dataset.canvasTool = tool;
       svg.setAttribute('preserveAspectRatio', 'none');
       const n = doc.nodes.find((n) => n.id === selected),
@@ -528,12 +637,14 @@
           `<input data-property="${key}" type="${type}" value="${esc(value)}" ${extra}>`;
       inspector.innerHTML =
         `<h2>${n ? esc(M.catalog()[n.kind].label) : w ? 'Wire properties' : 'Line defaults'}</h2>` +
-        (n || w
-          ? label(
-              'Label',
-              `<textarea data-property="label" maxlength="${n ? 500 : 200}" rows="3">${esc(item.label)}</textarea>`
-            )
-          : '<p>Select an element to edit it. Add a symbol from the palette. These settings apply to new wires.</p>') +
+        (n?.program
+          ? '<p>Edit this block using its parameter boxes on the canvas.</p>'
+          : n || w
+            ? label(
+                'Label',
+                `<textarea data-property="label" maxlength="${n ? 500 : 200}" rows="3">${esc(item.label)}</textarea>`
+              )
+            : '<p>Select an element to edit it. Add a symbol from the palette. These settings apply to new wires.</p>') +
         (accent ? label(n ? 'Accent color' : 'Line color', prop('color', item.color, 'color')) : '');
       if (n) {
         if (n.kind === 'rack' || M.catalog()[n.kind].rackSize)
@@ -745,6 +856,7 @@
     }
     canvas.addEventListener('pointerdown', (event) => {
       if (event.target.closest('.diagram-context-tools')) return;
+      commitProperty();
       if (event.pointerType === 'mouse' && ![0, 1].includes(event.button)) return;
       canvas.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -791,6 +903,8 @@
         bend: bend?.dataset.bend,
         wireEnd: event.target.closest('[data-wire-end]')?.dataset.wireEnd,
         wire: wire?.dataset.wire,
+        bundle: event.target.closest('[data-bundle]')?.dataset.bundle,
+        previousSelection: selected,
         fenceDraw: tool === 'fence' && !readOnly,
         fenceResize:
           tool === 'select' && !readOnly
@@ -1007,6 +1121,12 @@
         }
         return;
       }
+      if (d.bundle && tool === 'select' && !draftWire && !reconnect) {
+        const ids = d.bundle.split(',');
+        select(ids[(ids.indexOf(d.previousSelection) + 1) % ids.length]);
+        message(`${ids.length} cables share this path. Tap again to select the next cable.`);
+        return;
+      }
       if (d.wireEnd && !readOnly && !draftWire && !reconnect) {
         selected = d.wire;
         reconnect = d.wireEnd;
@@ -1053,6 +1173,7 @@
     }
     function key(event) {
       if (disposed) return;
+      if (event.target.closest('.diagram-expression-picker')) return;
       if (event.key === 'Tab') {
         const els = [...root.querySelectorAll('button,input,textarea,select,[tabindex="0"]')].filter(
           (e) => !e.disabled && e.getClientRects().length
@@ -1100,8 +1221,14 @@
       ) {
         event.preventDefault();
         const name = { v: 'select', h: 'pan', w: 'wire', f: 'fence' }[event.key.toLowerCase()];
-        if (!readOnly || !['wire', 'fence'].includes(name))
+        if ((!readOnly && !codeOnly) || !['wire', 'fence'].includes(name))
           root.querySelector(`button[data-tool="${name}"]`).click();
+        return;
+      }
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('[data-bundle]')) {
+        event.preventDefault();
+        const ids = event.target.closest('[data-bundle]').dataset.bundle.split(',');
+        select(ids[(ids.indexOf(selected) + 1) % ids.length]);
         return;
       }
       if (
@@ -1173,7 +1300,14 @@
     const paletteState = new Set();
     let paletteDrag = null,
       suppressPaletteClick = null;
-    function insertSymbol(kind, p) {
+    function focusProgramBlock(id) {
+      const n = doc.nodes.find((n) => n.id === id);
+      if (!n) return;
+      const width = Math.max(canvas.clientWidth, Math.min(1800, M.size(n).w + 80));
+      view = { x: n.x - 40, y: n.y - 50, w: width, h: (width * canvas.clientHeight) / canvas.clientWidth };
+      render();
+    }
+    function insertSymbol(kind, p, automatic = false) {
       tool = 'select';
       autoWiring = false;
       draftWire = null;
@@ -1181,7 +1315,38 @@
       mutate(() => {
         if (doc.nodes.length >= 150) throw Error('Use up to 150 elements');
         const n = M.make(kind);
+        if (automatic && M.isProgram(n) && kind !== 'py_program' && !doc.nodes.some(M.isProgram)) {
+          if (doc.nodes.length >= 149) throw Error('Leave room for Program and its first block.');
+          doc.nodes.push(M.make('py_program', p.x, p.y));
+        }
         doc.nodes.push(n);
+        if (automatic && M.isProgram(n)) {
+          const P = window.LabDiagramProgram;
+          P.layout(doc, M.catalog());
+          let anchor = doc.nodes.find((v) => v.id === selected && M.isProgram(v)),
+            parent;
+          const follows = {
+            py_elif: ['py_if', 'py_elif'],
+            py_else: ['py_if', 'py_elif', 'loop', 'py_while', 'py_try', 'py_except'],
+            py_except: ['py_try', 'py_except'],
+            py_finally: ['py_try', 'py_except', 'py_else']
+          }[kind];
+          if (follows) {
+            while (anchor && !follows.includes(anchor.kind))
+              anchor = doc.nodes.find((v) => v.id === anchor.program?.parent);
+          }
+          if (follows && anchor) {
+            p = { x: anchor.x, y: anchor.y + M.size(anchor).h + 10 };
+          } else if (kind !== 'py_program') {
+            while (anchor && !M.catalog()[anchor.kind].code?.body)
+              anchor = doc.nodes.find((v) => v.id === anchor.program?.parent);
+            parent = anchor || doc.nodes.find((v) => v.kind === 'py_program' && v !== n);
+            if (parent) {
+              const g = P.size(parent);
+              p = { x: parent.x + 24, y: parent.y + g.body.y + g.body.h - 20 };
+            }
+          }
+        }
         M.move(
           doc,
           n,
@@ -1191,6 +1356,7 @@
         selected = n.id;
       });
       properties();
+      if (automatic && M.catalog()[kind].shape === 'program') focusProgramBlock(selected);
       if (innerWidth < 1000) {
         root.classList.add('palette-collapsed');
         $('[data-toggle-palette]').setAttribute('aria-expanded', 'false');
@@ -1262,6 +1428,21 @@
     symbols.addEventListener('pointercancel', cancelPaletteDrag);
     symbols.addEventListener('lostpointercapture', cancelPaletteDrag);
     symbols.addEventListener('click', (event) => {
+      const level = event.target.closest('[data-program-level]');
+      if (level) {
+        programLevel = level.dataset.programLevel;
+        paletteState.add('Programming');
+        palette();
+        symbols.querySelectorAll('[data-symbol-category="Programming"] details').forEach((el) => {
+          el.open = true;
+          paletteState.add(el.dataset.symbolCategory);
+        });
+        return;
+      }
+      if (event.target.matches('[data-python-preview]')) {
+        programUI?.show(event.target.checked);
+        return;
+      }
       const summary = event.target.closest('summary');
       if (summary && symbols.contains(summary)) {
         event.preventDefault();
@@ -1276,18 +1457,18 @@
         suppressPaletteClick = null;
         return;
       }
-      insertSymbol(button.dataset.add, { x: view.x + view.w * 0.35, y: view.y + view.h * 0.25 });
+      insertSymbol(button.dataset.add, { x: view.x + view.w * 0.35, y: view.y + view.h * 0.25 }, true);
     });
     $('[data-symbol-search]').oninput = palette;
     function palette() {
       const q = $('[data-symbol-search]').value.trim().toLowerCase();
       const order = [
+        'Programming',
         'Flowchart',
         'Text',
         'Networking',
         'Rack equipment',
         'Computer hardware',
-        'Programming',
         'Blueprint'
       ];
       const icons = {
@@ -1301,6 +1482,8 @@
       };
       const tree = {};
       for (const [k, c] of Object.entries(M.catalog())) {
+        if (codeOnly && c.group !== 'Programming') continue;
+        if (c.group === 'Programming' && programLevel === 'basic' && !c.code?.basic) continue;
         if (!(c.label + ' ' + c.group + ' ' + c.subcategory + ' ' + k).toLowerCase().includes(q)) continue;
         const path = [c.group, ...(c.subcategory || 'General').split(' / ')];
         let branch = tree;
@@ -1312,6 +1495,8 @@
           (b.items?.length || 0) +
           Object.entries(b).reduce((sum, [k, v]) => sum + (k === 'items' ? 0 : countItems(v)), 0);
         const keys = Object.keys(branch).filter((k) => k !== 'items');
+        if (path[0] === 'Programming')
+          keys.sort((a, b) => Number(b === 'Start here') - Number(a === 'Start here'));
         if (!path.length) keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
         return (
           keys
@@ -1320,7 +1505,7 @@
                 key = p.join('|'),
                 b = branch[name],
                 count = countItems(b);
-              return `<details data-symbol-category="${esc(key)}" ${q || paletteState.has(key) ? 'open' : ''}><summary><span>${esc(name === 'Blueprint' ? 'Unreal Engine 5' : name)}</span><small>${count}</small></summary>${entries(b, p)}</details>`;
+              return `<details data-symbol-category="${esc(key)}" ${q || paletteState.has(key) ? 'open' : ''}><summary><span>${esc(name === 'Blueprint' ? 'Unreal Engine 5' : name === 'Programming' ? 'Python blocks' : name)}</span><small>${count}</small></summary>${name === 'Programming' ? `<div class="program-palette-options"><button type="button" data-program-level="basic" aria-pressed="${programLevel === 'basic'}">Basic</button><button type="button" data-program-level="advanced" aria-pressed="${programLevel === 'advanced'}">Advanced</button><label><input type="checkbox" data-python-preview ${programUI?.shown ? 'checked' : ''}> Show Python</label></div>` : ''}${entries(b, p)}</details>`;
             })
             .join('') +
           (branch.items || [])
@@ -1333,7 +1518,7 @@
       }
       symbols.innerHTML =
         entries(tree) ||
-        '<p class="diagram-empty-search">No symbols found. Try a category or a shorter name.</p>';
+        `<p class="diagram-empty-search">No symbols found. Try a category or a shorter name.${programLevel === 'basic' ? '<button type="button" data-program-level="advanced">Search advanced Python blocks</button>' : ''}</p>`;
       symbols.querySelectorAll('details').forEach((el) =>
         el.addEventListener('toggle', () => {
           if (q) return;
@@ -1449,7 +1634,7 @@
     $('[data-export-png]').onclick = async () => {
       commitProperty();
       const button = $('[data-export-png]'),
-        snapshot = M.clone(doc),
+        snapshot = M.normalize(doc),
         b = M.bounds(snapshot);
       const scale = Math.min(2, 8192 / b.w, 8192 / b.h, Math.sqrt(24000000 / (b.w * b.h)));
       const width = Math.max(1, Math.ceil(b.w * scale)),
@@ -1492,6 +1677,38 @@
       flush();
     };
     $('[data-diagram-done]').onclick = done;
+    $('[data-code-viewer]').onclick = () => programUI.show();
+    programUI = window.LabDiagramProgramUI.attach({
+      root,
+      canvas,
+      document: () => doc,
+      selected: () => selected,
+      select,
+      readOnly,
+      mutate: (fn) => mutate(() => fn(doc)),
+      openIDE: openProgramIDE,
+      focusBlock: focusProgramBlock,
+      level: () => programLevel,
+      overview: () => {
+        if (canvas.clientWidth < 680) return;
+        const nodes = doc.nodes.filter((n) => M.isProgram(n));
+        if (!nodes.length) return;
+        const b = M.bounds({ nodes, wires: [] }),
+          available = canvas.clientWidth - Math.min(500, canvas.clientWidth * 0.6);
+        let w = ((b.w + 60) * canvas.clientWidth) / available,
+          h = (w * canvas.clientHeight) / canvas.clientWidth;
+        if (h < b.h + 60) {
+          h = b.h + 60;
+          w = (h * canvas.clientWidth) / canvas.clientHeight;
+        }
+        view = { x: b.x - 30, y: b.y - 30, w, h };
+        render();
+      }
+    });
+    if (codeOnly) {
+      root.classList.add('inspector-collapsed');
+      $('[data-toggle-inspector]').setAttribute('aria-expanded', 'false');
+    }
     const resize = new ResizeObserver(() => {
       const box = canvas.getBoundingClientRect();
       if (box.width && box.height) view.h = (view.w * box.height) / box.width;
@@ -1511,7 +1728,13 @@
         .querySelectorAll('[data-tool=wire],[data-tool=fence],[data-reset],[data-retry]')
         .forEach((el) => (el.disabled = true));
     }
-    active = { done, dispose, flush, getDocument: () => M.clone(doc) };
+    active = {
+      done,
+      dispose,
+      flush,
+      getDocument: () => M.normalize(doc),
+      getPython: () => programUI.source()
+    };
     canvas.focus({ preventScroll: true });
     return active;
   }

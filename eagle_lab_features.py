@@ -203,6 +203,7 @@ def register(
             "role": current["role"],
             "class_id": class_id,
             "hours_message": hours_message,
+            "diagram_code_only": bool(rule.get('diagram_code_only')),
             "show_credentials": bool(rule.get("show_credentials")) or current["role"] in {"admin", "teacher"},
             "gateway_configured": gateway.configured,
             "gateway_transport": gateway.transport,
@@ -281,6 +282,21 @@ def register(
                 if key[0] == server_id:
                     status_cache.pop(key, None)
         return jsonify(ok=True)
+
+    @app.get('/api/eagle-lab/classes/<class_id>/diagram-settings')
+    def eagle_lab_diagram_settings(class_id):
+        current = actor(request)
+        classroom = find_class(class_id)
+        if current['role'] == 'guest':
+            return jsonify(ok=False, error='Login required'), 401
+        if not classroom:
+            return jsonify(ok=False, error='Class not found'), 404
+        allowed = current['role'] == 'admin' or (
+            current['role'] == 'teacher' and str(classroom.get('teacher_email') or '').strip().lower() == current['email']
+        ) or (current['role'] == 'student' and class_id in {str(v) for v in get_user_class_ids(current['record'])})
+        if not allowed:
+            return jsonify(ok=False, error='This class is not available'), 403
+        return jsonify(ok=True, data={'class_id': class_id, 'code_only': store.class_rule(class_id)['diagram_code_only']})
 
     @app.get("/api/eagle-lab/teacher/classes/<class_id>")
     def eagle_lab_teacher_class_get(class_id):

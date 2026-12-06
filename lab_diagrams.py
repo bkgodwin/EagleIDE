@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 
 from flask import jsonify, request
+from diagram_python import clean_program, validate_graph, check_source
 
 CATALOG = json.loads((Path(__file__).parent / 'static' / 'diagram-catalog.json').read_text(encoding='utf-8'))
 MAX_BYTES = 192_000
@@ -97,6 +98,10 @@ def validate(raw):
                 node[key] = number(source[key], -limit, limit)
         if node['kind'] == 'server' and node['label'] in ('PowerEdge-style server (2U)', 'Rack server', 'Rack server (2U)'):
             node['label'] = 'Server'
+        if 'program' in source:
+            if CATALOG[node['kind']].get('shape') != 'program':
+                raise ValueError('Only Python blocks can contain program data')
+            node['program'] = clean_program(source['program'])
         if node['id'] in by_id:
             raise ValueError('Duplicate diagram element')
         if node['kind'] == 'rack':
@@ -115,6 +120,7 @@ def validate(raw):
             node['slot'] = text(source.get('slot', ''), 30)
         by_id[node['id']] = node
         result['nodes'].append(node)
+    validate_graph(result['nodes'], CATALOG)
     occupied = set()
     for node in result['nodes']:
         if 'parent' not in node:
@@ -274,6 +280,18 @@ def register(app, eagle, root):
         if request.path.startswith('/api/lab-diagrams'):
             response.headers['Cache-Control'] = 'private, no-store'
         return response
+
+    @app.post('/api/lab-diagrams/python/check')
+    def python_check():
+        if not actor():
+            return jsonify(ok=False, error='Student or teacher login required'), 401
+        if request.content_length and request.content_length > 80000:
+            return jsonify(ok=False, error='Python preview is too large'), 413
+        data = request.get_json(silent=True)
+        try:
+            return jsonify(ok=True, data=check_source(data.get('source') if isinstance(data, dict) else None))
+        except ValueError as exc:
+            return jsonify(ok=False, error=str(exc)), 400
 
     @app.route('/api/lab-diagrams', methods=['GET', 'POST'])
     @app.route('/api/lab-diagrams/<identity>', methods=['GET', 'PUT', 'DELETE'])

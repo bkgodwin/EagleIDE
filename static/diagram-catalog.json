@@ -270,7 +270,20 @@
     "block": "stack",
     "template": "print( )",
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "print"
+    "builtin": "print",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "print",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": true,
+      "parameterNames": [
+        "Value"
+      ]
+    }
   },
   "loop": {
     "label": "For loop",
@@ -298,7 +311,27 @@
     "accent": "#d7ac61",
     "block": "control",
     "template": "for ____ in ____:",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "variable",
+          "label": "Loop variable",
+          "placeholder": "item",
+          "required": true
+        },
+        {
+          "key": "iterable",
+          "label": "Items",
+          "placeholder": "a list or a range function",
+          "required": true
+        }
+      ],
+      "body": true,
+      "basic": true,
+      "format": "for {variable} in {iterable}:"
+    }
   },
   "function": {
     "label": "Function definition",
@@ -324,9 +357,39 @@
     ],
     "subcategory": "Functions & classes",
     "accent": "#b29acb",
-    "block": "hat",
+    "block": "control",
     "template": "def ____ ( ):",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "def",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Function name",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "returns",
+          "label": "Return type",
+          "placeholder": "",
+          "required": false,
+          "advanced": true
+        },
+        {
+          "key": "decorators",
+          "label": "Decorators",
+          "placeholder": "",
+          "required": false,
+          "multiline": true,
+          "advanced": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "body": true,
+      "basic": true
+    }
   },
   "variable": {
     "label": "Assignment",
@@ -354,7 +417,26 @@
     "accent": "#cf9878",
     "block": "stack",
     "template": "____ = ____",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "target",
+          "label": "Variable name",
+          "placeholder": "score",
+          "required": true
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "\"hello\", True, 12, 3.5 or [1, 2]",
+          "required": true
+        }
+      ],
+      "basic": true,
+      "format": "{target} = {value}"
+    }
   },
   "blueprint": {
     "label": "Blueprint node",
@@ -2340,7 +2422,20 @@
     ],
     "template": "input( )",
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "input"
+    "builtin": "input",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "input",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": true,
+      "parameterNames": [
+        "Prompt"
+      ]
+    }
   },
   "py_if": {
     "label": "If",
@@ -2368,7 +2463,21 @@
       }
     ],
     "template": "if ____:",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "condition",
+          "label": "Condition",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "body": true,
+      "basic": true,
+      "format": "if {condition}:"
+    }
   },
   "py_while": {
     "label": "While",
@@ -2396,7 +2505,21 @@
       }
     ],
     "template": "while ____:",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "condition",
+          "label": "Condition",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "body": true,
+      "basic": true,
+      "format": "while {condition}:"
+    }
   },
   "py_else": {
     "label": "Else",
@@ -2424,7 +2547,14 @@
       }
     ],
     "template": "else:",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "literal",
+      "fields": [],
+      "text": "else:",
+      "body": true,
+      "basic": true
+    }
   },
   "py_break": {
     "label": "Break",
@@ -2452,7 +2582,14 @@
       }
     ],
     "template": "break",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "literal",
+      "fields": [],
+      "text": "break",
+      "expression": false,
+      "basic": true
+    }
   },
   "py_return": {
     "label": "Return",
@@ -2480,7 +2617,23 @@
       }
     ],
     "template": "return ____",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": false
+        }
+      ],
+      "optional": [
+        "value"
+      ],
+      "basic": true,
+      "format": "return {value}"
+    }
   },
   "py_call": {
     "label": "Function call",
@@ -2508,7 +2661,22 @@
       }
     ],
     "template": "____ ( )",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "call",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Function or method name",
+          "placeholder": "greet or person.greet",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "expression": true,
+      "basic": true
+    }
   },
   "py_list": {
     "label": "List literal",
@@ -2536,7 +2704,21 @@
       }
     ],
     "template": "[ ____ ]",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "List with brackets",
+          "placeholder": "[1, 2, 3]",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": true,
+      "format": "{value}"
+    }
   },
   "py_change": {
     "label": "Augmented assignment",
@@ -2564,7 +2746,46 @@
       }
     ],
     "template": "____ += ____",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "target",
+          "label": "Variable name",
+          "placeholder": "score",
+          "required": true
+        },
+        {
+          "key": "operator",
+          "label": "Change by",
+          "placeholder": "",
+          "required": true,
+          "options": [
+            "+",
+            "-",
+            "*",
+            "/",
+            "//",
+            "%",
+            "**",
+            "&",
+            "|",
+            "^",
+            "<<",
+            ">>"
+          ]
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": true,
+      "format": "{target} {operator}= {value}"
+    }
   },
   "py_math": {
     "label": "Arithmetic",
@@ -2592,7 +2813,48 @@
       }
     ],
     "template": "____ + ____",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "left",
+          "label": "Left value",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "operator",
+          "label": "Operation",
+          "placeholder": "",
+          "required": true,
+          "options": [
+            "+",
+            "-",
+            "*",
+            "/",
+            "//",
+            "%",
+            "**",
+            "&",
+            "|",
+            "^",
+            "<<",
+            ">>",
+            "@"
+          ]
+        },
+        {
+          "key": "right",
+          "label": "Right value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": true,
+      "format": "({left} {operator} {right})"
+    }
   },
   "py_compare": {
     "label": "Comparison",
@@ -2620,7 +2882,45 @@
       }
     ],
     "template": "____ == ____",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "left",
+          "label": "Left value",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "operator",
+          "label": "Operation",
+          "placeholder": "",
+          "required": true,
+          "options": [
+            "==",
+            "!=",
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "in",
+            "not in",
+            "is",
+            "is not"
+          ]
+        },
+        {
+          "key": "right",
+          "label": "Right value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": true,
+      "format": "({left} {operator} {right})"
+    }
   },
   "py_logic": {
     "label": "Boolean logic",
@@ -2648,7 +2948,37 @@
       }
     ],
     "template": "____ and ____",
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "left",
+          "label": "Left value",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "operator",
+          "label": "Operation",
+          "placeholder": "",
+          "required": true,
+          "options": [
+            "and",
+            "or"
+          ]
+        },
+        {
+          "key": "right",
+          "label": "Right value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": true,
+      "format": "({left} {operator} {right})"
+    }
   },
   "ue_begin_play": {
     "label": "Event BeginPlay",
@@ -3940,7 +4270,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "help"
+    "builtin": "help",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "help",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_breakpoint": {
     "label": "breakpoint()",
@@ -3969,7 +4310,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "breakpoint"
+    "builtin": "breakpoint",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "breakpoint",
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_abs": {
     "label": "abs()",
@@ -3998,7 +4350,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "abs"
+    "builtin": "abs",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "abs",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": true,
+      "parameterNames": []
+    }
   },
   "py_builtin_divmod": {
     "label": "divmod()",
@@ -4027,7 +4390,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "divmod"
+    "builtin": "divmod",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "divmod",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_max": {
     "label": "max()",
@@ -4056,7 +4430,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "max"
+    "builtin": "max",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "max",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": true,
+      "parameterNames": []
+    }
   },
   "py_builtin_min": {
     "label": "min()",
@@ -4085,7 +4470,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "min"
+    "builtin": "min",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "min",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": true,
+      "parameterNames": []
+    }
   },
   "py_builtin_pow": {
     "label": "pow()",
@@ -4114,7 +4510,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "pow"
+    "builtin": "pow",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "pow",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_round": {
     "label": "round()",
@@ -4143,7 +4550,21 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "round"
+    "builtin": "round",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "round",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": true,
+      "parameterNames": [
+        "Number",
+        "Decimal places"
+      ]
+    }
   },
   "py_builtin_sum": {
     "label": "sum()",
@@ -4172,7 +4593,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "sum"
+    "builtin": "sum",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "sum",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": true,
+      "parameterNames": []
+    }
   },
   "py_builtin_all": {
     "label": "all()",
@@ -4201,7 +4633,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "all"
+    "builtin": "all",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "all",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_any": {
     "label": "any()",
@@ -4230,7 +4673,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "any"
+    "builtin": "any",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "any",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_enumerate": {
     "label": "enumerate()",
@@ -4259,7 +4713,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "enumerate"
+    "builtin": "enumerate",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "enumerate",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_filter": {
     "label": "filter()",
@@ -4288,7 +4753,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "filter"
+    "builtin": "filter",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "filter",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_iter": {
     "label": "iter()",
@@ -4317,7 +4793,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "iter"
+    "builtin": "iter",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "iter",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_len": {
     "label": "len()",
@@ -4346,7 +4833,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "len"
+    "builtin": "len",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "len",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": true,
+      "parameterNames": []
+    }
   },
   "py_builtin_map": {
     "label": "map()",
@@ -4375,7 +4873,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "map"
+    "builtin": "map",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "map",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_next": {
     "label": "next()",
@@ -4404,7 +4913,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "next"
+    "builtin": "next",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "next",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_range": {
     "label": "range()",
@@ -4433,7 +4953,22 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "range"
+    "builtin": "range",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "range",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": true,
+      "parameterNames": [
+        "Stop or start",
+        "Stop",
+        "Step"
+      ]
+    }
   },
   "py_builtin_reversed": {
     "label": "reversed()",
@@ -4462,7 +4997,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "reversed"
+    "builtin": "reversed",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "reversed",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_slice": {
     "label": "slice()",
@@ -4491,7 +5037,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "slice"
+    "builtin": "slice",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "slice",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_sorted": {
     "label": "sorted()",
@@ -4520,7 +5077,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "sorted"
+    "builtin": "sorted",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "sorted",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_zip": {
     "label": "zip()",
@@ -4549,7 +5117,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "zip"
+    "builtin": "zip",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "zip",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_bool": {
     "label": "bool()",
@@ -4578,7 +5157,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "bool"
+    "builtin": "bool",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "bool",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": true,
+      "parameterNames": []
+    }
   },
   "py_builtin_bytearray": {
     "label": "bytearray()",
@@ -4607,7 +5197,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "bytearray"
+    "builtin": "bytearray",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "bytearray",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_bytes": {
     "label": "bytes()",
@@ -4636,7 +5237,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "bytes"
+    "builtin": "bytes",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "bytes",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_complex": {
     "label": "complex()",
@@ -4665,7 +5277,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "complex"
+    "builtin": "complex",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "complex",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_dict": {
     "label": "dict()",
@@ -4694,7 +5317,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "dict"
+    "builtin": "dict",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "dict",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_float": {
     "label": "float()",
@@ -4723,7 +5357,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "float"
+    "builtin": "float",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "float",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": true,
+      "parameterNames": []
+    }
   },
   "py_builtin_frozenset": {
     "label": "frozenset()",
@@ -4752,7 +5397,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "frozenset"
+    "builtin": "frozenset",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "frozenset",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_int": {
     "label": "int()",
@@ -4781,7 +5437,21 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "int"
+    "builtin": "int",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "int",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": true,
+      "parameterNames": [
+        "Value",
+        "Base"
+      ]
+    }
   },
   "py_builtin_list": {
     "label": "list()",
@@ -4810,7 +5480,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "list"
+    "builtin": "list",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "list",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_memoryview": {
     "label": "memoryview()",
@@ -4839,7 +5520,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "memoryview"
+    "builtin": "memoryview",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "memoryview",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_object": {
     "label": "object()",
@@ -4868,7 +5560,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "object"
+    "builtin": "object",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "object",
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_set": {
     "label": "set()",
@@ -4897,7 +5600,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "set"
+    "builtin": "set",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "set",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_str": {
     "label": "str()",
@@ -4926,7 +5640,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "str"
+    "builtin": "str",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "str",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": true,
+      "parameterNames": []
+    }
   },
   "py_builtin_tuple": {
     "label": "tuple()",
@@ -4955,7 +5680,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "tuple"
+    "builtin": "tuple",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "tuple",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_ascii": {
     "label": "ascii()",
@@ -4984,7 +5720,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "ascii"
+    "builtin": "ascii",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "ascii",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_bin": {
     "label": "bin()",
@@ -5013,7 +5760,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "bin"
+    "builtin": "bin",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "bin",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_chr": {
     "label": "chr()",
@@ -5042,7 +5800,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "chr"
+    "builtin": "chr",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "chr",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_format": {
     "label": "format()",
@@ -5071,7 +5840,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "format"
+    "builtin": "format",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "format",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_hex": {
     "label": "hex()",
@@ -5100,7 +5880,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "hex"
+    "builtin": "hex",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "hex",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_oct": {
     "label": "oct()",
@@ -5129,7 +5920,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "oct"
+    "builtin": "oct",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "oct",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_ord": {
     "label": "ord()",
@@ -5158,7 +5960,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "ord"
+    "builtin": "ord",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "ord",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_repr": {
     "label": "repr()",
@@ -5187,7 +6000,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "repr"
+    "builtin": "repr",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "repr",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_callable": {
     "label": "callable()",
@@ -5216,7 +6040,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "callable"
+    "builtin": "callable",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "callable",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_delattr": {
     "label": "delattr()",
@@ -5245,7 +6080,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "delattr"
+    "builtin": "delattr",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "delattr",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_dir": {
     "label": "dir()",
@@ -5274,7 +6120,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "dir"
+    "builtin": "dir",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "dir",
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_getattr": {
     "label": "getattr()",
@@ -5303,7 +6160,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "getattr"
+    "builtin": "getattr",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "getattr",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_globals": {
     "label": "globals()",
@@ -5332,7 +6200,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "globals"
+    "builtin": "globals",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "globals",
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_hasattr": {
     "label": "hasattr()",
@@ -5361,7 +6240,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "hasattr"
+    "builtin": "hasattr",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "hasattr",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_hash": {
     "label": "hash()",
@@ -5390,7 +6280,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "hash"
+    "builtin": "hash",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "hash",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_id": {
     "label": "id()",
@@ -5419,7 +6320,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "id"
+    "builtin": "id",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "id",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_isinstance": {
     "label": "isinstance()",
@@ -5448,7 +6360,21 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "isinstance"
+    "builtin": "isinstance",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "isinstance",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": [
+        "Value",
+        "Type"
+      ]
+    }
   },
   "py_builtin_issubclass": {
     "label": "issubclass()",
@@ -5477,7 +6403,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "issubclass"
+    "builtin": "issubclass",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "issubclass",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_locals": {
     "label": "locals()",
@@ -5506,7 +6443,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "locals"
+    "builtin": "locals",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "locals",
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_setattr": {
     "label": "setattr()",
@@ -5535,7 +6483,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "setattr"
+    "builtin": "setattr",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "setattr",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_type": {
     "label": "type()",
@@ -5564,7 +6523,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "type"
+    "builtin": "type",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "type",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_vars": {
     "label": "vars()",
@@ -5593,7 +6563,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "vars"
+    "builtin": "vars",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "vars",
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_classmethod": {
     "label": "classmethod()",
@@ -5622,7 +6603,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "classmethod"
+    "builtin": "classmethod",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "classmethod",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_property": {
     "label": "property()",
@@ -5651,7 +6643,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "property"
+    "builtin": "property",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "property",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_staticmethod": {
     "label": "staticmethod()",
@@ -5680,7 +6683,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "staticmethod"
+    "builtin": "staticmethod",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "staticmethod",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_super": {
     "label": "super()",
@@ -5709,7 +6723,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "super"
+    "builtin": "super",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "super",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_open": {
     "label": "open()",
@@ -5738,7 +6763,21 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "open"
+    "builtin": "open",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "open",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": [
+        "File name",
+        "Mode"
+      ]
+    }
   },
   "py_builtin_aiter": {
     "label": "aiter()",
@@ -5767,7 +6806,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "aiter"
+    "builtin": "aiter",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "aiter",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_anext": {
     "label": "anext()",
@@ -5796,7 +6846,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "anext"
+    "builtin": "anext",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "anext",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_compile": {
     "label": "compile()",
@@ -5825,7 +6886,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "compile"
+    "builtin": "compile",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "compile",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_eval": {
     "label": "eval()",
@@ -5854,7 +6926,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "eval"
+    "builtin": "eval",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "eval",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_exec": {
     "label": "exec()",
@@ -5883,7 +6966,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "exec"
+    "builtin": "exec",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "exec",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_builtin_import": {
     "label": "__import__()",
@@ -5912,7 +7006,18 @@
       }
     ],
     "reference": "https://docs.python.org/3.12/library/functions.html",
-    "builtin": "__import__"
+    "builtin": "__import__",
+    "code": {
+      "op": "call",
+      "fields": [],
+      "name": "__import__",
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "parameterNames": []
+    }
   },
   "py_name": {
     "label": "Variable",
@@ -5940,7 +7045,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": true,
+      "format": "{value}"
+    }
   },
   "py_value": {
     "label": "Value",
@@ -5968,7 +7087,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": true,
+      "format": "{value}"
+    }
   },
   "py_string": {
     "label": "String literal",
@@ -5996,7 +7129,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Quoted string",
+          "placeholder": "\"text\"",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": false,
+      "format": "{value}"
+    }
   },
   "py_dict": {
     "label": "Dictionary literal",
@@ -6024,7 +7171,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Dictionary",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": false,
+      "format": "{value}"
+    }
   },
   "py_tuple": {
     "label": "Tuple literal",
@@ -6052,7 +7213,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": false,
+      "format": "{value}"
+    }
   },
   "py_set": {
     "label": "Set literal",
@@ -6080,7 +7255,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": false,
+      "format": "{value}"
+    }
   },
   "py_bool": {
     "label": "Boolean value",
@@ -6108,7 +7297,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "True or False",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": false,
+      "format": "{value}"
+    }
   },
   "py_none": {
     "label": "None",
@@ -6136,7 +7339,14 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "literal",
+      "fields": [],
+      "text": "None",
+      "expression": true,
+      "basic": false
+    }
   },
   "py_elif": {
     "label": "Elif",
@@ -6164,7 +7374,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "condition",
+          "label": "Condition",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "body": true,
+      "basic": true,
+      "format": "elif {condition}:"
+    }
   },
   "py_continue": {
     "label": "Continue",
@@ -6192,7 +7416,14 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "literal",
+      "fields": [],
+      "text": "continue",
+      "expression": false,
+      "basic": true
+    }
   },
   "py_pass": {
     "label": "Pass",
@@ -6220,7 +7451,14 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "literal",
+      "fields": [],
+      "text": "pass",
+      "expression": false,
+      "basic": false
+    }
   },
   "py_match": {
     "label": "Match",
@@ -6248,7 +7486,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "condition",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "body": true,
+      "basic": false,
+      "format": "match {condition}:"
+    }
   },
   "py_case": {
     "label": "Case",
@@ -6276,7 +7528,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "condition",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "body": true,
+      "basic": false,
+      "format": "case {condition}:"
+    }
   },
   "py_class": {
     "label": "Class definition",
@@ -6285,7 +7551,7 @@
     "w": 240,
     "h": 74,
     "shape": "program",
-    "block": "hat",
+    "block": "control",
     "subcategory": "Functions & classes",
     "accent": "#b29acb",
     "ports": [
@@ -6304,7 +7570,32 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "class",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Class name",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "bases",
+          "label": "Parent classes",
+          "placeholder": "",
+          "required": false
+        },
+        {
+          "key": "decorators",
+          "label": "Decorators",
+          "placeholder": "",
+          "required": false,
+          "advanced": true
+        }
+      ],
+      "body": true
+    }
   },
   "py_lambda": {
     "label": "Lambda",
@@ -6332,7 +7623,20 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "raw",
+      "fields": [
+        {
+          "key": "source",
+          "label": "Python code",
+          "placeholder": "",
+          "required": true,
+          "multiline": true
+        }
+      ],
+      "expression": true
+    }
   },
   "py_yield": {
     "label": "Yield",
@@ -6360,7 +7664,23 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": false
+        }
+      ],
+      "optional": [
+        "value"
+      ],
+      "basic": false,
+      "format": "yield {value}"
+    }
   },
   "py_decorator": {
     "label": "Decorator",
@@ -6388,7 +7708,20 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "raw",
+      "fields": [
+        {
+          "key": "source",
+          "label": "Python code",
+          "placeholder": "",
+          "required": true,
+          "multiline": true
+        }
+      ],
+      "expression": false
+    }
   },
   "py_try": {
     "label": "Try",
@@ -6416,7 +7749,14 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "literal",
+      "fields": [],
+      "text": "try:",
+      "body": true,
+      "basic": false
+    }
   },
   "py_except": {
     "label": "Except",
@@ -6444,7 +7784,23 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "exception",
+          "label": "Exception or exception as name",
+          "placeholder": "",
+          "required": false
+        }
+      ],
+      "optional": [
+        "exception"
+      ],
+      "body": true,
+      "format": "except {exception}:"
+    }
   },
   "py_finally": {
     "label": "Finally",
@@ -6472,7 +7828,14 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "literal",
+      "fields": [],
+      "text": "finally:",
+      "body": true,
+      "basic": false
+    }
   },
   "py_raise": {
     "label": "Raise",
@@ -6500,7 +7863,23 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": false
+        }
+      ],
+      "optional": [
+        "value"
+      ],
+      "basic": false,
+      "format": "raise {value}"
+    }
   },
   "py_assert": {
     "label": "Assert",
@@ -6528,7 +7907,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "optional": [],
+      "basic": false,
+      "format": "assert {value}"
+    }
   },
   "py_with": {
     "label": "With",
@@ -6556,7 +7949,20 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "context",
+          "label": "Context and optional name",
+          "placeholder": "open(...) as file",
+          "required": true
+        }
+      ],
+      "body": true,
+      "format": "with {context}:"
+    }
   },
   "py_read": {
     "label": "File read",
@@ -6584,7 +7990,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.read({arguments})"
+    }
   },
   "py_write": {
     "label": "File write",
@@ -6612,7 +8035,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.write({arguments})"
+    }
   },
   "py_close": {
     "label": "File close",
@@ -6640,7 +8080,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.close({arguments})"
+    }
   },
   "py_import": {
     "label": "Import",
@@ -6668,7 +8125,20 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "module",
+          "label": "Module name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "section": 0,
+      "format": "import {module}"
+    }
   },
   "py_from": {
     "label": "From import",
@@ -6696,7 +8166,26 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "module",
+          "label": "Module name",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "names",
+          "label": "Names",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "section": 0,
+      "format": "from {module} import {names}"
+    }
   },
   "py_async": {
     "label": "Async definition",
@@ -6705,7 +8194,7 @@
     "w": 240,
     "h": 74,
     "shape": "program",
-    "block": "hat",
+    "block": "control",
     "subcategory": "Advanced & async",
     "accent": "#a4a2c5",
     "ports": [
@@ -6724,7 +8213,36 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "def",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Function name",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "returns",
+          "label": "Return type",
+          "placeholder": "",
+          "required": false,
+          "advanced": true
+        },
+        {
+          "key": "decorators",
+          "label": "Decorators",
+          "placeholder": "",
+          "required": false,
+          "advanced": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "body": true,
+      "async": true
+    }
   },
   "py_await": {
     "label": "Await",
@@ -6752,7 +8270,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "optional": [],
+      "basic": false,
+      "format": "await {value}"
+    }
   },
   "py_index": {
     "label": "Index / key",
@@ -6780,7 +8312,27 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "collection",
+          "label": "Collection",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "index",
+          "label": "Index or key",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": true,
+      "format": "{collection}[{index}]"
+    }
   },
   "py_slice": {
     "label": "Slice",
@@ -6808,7 +8360,36 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "collection",
+          "label": "Collection",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "start",
+          "label": "Start",
+          "placeholder": "",
+          "required": false
+        },
+        {
+          "key": "stop",
+          "label": "Stop",
+          "placeholder": "",
+          "required": false
+        }
+      ],
+      "optional": [
+        "start",
+        "stop"
+      ],
+      "expression": true,
+      "format": "{collection}[{start}:{stop}]"
+    }
   },
   "py_append": {
     "label": "Append",
@@ -6836,7 +8417,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": true,
+      "format": "{object}.append({arguments})"
+    }
   },
   "py_pop": {
     "label": "Pop",
@@ -6864,7 +8462,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.pop({arguments})"
+    }
   },
   "py_keys": {
     "label": "Dictionary keys",
@@ -6892,7 +8507,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.keys({arguments})"
+    }
   },
   "py_values": {
     "label": "Dictionary values",
@@ -6920,7 +8552,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.values({arguments})"
+    }
   },
   "py_items": {
     "label": "Dictionary items",
@@ -6948,7 +8597,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.items({arguments})"
+    }
   },
   "py_comprehension": {
     "label": "Comprehension",
@@ -6976,7 +8642,20 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "raw",
+      "fields": [
+        {
+          "key": "source",
+          "label": "Python code",
+          "placeholder": "",
+          "required": true,
+          "multiline": true
+        }
+      ],
+      "expression": true
+    }
   },
   "py_split": {
     "label": "Split",
@@ -7004,7 +8683,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.split({arguments})"
+    }
   },
   "py_join": {
     "label": "Join",
@@ -7032,7 +8728,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.join({arguments})"
+    }
   },
   "py_strip": {
     "label": "Strip",
@@ -7060,7 +8773,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.strip({arguments})"
+    }
   },
   "py_replace": {
     "label": "Replace",
@@ -7088,7 +8818,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 1,
+      "requiredArgs": 1,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.replace({arguments})"
+    }
   },
   "py_lower": {
     "label": "Lower",
@@ -7116,7 +8863,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.lower({arguments})"
+    }
   },
   "py_upper": {
     "label": "Upper",
@@ -7144,7 +8908,24 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object or variable name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "args": true,
+      "minArgs": 0,
+      "requiredArgs": 0,
+      "expression": true,
+      "basic": false,
+      "format": "{object}.upper({arguments})"
+    }
   },
   "py_fstring": {
     "label": "Formatted string",
@@ -7172,7 +8953,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": false,
+      "format": "{value}"
+    }
   },
   "py_not": {
     "label": "Not",
@@ -7200,7 +8995,21 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "basic": true,
+      "format": "not ({value})"
+    }
   },
   "py_membership": {
     "label": "Membership",
@@ -7228,7 +9037,26 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "left",
+          "label": "Left value",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "right",
+          "label": "Right value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "format": "{left} in {right}"
+    }
   },
   "py_identity": {
     "label": "Identity",
@@ -7256,7 +9084,26 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "left",
+          "label": "Left value",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "right",
+          "label": "Right value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "format": "{left} is {right}"
+    }
   },
   "py_attribute": {
     "label": "Attribute",
@@ -7284,6 +9131,524 @@
         "media": "signal"
       }
     ],
-    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html",
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object",
+          "placeholder": "self",
+          "required": true
+        },
+        {
+          "key": "attribute",
+          "label": "Attribute name",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "expression": true,
+      "format": "{object}.{attribute}"
+    }
+  },
+  "py_repeat": {
+    "label": "Repeat",
+    "template": "Repeat",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "control",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "count",
+          "label": "How many times?",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": true,
+      "body": true,
+      "expression": false,
+      "format": "for _ in range({count}):"
+    }
+  },
+  "py_comment": {
+    "label": "Comment",
+    "template": "Comment",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "stack",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "text",
+          "label": "Comment",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": true,
+      "body": false,
+      "expression": false,
+      "format": "# {text}"
+    }
+  },
+  "py_attribute_set": {
+    "label": "Set attribute",
+    "template": "Set attribute",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "stack",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "object",
+          "label": "Object",
+          "placeholder": "self",
+          "required": true
+        },
+        {
+          "key": "attribute",
+          "label": "Attribute name",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": false,
+      "body": false,
+      "expression": false,
+      "format": "{object}.{attribute} = {value}"
+    }
+  },
+  "py_global": {
+    "label": "Global names",
+    "template": "Global names",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "stack",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "names",
+          "label": "Names",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": false,
+      "body": false,
+      "expression": false,
+      "format": "global {names}"
+    }
+  },
+  "py_nonlocal": {
+    "label": "Nonlocal names",
+    "template": "Nonlocal names",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "stack",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "names",
+          "label": "Names",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": false,
+      "body": false,
+      "expression": false,
+      "format": "nonlocal {names}"
+    }
+  },
+  "py_delete": {
+    "label": "Delete",
+    "template": "Delete",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "stack",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "target",
+          "label": "Variable or item",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": false,
+      "body": false,
+      "expression": false,
+      "format": "del {target}"
+    }
+  },
+  "py_yield_from": {
+    "label": "Yield from",
+    "template": "Yield from",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "stack",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Iterable",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": false,
+      "body": false,
+      "expression": false,
+      "format": "yield from {value}"
+    }
+  },
+  "py_type_alias": {
+    "label": "Type alias",
+    "template": "Type alias",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "stack",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "key": "value",
+          "label": "Type expression",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": false,
+      "body": false,
+      "expression": false,
+      "format": "type {name} = {value}"
+    }
+  },
+  "py_raw": {
+    "label": "Python statement",
+    "template": "Python statement",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "stack",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "source",
+          "label": "Python statement(s)",
+          "placeholder": "",
+          "required": true,
+          "multiline": true
+        }
+      ],
+      "basic": false,
+      "body": false,
+      "expression": false,
+      "format": "{source}"
+    }
+  },
+  "py_expression": {
+    "label": "Python expression",
+    "template": "Python expression",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "stack",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "value",
+          "label": "Python expression",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": false,
+      "body": false,
+      "expression": true,
+      "format": "{value}"
+    }
+  },
+  "py_custom_suite": {
+    "label": "Custom Python suite",
+    "template": "Custom Python suite",
+    "group": "Programming",
+    "subcategory": "Advanced Python",
+    "w": 320,
+    "h": 80,
+    "shape": "program",
+    "block": "control",
+    "accent": "#7faac7",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 24,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 320,
+        "y": 24,
+        "media": "signal"
+      }
+    ],
+    "code": {
+      "op": "format",
+      "fields": [
+        {
+          "key": "header",
+          "label": "Python header without colon",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "basic": false,
+      "body": true,
+      "expression": false,
+      "format": "{header}:"
+    }
+  },
+  "py_program": {
+    "label": "Program",
+    "template": "Program",
+    "group": "Programming",
+    "subcategory": "Start here",
+    "w": 320,
+    "h": 140,
+    "shape": "program",
+    "block": "control",
+    "accent": "#82b6cc",
+    "ports": [],
+    "code": {
+      "op": "group",
+      "body": true,
+      "basic": true,
+      "fields": []
+    }
   }
 }

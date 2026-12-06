@@ -114,6 +114,35 @@ class DiagramTests(unittest.TestCase):
 
 
 class PersonalDiagramTests(unittest.TestCase):
+    def test_python_syntax_preview_is_authenticated_bounded_and_never_executes(self):
+        url='/api/lab-diagrams/python/check'
+        self.assertEqual(self.client.post(url,json={'source':'print(1)'}).status_code,401)
+        good=self.client.post(url,headers=self.headers,json={'source':'class Thing:\n    def value(self):\n        return 3\n\nprint(Thing().value())\n'})
+        self.assertTrue(good.json['data']['valid'])
+        bad=self.client.post(url,headers=self.headers,json={'source':'return 3'})
+        self.assertFalse(bad.json['data']['valid']);self.assertEqual(bad.json['data']['line'],1)
+        target=Path(self.temp.name)/'must-not-exist'
+        source=f'open({str(target)!r}, "w").write("not executed")'
+        self.assertTrue(self.client.post(url,headers=self.headers,json={'source':source}).json['data']['valid'])
+        self.assertFalse(target.exists())
+        self.assertEqual(self.client.post(url,headers=self.headers,json={'source':'x'*64001}).status_code,400)
+
+    def test_structured_program_roundtrips_and_rejects_invalid_graphs(self):
+        parent=node('variable','assign');parent['program']={'values':{'target':'name'},'argCount':0,'order':0}
+        child=node('py_input','input');child['program']={'values':{'arg0':'"Name: "'},'argCount':1,'order':0,'parent':'assign','slot':'value'}
+        doc=dict(version=1,nodes=[parent,child],wires=[])
+        created=self.client.post('/api/lab-diagrams',headers=self.headers,json=dict(name='Python',document=doc,revision=0))
+        self.assertEqual(created.status_code,200,created.json)
+        saved=self.client.get('/api/lab-diagrams/'+created.json['data']['id'],headers=self.headers).json['data']
+        self.assertEqual(saved['document']['nodes'][1]['program']['values']['arg0'],'"Name: "')
+        for change in ('missing','cycle','long','duplicate'):
+            bad=copy.deepcopy(doc)
+            if change=='missing':bad['nodes'][1]['program']['parent']='missing'
+            elif change=='cycle':bad['nodes'][0]['program'].update(parent='input',slot='arg0')
+            elif change=='long':bad['nodes'][1]['program']['values']['arg0']='x'*2049
+            else:bad['nodes'].append(dict(copy.deepcopy(child),id='another'))
+            with self.subTest(change=change),self.assertRaises(ValueError):validate(bad)
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.app=Flask(__name__)
