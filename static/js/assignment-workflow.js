@@ -32,11 +32,11 @@
     const cm = window.eagleEditor;
     cm?.operation(() => (ranges || []).forEach(([start,end]) => editorMarks.push(cm.markText(cm.posFromIndex(start),cm.posFromIndex(end),{className:'assignment-pasted-text'}))));
   }
-  const responseQuestions = a => (a.quiz?.questions || []).filter(question => !['text_box','image','video'].includes(question.type));
+  const responseQuestions = a => (a.quiz?.questions || []).filter(question => !['text_box','image','video','diagram'].includes(question.type));
   function teacherToolbar(a, owner) {
     const lab = a.assignmentType === 'lab_report';
     const gradeLabel = lab ? 'Grade report by question' : 'Grade written responses by question';
-    const gradeButton = a.quiz?.questions?.some(q => ['written','written_code'].includes(q.type))
+    const gradeButton = a.quiz?.questions?.some(q => ['written','written_code','diagram_response'].includes(q.type))
       ? `<button type="button" class="btn ${lab ? 'run' : 'secondary'} assignment-grade-question">${gradeLabel}</button>` : '';
     return `<div class="assignment-review-tools">${owner ? `<button type="button" class="btn secondary assignment-extension-requests">Extension requests${a.pendingExtensionRequests ? ` <span class="assignment-request-count">${a.pendingExtensionRequests}</span>` : ''}</button><button type="button" class="btn secondary assignment-extend">Grant extension</button>` : ''}${gradeButton}${lab ? '' : `<label><input type="checkbox" class="assignment-paste-toggle" ${highlights ? 'checked' : ''}> Highlight pasted text</label>`}</div>`;
   }
@@ -579,7 +579,7 @@
   async function gradeByQuestion(a) {
     const lab = a.assignmentType === 'lab_report';
     const questions = (a.quiz?.questions || []).map((q, index) => ({...q, number:index+1}))
-      .filter(q => ['written','written_code'].includes(q.type));
+      .filter(q => ['written','written_code','diagram_response'].includes(q.type));
     if (!questions.length) return;
     const headers = JSON.stringify(bridge.managerHeaders());
     if (lab && !window.LabReportContent) {
@@ -640,7 +640,10 @@
       empty.hidden = rows.some(row => !row.hidden);
       empty.textContent = rows.length ? 'No students match this filter.' : 'No students are enrolled in this class.';
     }
+    const diagramCleanups=[];
+    m.cleanups.push(()=>diagramCleanups.splice(0).forEach(fn=>fn()));
     const render = () => {
+      diagramCleanups.splice(0).forEach(fn=>fn());
       const q = questions[selected];
       syncNav();
       prompt.innerHTML = content
@@ -655,6 +658,7 @@
         row.innerHTML = `<h5>${esc([student.first_name ?? student.name,student.last_name].filter(Boolean).join(' ') || student.email)}</h5><pre class="question-grading-answer">${esc(response ? response.answer ?? '' : lab ? 'No response' : 'Not submitted')}</pre>${response ? `<div class="question-score-options"><button type="button" class="btn secondary" data-score="0">0</button><button type="button" class="btn secondary" data-score="${q.points/2}">Half · ${q.points/2}</button><button type="button" class="btn secondary" data-score="${q.points}">Full · ${q.points}</button><label>Score<input type="number" min="0" max="${q.points}" step="any" value="${response.manualScore ?? response.pointsEarned ?? ''}" aria-label="Score for ${esc(student.name || student.email)}"></label><button type="button" class="btn secondary question-score-save">Save</button><span role="status"></span></div>` : ''}`;
         row.dataset.gradeStatus = !response ? 'missing' : response.manualScore != null || response.aiScore != null ? 'graded' : 'ungraded';
         host.append(row);
+        if(content&&q.type==='diagram_response'&&response){row.querySelector('.question-grading-answer').outerHTML=content.diagramMarkup(response.answer);diagramCleanups.push(content.mount(row));}
         if (!response) continue;
         const input = row.querySelector('input'), status = row.querySelector('[role="status"]');
         const graded = () => response.manualScore != null || response.aiScore != null;

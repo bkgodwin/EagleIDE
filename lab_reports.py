@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 
 from flask import jsonify, request
+import lab_diagrams
 
 
 MAX_DRAFT_BYTES = 512_000
@@ -116,7 +117,7 @@ def _clean_responses(assignment: dict, raw: object) -> list[dict]:
     questions = {
         str(item.get("id") or ""): item
         for item in ((assignment.get("quiz") or {}).get("questions") or [])
-        if isinstance(item, dict) and item.get("id") and item.get("type") not in {"text_box", "image", "video"}
+        if isinstance(item, dict) and item.get("id") and item.get("type") not in {"text_box", "image", "video", "diagram"}
     }
     if not isinstance(raw, list) or len(raw) > len(questions):
         raise ValueError("Invalid lab report responses")
@@ -131,7 +132,9 @@ def _clean_responses(assignment: dict, raw: object) -> list[dict]:
         question = questions[question_id]
         kind = question.get("type")
         answer = response.get("answer")
-        if kind == "procedure":
+        if kind == "diagram_response":
+            answer = lab_diagrams.validate(answer) if answer is not None else None
+        elif kind == "procedure":
             steps = question.get("steps") or []
             if not isinstance(answer, list) or len(answer) != len(steps) or any(type(item) is not bool for item in answer):
                 raise ValueError("Procedure checklist response is invalid")

@@ -5,7 +5,8 @@
   const definitions = {
     adminCleanup: ['/static/js/admin-cleanup.js?v=20261109-history'],
     externalToolsAdmin: ['/static/js/external-tools-admin.js?v=20261020-storage-1'],
-    eagleLab: ['/static/js/lab-report-content.js?v=20261205-lab-polish', '/static/js/eagle-lab.js?v=20261205-lab-polish', '/static/js/lab-manual.js?v=20261205-lab-polish', '/static/js/lab-report-editor.js?v=20261118-report-workflow'],
+    labDiagrams: ['/static/css/features/lab-diagrams.css?v=20261205-diagrams', '/static/js/diagram-model.js?v=20261205-diagrams', '/static/js/diagram-editor.js?v=20261205-diagrams'],
+    eagleLab: ['/static/js/diagram-model.js?v=20261205-diagrams', '/static/js/lab-report-content.js?v=20261205-diagrams', '/static/js/eagle-lab.js?v=20261205-diagrams', '/static/js/lab-manual.js?v=20261205-diagrams', '/static/js/lab-report-editor.js?v=20261205-diagrams'],
     network: [
       '/static/js/network-sim.js?v=20261119-lab-quality',
       '/static/js/network-sim-advanced.js?v=20261113-hub',

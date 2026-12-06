@@ -19,6 +19,16 @@ test('full-page reports follow the visible keyboard viewport and release focus a
   dispose();assert.equal(background.inert,false);assert.equal(previous.restored,true);assert.deepEqual(events,{});
 });
 
+test('nested diagram views can close after their report without leaving account controls inert',()=>{
+  const background={inert:false},root={querySelector:()=>null};
+  const sandbox={window:{addEventListener(){}},document:{querySelector:()=>background}};
+  vm.runInNewContext(source('lab-report-content.js'),sandbox);
+  const view=sandbox.window.LabReportContent.documentView;
+  const report=view(root),diagram=view(root),library=view(root);
+  report();assert.equal(background.inert,true);diagram();diagram();assert.equal(background.inert,true);
+  library();assert.equal(background.inert,false);
+});
+
 test('report copy commands preserve exact text and never turn HTML or remote images into markup',()=>{
   const sandbox={window:{addEventListener(){}}};vm.runInNewContext(source('lab-report-content.js'),sandbox);
   const html=sandbox.window.LabReportContent.render('Use {printf "<script>"} then <img onerror="alert(1)">. ![remote](https://tracker.test/a)');

@@ -54,16 +54,22 @@
     }
     return `<div class="lab-report-prose">${html + esc(text.slice(offset))}</div>`;
   }
-  const displayOnly = question => ['text_box','image','video'].includes(question.type);
+  const displayOnly = question => ['text_box','image','video','diagram'].includes(question.type);
+  const blankDiagram=()=>({version:1,nodes:[],wires:[]});
+  function diagramMarkup(document,{questionId='',response=false,readOnly=true,preview=false,starter=blankDiagram()}={}){
+    const value=document||starter||blankDiagram();
+    return `<div class="lab-diagram-response" data-report-diagram data-diagram-document="${esc(JSON.stringify(value))}" data-diagram-starter="${esc(JSON.stringify(starter))}" data-diagram-readonly="${readOnly}">${response?`<input type="hidden" data-report-question="${esc(questionId)}" value="${document?esc(JSON.stringify(document)):''}" ${readOnly||preview?'disabled':''}>`:''}<div class="lab-diagram-preview" data-diagram-json="${esc(JSON.stringify(value))}"></div><button class="btn secondary" type="button" data-enter-diagram ${preview?'disabled':''}>${readOnly?'View diagram':'Enter Diagram Tool'}</button><p class="lab-diagram-instructions" data-diagram-status role="status">${readOnly?'Diagram reference':'Autosaves with your report. Use Done to return to your lab.'}</p></div>`;
+  }
   function responseImage(id) {
     return /^[a-f0-9]{32}$/.test(id || '') ? `<figure class="lab-report-image" data-response-image="${id}"><span role="status">Image loading…</span><img alt="Student uploaded image" hidden decoding="async"></figure>` : '';
   }
   function sections(questions, {answers={}, preview=false, previewId="preview", readOnly=false, scores=null}={}) {
-    const labels = {written:'Written response', fill_blank:'Short answer', procedure:'Checklist', image_upload:'Image response'};
+    const labels = {written:'Written response', fill_blank:'Short answer', procedure:'Checklist', image_upload:'Image response',diagram_response:'Diagram response'};
     return questions.map((question, index) => {
       if (question.type === 'text_box') {
         return `<section class="lab-report-question lab-report-text-box">${render(question.question)}</section>`;
       }
+      if(question.type==='diagram')return `<section class="lab-report-question lab-report-diagram">${render(question.question)}${diagramMarkup(question.diagram,{preview})}</section>`;
       if (question.type === 'image' || question.type === 'video') {
         const media = /^[a-f0-9]{32}$/.test(question.mediaId || '') ? question.type === 'image'
           ? imageMarkup(['', question.mediaAlt || 'Lab illustration', question.mediaId])
@@ -74,7 +80,9 @@
       const field = `data-report-question="${esc(question.id)}" ${preview || readOnly ? 'disabled' : ''}`;
       const answer = answers[question.id];
       let control;
-      if (question.type === 'procedure') {
+      if(question.type==='diagram_response'){
+        control=diagramMarkup(answer,{questionId:question.id,response:true,readOnly,preview,starter:question.diagram||blankDiagram()});
+      } else if (question.type === 'procedure') {
         control = '<p class="lab-report-check-hint">Select every checkbox in this checklist to receive credit for this section.</p>';
         control += (question.steps || []).map((step, i) =>
           `<div class="lab-report-check-row"><input type="checkbox" aria-label="Section ${index+1}, step ${i+1}" ${field} data-step="${i}" ${Array.isArray(answer) && answer[i] ? 'checked' : ''}>${render(step)}</div>`
@@ -151,8 +159,31 @@
       }
       drain();
     }
+    const renderedDiagrams=new WeakMap();
+    const observedDiagrams=new WeakSet();
+    let diagramEditor=null;
+    async function drawDiagram(figure){
+      try{await window.LabDiagramModel.ready();if(closed||original!==identity()||!root.contains(figure))return;const json=figure.dataset.diagramJson;if(renderedDiagrams.get(figure)===json)return;figure.innerHTML=window.LabDiagramModel.svg(JSON.parse(json));renderedDiagrams.set(figure,json);delete figure.dataset.diagramError;}
+      catch(e){if(!closed){figure.textContent=e.message;figure.dataset.diagramError='true';}}
+    }
+    const diagramObserver=!eager&&!livePreview&&typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){diagramObserver.unobserve(entry.target);drawDiagram(entry.target);}},{rootMargin:'120px'}):null;
+    async function syncDiagrams(){
+      const jobs=[];for(const figure of root.querySelectorAll('[data-diagram-json]')){if(!diagramObserver||renderedDiagrams.has(figure))jobs.push(drawDiagram(figure));else if(!observedDiagrams.has(figure)){observedDiagrams.add(figure);diagramObserver.observe(figure);}}await Promise.all(jobs);
+    }
+    const diagramsReady=syncDiagrams();
+    async function enterDiagram(event){const button=event.target.closest?.('[data-enter-diagram]');if(!button||!root.contains(button)||button.disabled)return;const box=button.closest('[data-report-diagram]'),field=box.querySelector('[data-report-question]'),status=box.querySelector('[data-diagram-status]');button.disabled=true;
+      try{await window.EagleFeatures.load('labDiagrams');if(closed||original!==identity())return;const readOnly=field?field.disabled:box.dataset.diagramReadonly==='true';
+        diagramEditor=await window.LabDiagram.open({isCurrent:()=>!closed&&root.isConnected&&original===identity(),keepLocalOnDone:true,title:readOnly?'Diagram reference':'Lab diagram response',document:JSON.parse(field?.value||box.dataset.diagramDocument),starter:readOnly?undefined:JSON.parse(box.dataset.diagramStarter),readOnly,
+          onChange:document=>{if(closed||original!==identity()||!field)return;field.value=JSON.stringify(document);box.dataset.diagramDocument=field.value;box.querySelector('[data-diagram-json]').dataset.diagramJson=field.value;syncDiagrams();field.dispatchEvent(new Event('input',{bubbles:true}));},
+          save:async()=>{const report=window.EagleLab?.getState?.().report;return report?.root===root?report.save():true;},
+          onDone:(_doc,saved)=>{if(!saved&&root.isConnected)status.textContent='Diagram retained in this report. Saving needs a retry; keep this tab open or submit the answers shown.';},
+          onDispose:()=>{diagramEditor=null;button.disabled=false;}
+        });
+      }catch(e){status.textContent=e.message;}finally{if(!diagramEditor)button.disabled=false;}
+    }
+    root.addEventListener('click',enterDiagram);
     syncImages();
-    const previewObserver = livePreview ? new MutationObserver(syncImages) : null;
+    const previewObserver = livePreview ? new MutationObserver(()=>{syncImages();syncDiagrams();}) : null;
     previewObserver?.observe(root, {childList:true});
     async function copy(event) {
       const button=event.target.closest?.('[data-lab-copy]');if(!button||!root.contains(button))return;
@@ -193,8 +224,8 @@
       drop.addEventListener('dragover',drag);drop.addEventListener('dragleave',leave);drop.addEventListener('drop',dropped);drop.addEventListener('keydown',key);
       uploadCleanups.push(()=>{drop.removeEventListener('dragover',drag);drop.removeEventListener('dragleave',leave);drop.removeEventListener('drop',dropped);drop.removeEventListener('keydown',key);});
     });
-    const dispose=()=>{closed=true;queue.length=0;abort.abort();observer?.disconnect();previewObserver?.disconnect();urls.forEach(url=>URL.revokeObjectURL(url));urls.clear();uploadCleanups.forEach(fn=>fn());root.removeEventListener('click',copy);readyResolve();};
-    dispose.ready=ready;dispose.pendingUploads=()=>uploadCount;
+    const dispose=()=>{closed=true;diagramEditor?.dispose();diagramObserver?.disconnect();queue.length=0;abort.abort();observer?.disconnect();previewObserver?.disconnect();urls.forEach(url=>URL.revokeObjectURL(url));urls.clear();uploadCleanups.forEach(fn=>fn());root.removeEventListener('click',copy);root.removeEventListener('click',enterDiagram);readyResolve();};
+    dispose.ready=Promise.all([ready,diagramsReady]);dispose.pendingUploads=()=>uploadCount;
     return dispose;
   }
   function floating(root, {topRightOffset = () => 0} = {}) {
@@ -407,10 +438,12 @@
       viewport?.removeEventListener('scroll', clamp);
     }};
   }
+  const documentBackgrounds=new WeakMap();
   function documentView(root) {
     const background=document.querySelector?.('.app-shell'),previousFocus=document.activeElement;
-    const wasInert=background?.inert,viewport=window.visualViewport;
-    if(background)background.inert=true;
+    const viewport=window.visualViewport;
+    if(background){const state=documentBackgrounds.get(background)||{count:0,inert:background.inert};state.count++;documentBackgrounds.set(background,state);background.inert=true;}
+    let disposed=false;
     const fit=()=>{
       if(!viewport)return;
       Object.assign(root.style,{top:viewport.offsetTop+'px',left:viewport.offsetLeft+'px',width:viewport.width+'px',height:viewport.height+'px'});
@@ -419,9 +452,10 @@
     viewport?.addEventListener('scroll',fit);
     fit();root.querySelector('.lab-report-window')?.focus?.({preventScroll:true});
     return ()=>{
+      if(disposed)return;disposed=true;
       viewport?.removeEventListener('resize',fit);
       viewport?.removeEventListener('scroll',fit);
-      if(background)background.inert=wasInert;
+      if(background){const state=documentBackgrounds.get(background);if(--state.count===0){background.inert=state.inert;documentBackgrounds.delete(background);}}
       if(previousFocus?.isConnected)previousFocus.focus?.({preventScroll:true});
     };
   }
@@ -448,13 +482,14 @@
     const remove=()=>{clearTimeout(timeout);dispose();sheet.remove();window.removeEventListener('afterprint',remove);};
     try{
       await dispose.ready;
+      if(sheet.querySelector('[data-diagram-error]'))throw Error('A diagram could not render. Reopen the report and retry printing.');
       if([...sheet.querySelectorAll('figure img')].some(img=>img.hidden||!img.complete||!img.naturalWidth))throw Error('Some report images could not load. Reopen the report and try printing again.');
       window.addEventListener('afterprint',remove,{once:true});
       timeout=setTimeout(remove,120000);
       window.print();
     }catch(error){remove();throw error;}
   }
-  window.LabReportContent={render,sections,displayOnly,imagePattern,mount,floating,documentView,headers,writeClipboard,readClipboard,printReport};
+  window.LabReportContent={render,sections,displayOnly,diagramMarkup,imagePattern,mount,floating,documentView,headers,writeClipboard,readClipboard,printReport};
   window.addEventListener('eagle-context-updated',()=>{
     if(clipboardSession!==identity()){copiedText=null;clipboardSession='';}
   });

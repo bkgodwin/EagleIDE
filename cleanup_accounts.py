@@ -85,6 +85,10 @@ def purge_account(run, email):
     # Deletion and registration are serialized for this identity/workspace by
     # the manager's busy guard, without holding the global users lock on disk IO.
     run.delete(kind, eagle.USER_FILES_DIR, eagle._get_user_dir(email))
+    diagrams = eagle.app.extensions.get('lab_diagrams')
+    if diagrams:
+        with diagrams.lock:
+            run.delete(kind, diagrams.root, diagrams.folder(email))
     history_path = workspace_history.root(eagle) / "history.sqlite3"
     if history_path.is_file():
         run.change(kind, history_path, "remove_deleted_account_history",

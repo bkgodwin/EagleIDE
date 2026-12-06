@@ -106,7 +106,7 @@ try{
   const manual=student.locator('.lab-manual-overlay.lab-report-fullscreen');await manual.waitFor();
   assert.equal(await student.locator('.lab-report-fullscreen').count(),1);
   assert.equal(await manual.locator('[data-float-minimize]').count(),0);
-  assert.equal(await manual.locator('.lab-report-navigation > :last-child').getAttribute('data-report-manual'),'');
+  assert.equal(await manual.locator('[data-report-manual]').getAttribute('data-report-manual'),'');
   await manual.locator('.lab-manual-search input').fill('network');
   await manual.locator('[data-chapter=network]').click();
   await screenshot(student,'manual-full-page');

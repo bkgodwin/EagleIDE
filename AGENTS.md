@@ -79,6 +79,7 @@ Required runtime components:
 |-- lab_reports.py               Account-isolated autosave drafts for continuous lab reports
 |-- lab_report_media.py          Bounded private report illustrations and class-checked reads
 |-- lab_report_uploads.py        Private videos and student/question-bound response images
+|-- lab_diagrams.py              Bounded diagram validation, personal CAS storage, and account routes
 |-- external_tools.py            Generic tool registration, class grants, scoped launch sessions, and workspace routes
 |-- tool_store.py                Bounded atomic private tool catalog and network policy
 |-- tool_storage.py              Account/tool SQLite profiles, quotas and atomic chunked saves
@@ -167,6 +168,8 @@ Required runtime components:
 |       |-- eagle-lab-access.js  Lightweight eager class entitlement check for Lab navigation
 |       |-- lab-report-content.js Escaped copy commands, authenticated images, floating windows
 |       |-- lab-report-editor.js Teacher report sections, image attachments, and live preview
+|       |-- diagram-model.js     Shared safe SVG artwork, ports, rack/socket geometry, and physical snapping
+|       |-- diagram-editor.js    Lazy fullscreen diagram canvas, personal menu, autosave and device recovery
 |       |-- lab-manual.js        Local searchable Linux/PVE/networking/hosting reference
 |       |-- ui/modal.js          Shared modal helper
 |       |-- state-socket.js      Migration-era source fragment; not loaded directly
@@ -352,6 +355,48 @@ printed backgrounds and keep blank image-response space together across pages.
 Report/folder reads run in parallel with server probes once the class is known;
 the initial bootstrap supplies a class if account restoration has not yet done so.
 Reject report opens after their class, server workspace or account changes.
+
+Lab diagrams are data-only version 1 documents, never uploaded SVG/HTML or executable
+code. `static/diagram-catalog.json` defines symbol sizes, physical ports, rack heights
+and motherboard sockets for both Python validation and browser geometry. The editor
+adds flowcharts, networking, rack gear, PC components, programming blocks and generic
+Blueprint pins. Physical rack placement uses numbered bottom U slots, occupancy
+checks and front-port patching, matching Infra Sim's physical workflow without its
+network simulation or configuration. Mounts follow their parent; one physical
+connector accepts one wire. Preserve media-independent flow pin branching, bounded
+wire bends and independently styled endpoints. Server validation canonicalizes
+mount positions and rejects overlap, dangling ports, duplicate IDs and invalid data.
+
+`diagram` report sections are display-only with zero points. `diagram_response`
+sections carry a structured answer and an optional `diagram` starter. Drafts may
+hold null until opened; final responses require nonempty diagram work and receive
+manual scores through existing revision-checked grading. Starters remain teacher
+metadata; student reset is undoable and updates only their response. The shared
+renderer lazily draws previews, supports read-only grading and eagerly prepares
+vector diagrams for portrait printing. It does not fetch external images or code.
+Opening a diagram suspends interaction with its report/console but MUST NOT unmount
+or navigate the PVE iframe. Done returns to the exact report or server workspace.
+Report save failures retain the edited diagram in the parent report with a visible
+warning. Nested document views reference-count background inert state and release
+viewport, input and account listeners on every exit.
+
+The lazy `labDiagrams` feature also supplies My diagrams under Lab Manual. Personal
+documents live in `lab_data/diagrams/<account hash>/`, independently of reports and
+classes, with 40 documents/account, 150 nodes/240 wires, 32 bends/wire and a 192 KB
+document cap. Combined report starters cap at 384 KB; draft/final responses cap at
+512 KB. Only authenticated current students/teachers access their own personal
+routes. Saves/deletion use CAS revisions; conflicts preserve local work and allow
+Save a copy. Account deletion and confirmed deleted-account cleanup remove personal
+diagrams while retained assignment evidence follows existing submission rules.
+Session-scoped device recovery lasts seven days; queued writes recheck account
+identity before admission. Back up personal diagrams with the private lab directory.
+Run `node --test tests/diagram_model.test.js` and
+`python -m unittest tests.test_lab_diagrams -v`. The isolated
+`tests/lab_diagrams_browser_checks.mjs` starts its own `--lab` fixture and uses the
+existing EAGLE_LAB_PYTHON/PLAYWRIGHT_MODULE/BROWSER/SCREENSHOT_DIR settings. Set
+EAGLE_LAB_TEST_ENGINE=webkit for simulated iPad input; physical iPads remain a
+separate deployment check.
+
 `lab_report_media.py` stores immutable metadata-free JPEGs below
 `assignments/.lab-report-media/<hashed author>/`. Uploads require current class
 author access (including current CoTeachers), accept static JPEG/PNG up to 5 MB
