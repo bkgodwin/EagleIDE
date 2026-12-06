@@ -89,9 +89,9 @@ test('rack cables run on side rails and partial shared trunks become visible bun
   const one = M.connect(d, { node: a.id, port: 'ETH1' }, { node: b.id, port: 'ETH1' }),
     two = M.connect(d, { node: a.id, port: 'ETH2' }, { node: b.id, port: 'ETH2' });
   const ps = M.route(d, one);
-  assert.ok(ps.some((p) => p.x === rack.x - 18));
+  assert.ok(ps.some((p) => p.x === rack.x - 28));
   const bundles = R.bundles(d.wires, new Map(d.wires.map((w) => [w.id, M.route(d, w)])));
-  assert.ok(bundles.some((b) => b.ids.length === 2 && b.a.x === rack.x - 18));
+  assert.ok(bundles.some((b) => b.ids.length === 2 && b.a.x === rack.x - 28));
   assert.match(M.svg(d), /data-bundle=/);
   one.bends = [{ x: 700, y: 300 }];
   assert.deepEqual(M.route(d, one)[1], one.bends[0]);

@@ -191,6 +191,10 @@ def validate(raw):
                 'bends': [{'x': number(p.get('x'), -COORD_LIMIT, COORD_LIMIT), 'y': number(p.get('y'), -COORD_LIMIT, COORD_LIMIT)} for p in bends if isinstance(p, dict)],
                 'color': color(source.get('color', '#2563eb')), 'width': number(source.get('width', 2), 1, 8),
                 'dash': dash, 'start': start, 'end': end, 'label': text(source.get('label', ''), 200)}
+        if 'autoColor' in source:
+            if type(source['autoColor']) is not bool:
+                raise ValueError('Invalid cable color mode')
+            wire['autoColor'] = source['autoColor']
         if len(wire['bends']) != len(bends) or wire['from'] == wire['to']:
             raise ValueError('Invalid wire route')
         if wire['width'] not in range(1, 9):

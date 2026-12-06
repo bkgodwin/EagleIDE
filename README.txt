@@ -1464,7 +1464,14 @@ V selects, H pans, W wires, and Ctrl/Command Z undoes.
 
 Hardware snaps to matching motherboard sockets or free rack units. Automatic
 rack cables run along side rails. Shared paths thicken and show a cable count;
-tap the shared path again to select the next cable. Ordinary automatic wiring
+tap the shared path again to select the next cable. Bundles show separated colored
+cables, and new rack cables alternate colors. Pick a color in wire Properties to
+override it, or enable Alternate rack cable colors to restore the automatic color.
+Drag a wire segment across its direction to shift that portion of the route;
+connected endpoints stay fixed. Double click (or double tap) a wire to add a bend.
+Properties also has Add bend; select a bend and use arrow keys to nudge it.
+Larger connector targets choose the nearest visible port in dense patch panels.
+Ordinary automatic wiring
 routes around other symbols. Manual bends keep your chosen path.
 
 Python blocks are first in the symbol menu. Basic starts with procedural coding
@@ -1472,6 +1479,10 @@ and functions; Advanced adds built-ins, classes/OOP, exceptions and other langua
 features. Start with Program, then click blocks to add them to the selected body,
 or drag blocks into a body/parameter. Loops, conditions, functions and classes
 grow as you add blocks. Drag a block away to detach it with its children.
+
+Collapse the Python blocks folder to read the diagram with plain filled parameter
+text and no editing boxes or buttons. Expand it again to edit. Block interiors
+carry a faint tint matching the header and continuous left accent.
 
 Fill parameter boxes directly on the canvas. Use the function button beside a
 value to nest input(), int() or another expression. Argument + / - controls add
@@ -1503,8 +1514,11 @@ Blueprint, material and landscape nodes with links to Epic's references.
 Select rack equipment and use Front/Back on the canvas or in Properties. Selecting
 the rack switches all mounted equipment. Power is on the back; the server has two
 separate redundant power inputs and rear network/management I/O. Both views keep
-the same wiring. Rack Properties accepts a height from 1 to 60 U and separate Draw
-top support / Draw bottom support options. Shortening a rack cannot discard mounted
+the same wiring. Patch-panel rear numbering mirrors the front layout and uses IDC
+terminal artwork; switch/router fronts show grouped ports and status indicators.
+Rack Properties accepts a height from 1 to 60 U and separate Draw
+top support / Draw bottom support options. Removing either opens the backplate
+while keeping the U guide lines. Shortening a rack cannot discard mounted
 equipment. Networking includes logical routers, switches and other devices.
 Computer components and Server use matching vector illustrations with realistic
 connector shapes and layouts. The canvas supports positions up to one million

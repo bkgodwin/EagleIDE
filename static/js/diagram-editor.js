@@ -118,9 +118,12 @@
       future = [],
       drag = null,
       pinch = null,
-      fenceDraft = null;
+      fenceDraft = null,
+      lastWireTap = null,
+      lastBendTime = 0;
     let programUI,
-      programLevel = 'basic';
+      programLevel = 'basic',
+      programReading = true;
     let propertyTimer,
       propertyJob = null;
     function commitProperty() {
@@ -132,7 +135,15 @@
     }
     const pointers = new Map(),
       readOnly = !!options.readOnly;
-    const style = { color: '#2563eb', width: 2, dash: 'solid', start: 'none', end: 'arrow', label: '' };
+    const style = {
+      color: '#2563eb',
+      width: 2,
+      dash: 'solid',
+      start: 'none',
+      end: 'arrow',
+      label: '',
+      autoColor: true
+    };
     function message(text) {
       status.textContent = text;
     }
@@ -369,11 +380,18 @@
     }
     function render() {
       const before = canvas.querySelector('svg'),
-        focus = before?.contains(document.activeElement) ? document.activeElement.dataset : null;
+        focus = before?.contains(document.activeElement)
+          ? {
+              ...document.activeElement.dataset,
+              wire: document.activeElement.closest('[data-wire]')?.dataset.wire
+            }
+          : null;
       canvas.innerHTML = M.svg(doc, {
         interactive: true,
         grid: true,
-        viewBox: `${view.x} ${view.y} ${view.w} ${view.h}`
+        viewBox: `${view.x} ${view.y} ${view.w} ${view.h}`,
+        unitsPerPixel: view.w / Math.max(1, canvas.clientWidth),
+        selectedWire: selected
       });
       const svg = canvas.querySelector('svg');
       root.classList.toggle(
@@ -481,18 +499,15 @@
       }
       if (w && !readOnly)
         w.bends.forEach((p, i) => {
-          const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-          for (const [k, v] of Object.entries({
-            cx: p.x,
-            cy: p.y,
-            r: 8,
-            fill: '#fff',
-            stroke: '#0284c7',
-            'stroke-width': 2,
-            'data-bend': i
-          }))
-            c.setAttribute(k, v);
-          svg.append(c);
+          const scale = view.w / Math.max(1, canvas.clientWidth),
+            g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.dataset.bend = i;
+          g.dataset.wire = w.id;
+          g.setAttribute('tabindex', '0');
+          g.setAttribute('role', 'button');
+          g.setAttribute('aria-label', 'Move bend ' + (i + 1));
+          g.innerHTML = `<circle cx="${p.x}" cy="${p.y}" r="${6 * scale}" fill="#f4fbff" stroke="#186ba7" stroke-width="2" vector-effect="non-scaling-stroke"/><circle data-bend-hit="" cx="${p.x}" cy="${p.y}" r="${16 * scale}" fill="transparent"/>`;
+          svg.append(g);
         });
       if (draftWire) {
         const p = M.point(doc, draftWire.from),
@@ -517,6 +532,14 @@
       else if (focus?.port)
         svg
           .querySelector(`[data-owner="${CSS.escape(focus.owner)}"][data-port="${CSS.escape(focus.port)}"]`)
+          ?.focus({ preventScroll: true });
+      else if (focus?.bend !== undefined)
+        svg
+          .querySelector(`[data-wire="${CSS.escape(focus.wire)}"][data-bend="${focus.bend}"]`)
+          ?.focus({ preventScroll: true });
+      else if (focus?.wireEnd)
+        svg
+          .querySelector(`[data-wire="${CSS.escape(focus.wire)}"] [data-wire-end="${focus.wireEnd}"]`)
           ?.focus({ preventScroll: true });
       else if (focus?.wire)
         svg.querySelector(`[data-wire="${CSS.escape(focus.wire)}"]`)?.focus({ preventScroll: true });
@@ -549,6 +572,9 @@
                   doc.wires = doc.wires.filter((w) =>
                     [w.from, w.to].every((e) => e.node !== n.id || M.ports(n).some((p) => p.id === e.port))
                   );
+              } else if (key === 'autoColor') {
+                n.autoColor = value;
+                if (value) n.color = M.wireTools.autoColor(doc, n);
               } else if (key === 'rackUnits') {
                 if (
                   doc.nodes.some(
@@ -576,7 +602,11 @@
                 ].includes(key)
                   ? Number(value)
                   : value;
-            } else style[key] = ['width'].includes(key) ? Number(value) : value;
+              if (key === 'color' && doc.wires.includes(n)) n.autoColor = false;
+            } else {
+              style[key] = key === 'width' ? Number(value) : value;
+              if (key === 'color') style.autoColor = false;
+            }
           });
           if (refresh) properties();
         };
@@ -629,6 +659,21 @@
         ?.addEventListener('click', () =>
           mutate(() => (doc.wires.find((v) => v.id === selected).bends = []))
         );
+      inspector.querySelector('[data-add-bend]')?.addEventListener('click', () =>
+        mutate(() => {
+          const w = doc.wires.find((w) => w.id === selected),
+            ps = M.route(doc, w),
+            longest = ps
+              .slice(1)
+              .map((p, i) => ({ i, length: Math.hypot(p.x - ps[i].x, p.y - ps[i].y) }))
+              .sort((a, b) => b.length - a.length)[0];
+          M.wireTools.insertBend(doc, w, {
+            x: (ps[longest.i].x + ps[longest.i + 1].x) / 2,
+            y: (ps[longest.i].y + ps[longest.i + 1].y) / 2
+          });
+          properties();
+        })
+      );
       inspector.querySelector('[data-set-bends]')?.addEventListener('click', () =>
         mutate(() => {
           const w = doc.wires.find((v) => v.id === selected);
@@ -701,7 +746,10 @@
                 `<textarea data-property="label" maxlength="${n ? 500 : 200}" rows="3">${esc(item.label)}</textarea>`
               )
             : '<p>Select an element to edit it. Add a symbol from the palette. These settings apply to new wires.</p>') +
-        (accent ? label(n ? 'Accent color' : 'Line color', prop('color', item.color, 'color')) : '');
+        (accent ? label(n ? 'Accent color' : 'Line color', prop('color', item.color, 'color')) : '') +
+        (!n
+          ? `<label class="diagram-property-check"><input type="checkbox" data-property="autoColor" ${item.autoColor ? 'checked' : ''}>${w ? 'Automatic cable color' : 'Alternate rack cable colors'}</label>`
+          : '');
       if (n) {
         if (n.kind === 'rack' || M.catalog()[n.kind].rackSize)
           inspector.innerHTML += `<div class="diagram-view-choice" role="group" aria-label="Equipment view"><button type="button" data-equipment-view="front" aria-pressed="${n.view === 'front'}">Front</button><button type="button" data-equipment-view="rear" aria-pressed="${n.view === 'rear'}">Back</button></div><p>${n.kind === 'rack' ? 'Switch all mounted equipment. ' : ''}Back shows power and rear I/O. Both views share the same wiring.</p>`;
@@ -785,7 +833,7 @@
           );
         if (w)
           inspector.innerHTML +=
-            '<button type="button" data-reconnect="from">Reconnect start</button><button type="button" data-reconnect="to">Reconnect end</button><button type="button" data-explicit-bends>Edit bends on canvas</button><button type="button" data-clear-bends>Automatic right-angle route</button>' +
+            '<button type="button" data-reconnect="from">Reconnect start</button><button type="button" data-reconnect="to">Reconnect end</button><button type="button" data-add-bend>Add bend</button><button type="button" data-explicit-bends>Edit bends on canvas</button><button type="button" data-clear-bends>Automatic right-angle route</button>' +
             label(
               'Bends · one x,y per line',
               `<textarea name="bends" rows="5">${esc(w.bends.map((p) => p.x + ',' + p.y).join('\n'))}</textarea>`
@@ -856,9 +904,52 @@
         .querySelector(`[data-equipment-view="${face}"]`)
         ?.focus({ preventScroll: true });
     });
+    function nearbyPort(event) {
+      if (!Number.isFinite(event.clientX)) return null;
+      return M.hitPort(
+        doc,
+        screenPoint(event),
+        ((event.pointerType === 'touch' ? 23 : 16) * view.w) / Math.max(1, canvas.clientWidth),
+        event.target.closest('[data-node]')?.dataset.node
+      );
+    }
     function endpointAt(event) {
-      const p = event.target.closest('[data-port]');
-      return p ? { node: p.dataset.owner, port: p.dataset.port } : clamp(screenPoint(event));
+      const near = nearbyPort(event),
+        p = event.target.closest('[data-port]');
+      return near
+        ? { node: near.node, port: near.port }
+        : p
+          ? { node: p.dataset.owner, port: p.dataset.port }
+          : clamp(screenPoint(event));
+    }
+    function portHint(event) {
+      const svg = canvas.querySelector('svg');
+      if (!svg) return;
+      const near = nearbyPort(event);
+      svg.querySelector('[data-port-hover]')?.remove();
+      canvas.querySelector('.diagram-port-hint')?.remove();
+      if (!near || drag?.moved || readOnly) return;
+      const n = doc.nodes.find((n) => n.id === near.node),
+        p = M.ports(n).find((p) => p.id === near.port),
+        scale = view.w / Math.max(1, canvas.clientWidth),
+        ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      for (const [key, value] of Object.entries({
+        cx: near.point.x,
+        cy: near.point.y,
+        r: 9 * scale,
+        fill: 'none',
+        stroke: '#e97622',
+        'stroke-width': 2,
+        'vector-effect': 'non-scaling-stroke',
+        'pointer-events': 'none',
+        'data-port-hover': ''
+      }))
+        ring.setAttribute(key, value);
+      svg.append(ring);
+      const hint = document.createElement('div');
+      hint.className = 'diagram-port-hint';
+      hint.textContent = M.catalog()[n.kind].label + ' · ' + p.label;
+      canvas.append(hint);
     }
     function syncTools() {
       root
@@ -917,6 +1008,21 @@
       }
       render();
     }
+    root.addEventListener('pointerdown', (event) => {
+      if (!event.composedPath().includes(canvas)) lastWireTap = null;
+    });
+    function insertWireBend(identity, p) {
+      mutate(() => {
+        M.wireTools.insertBend(
+          doc,
+          doc.wires.find((w) => w.id === identity),
+          p
+        );
+        selected = identity;
+      });
+      lastBendTime = performance.now();
+      properties();
+    }
     canvas.addEventListener('pointerdown', (event) => {
       if (event.target.closest('.diagram-context-tools')) return;
       commitProperty();
@@ -951,10 +1057,51 @@
       }
       const node = event.target.closest('[data-node]'),
         wire = event.target.closest('[data-wire]'),
-        bend = event.target.closest('[data-bend]'),
-        port = event.target.closest('[data-port]');
+        bend = event.target.closest('[data-bend]');
       const p = screenPoint(event),
-        labelNode = node && doc.nodes.find((n) => n.id === node.dataset.node);
+        labelNode = node && doc.nodes.find((n) => n.id === node.dataset.node),
+        near = nearbyPort(event);
+      let port = near
+          ? { node: near.node, port: near.port }
+          : event.target.closest('[data-port]')
+            ? endpointAt(event)
+            : null,
+        wireEnd = event.target.closest('[data-wire-end]')?.dataset.wireEnd,
+        wireId = wire?.dataset.wire,
+        bundle = event.target.closest('[data-bundle]')?.dataset.bundle;
+      if (bundle) {
+        const ids = bundle.split(',');
+        wireId = ids.includes(selected) ? selected : ids[0];
+      }
+      if (wireEnd && port) {
+        const end = doc.wires.find((w) => w.id === wireId)?.[wireEnd];
+        if (end?.node && (end.node !== port.node || end.port !== port.port)) wireEnd = null;
+      }
+      if (bend || wireEnd || event.target.closest('[data-wire-label]')) port = null;
+      if (port && tool !== 'wire' && !draftWire && !reconnect) {
+        const n = doc.nodes.find((n) => n.id === port.node),
+          connection = M.ports(n).find((p) => p.id === port.port);
+        const existing =
+          connection.media !== 'signal' &&
+          doc.wires.find((w) => [w.from, w.to].some((e) => e.node === port.node && e.port === port.port));
+        if (existing) {
+          wireId = existing.id;
+          port = null;
+        }
+      }
+      const route =
+          wireId &&
+          M.wireTools.route(
+            doc,
+            doc.wires.find((w) => w.id === wireId)
+          ),
+        segment =
+          route &&
+          M.wireTools.closestSegment(
+            doc,
+            doc.wires.find((w) => w.id === wireId),
+            p
+          );
       drag = {
         id: event.pointerId,
         x: event.clientX,
@@ -962,11 +1109,16 @@
         p,
         view: { ...view },
         before: JSON.stringify(doc),
-        node: node?.dataset.node,
+        node: wireId ? undefined : node?.dataset.node,
         bend: bend?.dataset.bend,
-        wireEnd: event.target.closest('[data-wire-end]')?.dataset.wireEnd,
-        wire: wire?.dataset.wire,
-        bundle: event.target.closest('[data-bundle]')?.dataset.bundle,
+        wireEnd,
+        wire: wireId,
+        bundle,
+        segment:
+          !port && !wireEnd && !bend && !event.target.closest('[data-wire-label]') && tool === 'select'
+            ? segment?.index
+            : undefined,
+        route,
         previousSelection: selected,
         fenceDraw: tool === 'fence' && !readOnly,
         fenceResize:
@@ -995,21 +1147,22 @@
           tool === 'select' && !readOnly
             ? event.target.closest('[data-wire-label]')?.getAttribute('data-wire-label')
             : null,
-        endpoint: port ? endpointAt(event) : null,
+        endpoint: port,
         target: event.target,
         moved: false
       };
       if (drag.fenceResize || drag.textResize || drag.textRotate)
         select(drag.fenceResize || drag.textResize || drag.textRotate);
       else if (!port && tool !== 'wire' && tool !== 'fence' && !reconnect) {
-        if (node) select(node.dataset.node);
-        else if (wire) select(wire.dataset.wire);
+        if (wireId) select(wireId);
+        else if (node) select(node.dataset.node);
         else if (!bend) select('');
       }
       event.preventDefault();
       canvas.focus({ preventScroll: true });
     });
     function movePointer(event) {
+      portHint(event);
       if (draftWire && !pointers.has(event.pointerId)) {
         wireCursor = clamp(screenPoint(event));
         const p = M.point(doc, draftWire.from);
@@ -1110,7 +1263,7 @@
         render();
         return;
       }
-      if (drag.endpoint || tool === 'wire' || reconnect) return;
+      if (drag.endpoint || drag.wireEnd || tool === 'wire' || reconnect) return;
       if (drag.node && !readOnly && tool !== 'pan') {
         doc = JSON.parse(drag.before);
         const n = doc.nodes.find((n) => n.id === drag.node),
@@ -1132,8 +1285,18 @@
           message(e.message);
         }
       } else if (drag.bend !== undefined && !readOnly) {
-        const w = doc.wires.find((w) => w.id === selected);
+        doc = JSON.parse(drag.before);
+        const w = doc.wires.find((w) => w.id === drag.wire);
         w.bends[Number(drag.bend)] = clamp(screenPoint(event));
+      } else if (drag.segment !== undefined && !readOnly) {
+        doc = JSON.parse(drag.before);
+        const w = doc.wires.find((w) => w.id === drag.wire),
+          p = screenPoint(event);
+        try {
+          M.wireTools.moveSegment(doc, w, drag.segment, p.x - drag.p.x, p.y - drag.p.y, drag.route);
+        } catch (error) {
+          message(error.message);
+        }
       } else {
         view = {
           ...drag.view,
@@ -1196,6 +1359,20 @@
         render();
         return;
       }
+      if (d.endpoint) {
+        const dest = nearbyPort(event);
+        if (d.moved && dest && (dest.node !== d.endpoint.node || dest.port !== d.endpoint.port)) {
+          if (!draftWire) activateEndpoint(d.endpoint);
+          activateEndpoint({ node: dest.node, port: dest.port });
+        } else activateEndpoint(d.endpoint);
+        return;
+      }
+      if (d.wireEnd && d.moved) {
+        selected = d.wire;
+        reconnect = d.wireEnd;
+        activateEndpoint(endpointAt(event));
+        return;
+      }
       if (d.moved) {
         const moving = doc.nodes.find((n) => n.id === d.node);
         if (moving?.program) {
@@ -1229,6 +1406,21 @@
         render();
         return;
       }
+      // Pointer capture and redraws replace click targets; track double clicks/taps on the stable canvas.
+      if (d.segment !== undefined && !readOnly && tool === 'select') {
+        const key = d.bundle || d.wire,
+          now = performance.now();
+        if (
+          lastWireTap?.key === key &&
+          now - lastWireTap.time < 400 &&
+          Math.hypot(event.clientX - lastWireTap.x, event.clientY - lastWireTap.y) < 12
+        ) {
+          lastWireTap = null;
+          insertWireBend(d.wire, screenPoint(event));
+          return;
+        }
+        lastWireTap = { key, time: now, x: event.clientX, y: event.clientY };
+      } else lastWireTap = null;
       if (d.bundle && tool === 'select' && !draftWire && !reconnect) {
         const ids = d.bundle.split(',');
         select(ids[(ids.indexOf(d.previousSelection) + 1) % ids.length]);
@@ -1255,6 +1447,30 @@
         } else activateEndpoint(ep);
       }
     }
+    canvas.addEventListener('dblclick', (event) => {
+      if (
+        readOnly ||
+        performance.now() - lastBendTime < 400 ||
+        tool !== 'select' ||
+        event.target.closest('[data-port],[data-wire-end],[data-wire-label],[data-bend]')
+      )
+        return;
+      const owner = event.target.closest('[data-wire]'),
+        p = screenPoint(event);
+      const nearest = M.visibleWires(doc)
+        .map((w) => ({ w, hit: M.wireTools.closestSegment(doc, w, p) }))
+        .filter((v) => v.hit && v.hit.distance < (14 * view.w) / Math.max(1, canvas.clientWidth))
+        .sort((a, b) => a.hit.distance - b.hit.distance || (a.w.id === selected ? -1 : 1))[0];
+      if (!owner && !nearest) return;
+      event.preventDefault();
+      const ids = event.target.closest('[data-bundle]')?.dataset.bundle.split(','),
+        id = ids ? (ids.includes(selected) ? selected : ids[0]) : owner?.dataset.wire || nearest.w.id;
+      insertWireBend(id, p);
+    });
+    canvas.addEventListener('pointerleave', () => {
+      canvas.querySelector('[data-port-hover]')?.remove();
+      canvas.querySelector('.diagram-port-hint')?.remove();
+    });
     canvas.addEventListener('auxclick', (e) => {
       if (e.button === 1) e.preventDefault();
     });
@@ -1333,6 +1549,22 @@
           root.querySelector(`button[data-tool="${name}"]`).click();
         return;
       }
+      if (
+        !readOnly &&
+        (event.key === 'Enter' || event.key === ' ') &&
+        event.target.closest('[data-wire-end]')
+      ) {
+        event.preventDefault();
+        selected = event.target.closest('[data-wire]').dataset.wire;
+        reconnect = event.target.closest('[data-wire-end]').dataset.wireEnd;
+        tool = 'wire';
+        autoWiring = true;
+        syncTools();
+        properties();
+        render();
+        message('Tap a connector or canvas position to reconnect this line end.');
+        return;
+      }
       if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('[data-bundle]')) {
         event.preventDefault();
         const ids = event.target.closest('[data-bundle]').dataset.bundle.split(',');
@@ -1353,11 +1585,31 @@
         activateEndpoint(endpointAt(event));
         return;
       }
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('[data-wire]')) {
+        event.preventDefault();
+        select(event.target.closest('[data-wire]').dataset.wire);
+        return;
+      }
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
         mutate(() => M.remove(doc, selected));
         selected = '';
         properties();
+        return;
+      }
+      const bendTarget = event.target.closest('[data-bend]');
+      if (bendTarget && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+        event.preventDefault();
+        const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+            event.key
+          ],
+          step = event.shiftKey ? 50 : 10;
+        mutate(() => {
+          const w = doc.wires.find((w) => w.id === bendTarget.dataset.wire),
+            p = w.bends[Number(bendTarget.dataset.bend)];
+          p.x += delta[0] * step;
+          p.y += delta[1] * step;
+        });
         return;
       }
       const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
@@ -1550,6 +1802,7 @@
         const category = summary.parentElement;
         category.open = !category.open;
         if (category.open) for (const child of category.querySelectorAll('details')) child.open = true;
+        if (category.dataset.symbolCategory === 'Programming') syncProgramReading();
         return;
       }
       const button = event.target.closest('[data-add]');
@@ -1561,6 +1814,15 @@
       insertSymbol(button.dataset.add, { x: view.x + view.w * 0.35, y: view.y + view.h * 0.25 }, true);
     });
     $('[data-symbol-search]').oninput = palette;
+    function syncProgramReading() {
+      const category = symbols.querySelector('[data-symbol-category="Programming"]');
+      const value = category ? !category.open : !paletteState.has('Programming');
+      if (value === programReading && root.classList.contains('program-reading') === value) return;
+      programUI?.commit();
+      programReading = value;
+      root.classList.toggle('program-reading', value);
+      render();
+    }
     function palette() {
       const q = $('[data-symbol-search]').value.trim().toLowerCase();
       const order = [
@@ -1620,8 +1882,10 @@
       symbols.innerHTML =
         entries(tree) ||
         `<p class="diagram-empty-search">No symbols found. Try a category or a shorter name.${programLevel === 'basic' ? '<button type="button" data-program-level="advanced">Search advanced Python blocks</button>' : ''}</p>`;
+      syncProgramReading();
       symbols.querySelectorAll('details').forEach((el) =>
         el.addEventListener('toggle', () => {
+          if (el.dataset.symbolCategory === 'Programming') syncProgramReading();
           if (q) return;
           if (el.open) {
             paletteState.add(el.dataset.symbolCategory);
@@ -1789,6 +2053,7 @@
       readOnly,
       mutate: (fn, config) => mutate(() => fn(doc), config),
       dragged: () => drag?.node,
+      reading: () => programReading,
       openIDE: openProgramIDE,
       level: () => programLevel
     });

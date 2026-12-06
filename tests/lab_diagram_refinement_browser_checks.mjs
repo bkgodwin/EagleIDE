@@ -458,6 +458,16 @@ try {
   await png(page, 'interaction-transparent');
   await page.locator('[data-diagram-done]').click();
   await openDocument(page, 'free');
+  await page.evaluate(() => {
+    const svg = document.querySelector('.diagram-canvas > svg'),
+      p = svg.createSVGPoint();
+    p.x = 175;
+    p.y = 145;
+    const screen = p.matrixTransform(svg.getScreenCTM());
+    window.refinementWirePoint = { x: screen.x, y: screen.y };
+  });
+  const wirePoint = await page.evaluate(() => refinementWirePoint);
+  await page.mouse.click(wirePoint.x, wirePoint.y);
   await page.locator('[data-wire-end=to]').click();
   assert.equal(await page.locator('[data-tool=wire]').getAttribute('aria-pressed'), 'true');
   await page.locator('[data-port=left]').click();
@@ -568,7 +578,9 @@ try {
   );
   const hardwareState = await page.evaluate(() => LabDiagram.active().getDocument()),
     serverId = hardwareState.nodes.find((n) => n.kind === 'server').id;
-  await page.locator(`[data-node="${serverId}"]`).click();
+  // Select the equipment through its keyboard control, independent of its dense rear I/O.
+  await page.locator(`[data-node="${serverId}"]`).focus();
+  await page.keyboard.press('Enter');
   await props(page);
   const viewChoice = page.locator('.diagram-inspector .diagram-view-choice');
   await viewChoice.locator('[data-equipment-view=front]').click();

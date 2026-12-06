@@ -16,6 +16,27 @@ def node(kind, identity='n1', **extra):
 
 
 class DiagramTests(unittest.TestCase):
+    def test_rack_patch_numbers_and_cable_color_mode_roundtrip(self):
+        panel = node('patch_panel')
+        ps = {p['id']: p for p in ports(panel)}
+        for i in range(1, 25):
+            self.assertEqual(ps[f'ETH{i}']['x'] + ps[f'REAR{i}']['x'], size(panel)[0])
+            self.assertEqual(ps[f'REAR{i}']['face'], 'rear')
+        wire = dict(id='wire', **{'from': {'x': 0, 'y': 0}, 'to': {'x': 500, 'y': 0}}, color='#ff6633', autoColor=False)
+        document = dict(version=1, nodes=[panel], wires=[wire])
+        with tempfile.TemporaryDirectory() as root:
+            store = DiagramStore(Path(root))
+            store.save('synthetic@example.test', 'a' * 32, 'Cables', document, 0)
+            saved = store.get('synthetic@example.test', 'a' * 32)['document']
+            self.assertFalse(saved['wires'][0]['autoColor'])
+            self.assertEqual(saved['wires'][0]['color'], '#ff6633')
+        wire['autoColor'] = True
+        self.assertTrue(validate(document)['wires'][0]['autoColor'])
+        for invalid in ('true', 1, None, [], {}):
+            wire['autoColor'] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                validate(document)
+
     def test_signed_world_positions_bends_mounts_and_server_name(self):
         board=node('motherboard','board');board.update(x=-120000,y=-75000)
         cpu=node('cpu','cpu',parent='board',slot='cpu')
