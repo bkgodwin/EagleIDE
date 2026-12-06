@@ -141,8 +141,8 @@ test('Python stacks and loop bodies snap and move together while a child can be 
   M.move(d, body, 1000, 1000);
   M.move(d, loop, 500, 500);
   assert.deepEqual([body.x, body.y], [1000, 1000]);
-  M.move(d, loop, 6000, 4000);
-  assert.ok(d.nodes.every((n) => n.x <= 6000 && n.y <= 4000));
+  M.move(d, loop, M.coordinateLimit, M.coordinateLimit);
+  assert.ok(d.nodes.every((n) => n.x <= M.coordinateLimit && n.y <= M.coordinateLimit));
   assert.doesNotThrow(() => M.svg(d));
 });
 test('the editor grid follows arbitrary viewports while exports are transparent and cropped to content', () => {

@@ -235,11 +235,6 @@ body .lab-diagram-library button.btn {
   font-weight: 600;
   padding-block: 7px;
 }
-.diagram-palette-hint {
-  font-size: 10px;
-  color: var(--lab-muted);
-  margin: -4px 0 10px;
-}
 .diagram-symbol-row {
   display: flex;
   gap: 2px;

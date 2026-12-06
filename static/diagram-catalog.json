@@ -244,7 +244,7 @@
     "accent": "#64748b"
   },
   "program": {
-    "label": "print(\"Hello\")",
+    "label": "print()",
     "group": "Programming",
     "w": 240,
     "h": 74,
@@ -266,11 +266,14 @@
       }
     ],
     "subcategory": "Input & output",
-    "accent": "#7357c7",
-    "block": "stack"
+    "accent": "#64a6c8",
+    "block": "stack",
+    "template": "print( )",
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "print"
   },
   "loop": {
-    "label": "for item in items:",
+    "label": "For loop",
     "group": "Programming",
     "w": 220,
     "h": 150,
@@ -292,11 +295,13 @@
       }
     ],
     "subcategory": "Control flow",
-    "accent": "#8c5e0c",
-    "block": "control"
+    "accent": "#d7ac61",
+    "block": "control",
+    "template": "for ____ in ____:",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "function": {
-    "label": "def greet(name):",
+    "label": "Function definition",
     "group": "Programming",
     "w": 240,
     "h": 74,
@@ -317,12 +322,14 @@
         "media": "signal"
       }
     ],
-    "subcategory": "Functions",
-    "accent": "#ae4da5",
-    "block": "hat"
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
+    "block": "hat",
+    "template": "def ____ ( ):",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "variable": {
-    "label": "score = 0",
+    "label": "Assignment",
     "group": "Programming",
     "w": 240,
     "h": 74,
@@ -343,9 +350,11 @@
         "media": "signal"
       }
     ],
-    "subcategory": "Variables & data",
-    "accent": "#a64b1a",
-    "block": "stack"
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
+    "block": "stack",
+    "template": "____ = ____",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "blueprint": {
     "label": "Blueprint node",
@@ -1525,7 +1534,7 @@
     "accent": "#52647e"
   },
   "server": {
-    "label": "PowerEdge-style server (2U)",
+    "label": "Server",
     "group": "Rack equipment",
     "w": 372,
     "h": 80,
@@ -1614,20 +1623,7 @@
     ],
     "rackSize": 2,
     "subcategory": "Compute",
-    "accent": "#52647e",
-    "art": {
-      "src": "/static/diagram-hardware/server-front.webp?v=20261205-art",
-      "width": 2172,
-      "height": 724,
-      "box": [
-        5,
-        161,
-        2164,
-        403
-      ],
-      "view": "front",
-      "contain": true
-    }
+    "accent": "#52647e"
   },
   "ups": {
     "label": "UPS",
@@ -1870,35 +1866,40 @@
         "label": "ATX24",
         "x": 468,
         "y": 196,
-        "media": "power"
+        "media": "power",
+        "direction": "right"
       },
       {
         "id": "CPU8",
         "label": "CPU8",
         "x": 96,
         "y": 14,
-        "media": "power"
+        "media": "power",
+        "direction": "up"
       },
       {
         "id": "SATA1",
         "label": "SATA1",
-        "x": 451,
-        "y": 438,
-        "media": "sata"
+        "x": 468,
+        "y": 396,
+        "media": "sata",
+        "direction": "right"
       },
       {
         "id": "SATA2",
         "label": "SATA2",
-        "x": 474,
-        "y": 438,
-        "media": "sata"
+        "x": 468,
+        "y": 427,
+        "media": "sata",
+        "direction": "right"
       },
       {
         "id": "FAN1",
         "label": "FAN1",
         "x": 314,
         "y": 15,
-        "media": "power"
+        "media": "power",
+        "direction": "up"
       },
       {
         "id": "FAN2",
@@ -1909,7 +1910,7 @@
       },
       {
         "id": "USB",
-        "label": "USB",
+        "label": "Internal USB 3 header",
         "x": 268,
         "y": 594,
         "media": "usb"
@@ -1918,7 +1919,7 @@
         "id": "IO_DP",
         "label": "Rear DisplayPort",
         "x": 25,
-        "y": 88,
+        "y": 78,
         "media": "video",
         "direction": "left"
       },
@@ -1926,7 +1927,7 @@
         "id": "IO_HDMI",
         "label": "Rear HDMI",
         "x": 25,
-        "y": 133,
+        "y": 104,
         "media": "video",
         "direction": "left"
       },
@@ -1934,7 +1935,7 @@
         "id": "IO_USB1",
         "label": "Rear USB 2.0",
         "x": 23,
-        "y": 169,
+        "y": 130,
         "media": "usb",
         "direction": "left"
       },
@@ -1942,7 +1943,7 @@
         "id": "IO_USB2",
         "label": "Rear USB 2.0",
         "x": 23,
-        "y": 189,
+        "y": 148,
         "media": "usb",
         "direction": "left"
       },
@@ -1950,7 +1951,7 @@
         "id": "IO_USBC",
         "label": "Rear USB-C",
         "x": 23,
-        "y": 263,
+        "y": 216,
         "media": "usb",
         "direction": "left"
       },
@@ -1958,7 +1959,7 @@
         "id": "IO_LAN",
         "label": "Rear Ethernet",
         "x": 24,
-        "y": 300,
+        "y": 247,
         "media": "ethernet",
         "direction": "left"
       },
@@ -1966,7 +1967,7 @@
         "id": "IO_USB3",
         "label": "Rear USB 3.0",
         "x": 23,
-        "y": 215,
+        "y": 169,
         "media": "usb",
         "direction": "left"
       },
@@ -1974,7 +1975,7 @@
         "id": "IO_AUDIO1",
         "label": "Line out",
         "x": 18,
-        "y": 359,
+        "y": 274,
         "media": "audio",
         "direction": "left"
       },
@@ -1982,7 +1983,7 @@
         "id": "IO_AUDIO2",
         "label": "Microphone",
         "x": 18,
-        "y": 335,
+        "y": 291,
         "media": "audio",
         "direction": "left"
       },
@@ -1990,7 +1991,7 @@
         "id": "IO_AUDIO3",
         "label": "Line in",
         "x": 18,
-        "y": 383,
+        "y": 308,
         "media": "audio",
         "direction": "left"
       },
@@ -1998,39 +1999,39 @@
         "id": "IO_USB4",
         "label": "Rear USB 3.0",
         "x": 23,
-        "y": 235,
+        "y": 187,
         "media": "usb",
         "direction": "left"
       },
       {
         "id": "SATA3",
         "label": "SATA 3",
-        "x": 451,
-        "y": 479,
+        "x": 468,
+        "y": 458,
         "media": "sata",
         "direction": "right"
       },
       {
         "id": "SATA4",
         "label": "SATA 4",
-        "x": 474,
-        "y": 479,
+        "x": 468,
+        "y": 489,
         "media": "sata",
         "direction": "right"
       },
       {
         "id": "SATA5",
         "label": "SATA 5",
-        "x": 451,
-        "y": 521,
+        "x": 468,
+        "y": 520,
         "media": "sata",
         "direction": "right"
       },
       {
         "id": "SATA6",
         "label": "SATA 6",
-        "x": 474,
-        "y": 521,
+        "x": 468,
+        "y": 551,
         "media": "sata",
         "direction": "right"
       }
@@ -2063,7 +2064,7 @@
       {
         "id": "m2",
         "x": 160,
-        "y": 342,
+        "y": 445,
         "kind": "m2"
       },
       {
@@ -2080,18 +2081,7 @@
       }
     ],
     "subcategory": "Mainboard & processor",
-    "accent": "#15846c",
-    "art": {
-      "src": "/static/diagram-hardware/motherboard.webp?v=20261205-art",
-      "width": 1122,
-      "height": 1402,
-      "box": [
-        14,
-        12,
-        1097,
-        1375
-      ]
-    }
+    "accent": "#15846c"
   },
   "cpu": {
     "label": "CPU",
@@ -2162,18 +2152,7 @@
       }
     ],
     "subcategory": "Memory & expansion",
-    "accent": "#15846c",
-    "art": {
-      "src": "/static/diagram-hardware/gpu.webp?v=20261205-art",
-      "width": 2172,
-      "height": 724,
-      "box": [
-        35,
-        10,
-        2107,
-        712
-      ]
-    }
+    "accent": "#15846c"
   },
   "hdd": {
     "label": "Hard drive",
@@ -2314,18 +2293,7 @@
       }
     ],
     "subcategory": "Power & cooling",
-    "accent": "#15846c",
-    "art": {
-      "src": "/static/diagram-hardware/psu-panel.webp?v=20261205-art",
-      "width": 1656,
-      "height": 950,
-      "box": [
-        21,
-        25,
-        1614,
-        898
-      ]
-    }
+    "accent": "#15846c"
   },
   "fan": {
     "label": "Cooling fan",
@@ -2346,10 +2314,10 @@
     "accent": "#15846c"
   },
   "py_input": {
-    "label": "name = input(\"Name?\")",
+    "label": "input()",
     "group": "Programming",
     "subcategory": "Input & output",
-    "accent": "#7357c7",
+    "accent": "#64a6c8",
     "shape": "program",
     "block": "stack",
     "w": 240,
@@ -2369,13 +2337,16 @@
         "y": 74,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "input( )",
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "input"
   },
   "py_if": {
-    "label": "if condition:",
+    "label": "If",
     "group": "Programming",
     "subcategory": "Control flow",
-    "accent": "#8c5e0c",
+    "accent": "#d7ac61",
     "shape": "program",
     "block": "control",
     "w": 240,
@@ -2395,13 +2366,15 @@
         "y": 150,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "if ____:",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_while": {
-    "label": "while condition:",
+    "label": "While",
     "group": "Programming",
     "subcategory": "Control flow",
-    "accent": "#8c5e0c",
+    "accent": "#d7ac61",
     "shape": "program",
     "block": "control",
     "w": 240,
@@ -2421,13 +2394,15 @@
         "y": 150,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "while ____:",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_else": {
-    "label": "else:",
+    "label": "Else",
     "group": "Programming",
     "subcategory": "Control flow",
-    "accent": "#8c5e0c",
+    "accent": "#d7ac61",
     "shape": "program",
     "block": "control",
     "w": 240,
@@ -2447,13 +2422,15 @@
         "y": 150,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "else:",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_break": {
-    "label": "break",
+    "label": "Break",
     "group": "Programming",
     "subcategory": "Control flow",
-    "accent": "#8c5e0c",
+    "accent": "#d7ac61",
     "shape": "program",
     "block": "stack",
     "w": 240,
@@ -2473,13 +2450,15 @@
         "y": 74,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "break",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_return": {
-    "label": "return result",
+    "label": "Return",
     "group": "Programming",
-    "subcategory": "Functions",
-    "accent": "#ae4da5",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
     "shape": "program",
     "block": "stack",
     "w": 240,
@@ -2499,13 +2478,15 @@
         "y": 74,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "return ____",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_call": {
-    "label": "greet(name)",
+    "label": "Function call",
     "group": "Programming",
-    "subcategory": "Functions",
-    "accent": "#ae4da5",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
     "shape": "program",
     "block": "stack",
     "w": 240,
@@ -2525,13 +2506,15 @@
         "y": 74,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "____ ( )",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_list": {
-    "label": "items = [1, 2, 3]",
+    "label": "List literal",
     "group": "Programming",
-    "subcategory": "Variables & data",
-    "accent": "#a64b1a",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
     "shape": "program",
     "block": "stack",
     "w": 240,
@@ -2551,13 +2534,15 @@
         "y": 74,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "[ ____ ]",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_change": {
-    "label": "score += 1",
+    "label": "Augmented assignment",
     "group": "Programming",
-    "subcategory": "Variables & data",
-    "accent": "#a64b1a",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
     "shape": "program",
     "block": "stack",
     "w": 240,
@@ -2577,13 +2562,15 @@
         "y": 74,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "____ += ____",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_math": {
-    "label": "a + b",
+    "label": "Arithmetic",
     "group": "Programming",
     "subcategory": "Operators",
-    "accent": "#287843",
+    "accent": "#8bbf98",
     "shape": "program",
     "block": "reporter",
     "w": 180,
@@ -2603,13 +2590,15 @@
         "y": 56,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "____ + ____",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_compare": {
-    "label": "a == b",
+    "label": "Comparison",
     "group": "Programming",
     "subcategory": "Operators",
-    "accent": "#287843",
+    "accent": "#8bbf98",
     "shape": "program",
     "block": "boolean",
     "w": 180,
@@ -2629,13 +2618,15 @@
         "y": 56,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "____ == ____",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "py_logic": {
-    "label": "condition and other",
+    "label": "Boolean logic",
     "group": "Programming",
     "subcategory": "Operators",
-    "accent": "#287843",
+    "accent": "#8bbf98",
     "shape": "program",
     "block": "boolean",
     "w": 250,
@@ -2655,7 +2646,9 @@
         "y": 56,
         "media": "signal"
       }
-    ]
+    ],
+    "template": "____ and ____",
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   },
   "ue_begin_play": {
     "label": "Event BeginPlay",
@@ -3919,5 +3912,3378 @@
     "h": 320,
     "accent": "#487eaa",
     "ports": []
+  },
+  "py_builtin_help": {
+    "label": "help()",
+    "template": "help( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Input & output",
+    "accent": "#64a6c8",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "help"
+  },
+  "py_builtin_breakpoint": {
+    "label": "breakpoint()",
+    "template": "breakpoint( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Input & output",
+    "accent": "#64a6c8",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "breakpoint"
+  },
+  "py_builtin_abs": {
+    "label": "abs()",
+    "template": "abs( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Numbers & math",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "abs"
+  },
+  "py_builtin_divmod": {
+    "label": "divmod()",
+    "template": "divmod( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Numbers & math",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "divmod"
+  },
+  "py_builtin_max": {
+    "label": "max()",
+    "template": "max( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Numbers & math",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "max"
+  },
+  "py_builtin_min": {
+    "label": "min()",
+    "template": "min( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Numbers & math",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "min"
+  },
+  "py_builtin_pow": {
+    "label": "pow()",
+    "template": "pow( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Numbers & math",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "pow"
+  },
+  "py_builtin_round": {
+    "label": "round()",
+    "template": "round( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Numbers & math",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "round"
+  },
+  "py_builtin_sum": {
+    "label": "sum()",
+    "template": "sum( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Numbers & math",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "sum"
+  },
+  "py_builtin_all": {
+    "label": "all()",
+    "template": "all( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "all"
+  },
+  "py_builtin_any": {
+    "label": "any()",
+    "template": "any( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "any"
+  },
+  "py_builtin_enumerate": {
+    "label": "enumerate()",
+    "template": "enumerate( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "enumerate"
+  },
+  "py_builtin_filter": {
+    "label": "filter()",
+    "template": "filter( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "filter"
+  },
+  "py_builtin_iter": {
+    "label": "iter()",
+    "template": "iter( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "iter"
+  },
+  "py_builtin_len": {
+    "label": "len()",
+    "template": "len( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "len"
+  },
+  "py_builtin_map": {
+    "label": "map()",
+    "template": "map( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "map"
+  },
+  "py_builtin_next": {
+    "label": "next()",
+    "template": "next( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "next"
+  },
+  "py_builtin_range": {
+    "label": "range()",
+    "template": "range( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "range"
+  },
+  "py_builtin_reversed": {
+    "label": "reversed()",
+    "template": "reversed( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "reversed"
+  },
+  "py_builtin_slice": {
+    "label": "slice()",
+    "template": "slice( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "slice"
+  },
+  "py_builtin_sorted": {
+    "label": "sorted()",
+    "template": "sorted( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "sorted"
+  },
+  "py_builtin_zip": {
+    "label": "zip()",
+    "template": "zip( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "zip"
+  },
+  "py_builtin_bool": {
+    "label": "bool()",
+    "template": "bool( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "bool"
+  },
+  "py_builtin_bytearray": {
+    "label": "bytearray()",
+    "template": "bytearray( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "bytearray"
+  },
+  "py_builtin_bytes": {
+    "label": "bytes()",
+    "template": "bytes( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "bytes"
+  },
+  "py_builtin_complex": {
+    "label": "complex()",
+    "template": "complex( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "complex"
+  },
+  "py_builtin_dict": {
+    "label": "dict()",
+    "template": "dict( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "dict"
+  },
+  "py_builtin_float": {
+    "label": "float()",
+    "template": "float( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "float"
+  },
+  "py_builtin_frozenset": {
+    "label": "frozenset()",
+    "template": "frozenset( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "frozenset"
+  },
+  "py_builtin_int": {
+    "label": "int()",
+    "template": "int( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "int"
+  },
+  "py_builtin_list": {
+    "label": "list()",
+    "template": "list( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "list"
+  },
+  "py_builtin_memoryview": {
+    "label": "memoryview()",
+    "template": "memoryview( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "memoryview"
+  },
+  "py_builtin_object": {
+    "label": "object()",
+    "template": "object( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "object"
+  },
+  "py_builtin_set": {
+    "label": "set()",
+    "template": "set( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "set"
+  },
+  "py_builtin_str": {
+    "label": "str()",
+    "template": "str( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "str"
+  },
+  "py_builtin_tuple": {
+    "label": "tuple()",
+    "template": "tuple( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Types & conversions",
+    "accent": "#c0a2c3",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "tuple"
+  },
+  "py_builtin_ascii": {
+    "label": "ascii()",
+    "template": "ascii( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "ascii"
+  },
+  "py_builtin_bin": {
+    "label": "bin()",
+    "template": "bin( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "bin"
+  },
+  "py_builtin_chr": {
+    "label": "chr()",
+    "template": "chr( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "chr"
+  },
+  "py_builtin_format": {
+    "label": "format()",
+    "template": "format( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "format"
+  },
+  "py_builtin_hex": {
+    "label": "hex()",
+    "template": "hex( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "hex"
+  },
+  "py_builtin_oct": {
+    "label": "oct()",
+    "template": "oct( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "oct"
+  },
+  "py_builtin_ord": {
+    "label": "ord()",
+    "template": "ord( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "ord"
+  },
+  "py_builtin_repr": {
+    "label": "repr()",
+    "template": "repr( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "repr"
+  },
+  "py_builtin_callable": {
+    "label": "callable()",
+    "template": "callable( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "callable"
+  },
+  "py_builtin_delattr": {
+    "label": "delattr()",
+    "template": "delattr( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "delattr"
+  },
+  "py_builtin_dir": {
+    "label": "dir()",
+    "template": "dir( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "dir"
+  },
+  "py_builtin_getattr": {
+    "label": "getattr()",
+    "template": "getattr( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "getattr"
+  },
+  "py_builtin_globals": {
+    "label": "globals()",
+    "template": "globals( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "globals"
+  },
+  "py_builtin_hasattr": {
+    "label": "hasattr()",
+    "template": "hasattr( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "hasattr"
+  },
+  "py_builtin_hash": {
+    "label": "hash()",
+    "template": "hash( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "hash"
+  },
+  "py_builtin_id": {
+    "label": "id()",
+    "template": "id( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "id"
+  },
+  "py_builtin_isinstance": {
+    "label": "isinstance()",
+    "template": "isinstance( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "isinstance"
+  },
+  "py_builtin_issubclass": {
+    "label": "issubclass()",
+    "template": "issubclass( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "issubclass"
+  },
+  "py_builtin_locals": {
+    "label": "locals()",
+    "template": "locals( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "locals"
+  },
+  "py_builtin_setattr": {
+    "label": "setattr()",
+    "template": "setattr( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "setattr"
+  },
+  "py_builtin_type": {
+    "label": "type()",
+    "template": "type( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "type"
+  },
+  "py_builtin_vars": {
+    "label": "vars()",
+    "template": "vars( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Objects & introspection",
+    "accent": "#9daaca",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "vars"
+  },
+  "py_builtin_classmethod": {
+    "label": "classmethod()",
+    "template": "classmethod( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "classmethod"
+  },
+  "py_builtin_property": {
+    "label": "property()",
+    "template": "property( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "property"
+  },
+  "py_builtin_staticmethod": {
+    "label": "staticmethod()",
+    "template": "staticmethod( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "staticmethod"
+  },
+  "py_builtin_super": {
+    "label": "super()",
+    "template": "super( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "super"
+  },
+  "py_builtin_open": {
+    "label": "open()",
+    "template": "open( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "open"
+  },
+  "py_builtin_aiter": {
+    "label": "aiter()",
+    "template": "aiter( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "aiter"
+  },
+  "py_builtin_anext": {
+    "label": "anext()",
+    "template": "anext( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "anext"
+  },
+  "py_builtin_compile": {
+    "label": "compile()",
+    "template": "compile( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "compile"
+  },
+  "py_builtin_eval": {
+    "label": "eval()",
+    "template": "eval( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "eval"
+  },
+  "py_builtin_exec": {
+    "label": "exec()",
+    "template": "exec( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "exec"
+  },
+  "py_builtin_import": {
+    "label": "__import__()",
+    "template": "__import__( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/library/functions.html",
+    "builtin": "__import__"
+  },
+  "py_name": {
+    "label": "Variable",
+    "template": "____",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_value": {
+    "label": "Value",
+    "template": "____",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_string": {
+    "label": "String literal",
+    "template": "\"____\"",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_dict": {
+    "label": "Dictionary literal",
+    "template": "{ ____: ____ }",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_tuple": {
+    "label": "Tuple literal",
+    "template": "( ____ , )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_set": {
+    "label": "Set literal",
+    "template": "{ ____ }",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_bool": {
+    "label": "Boolean value",
+    "template": "____",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_none": {
+    "label": "None",
+    "template": "None",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Variables & values",
+    "accent": "#cf9878",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_elif": {
+    "label": "Elif",
+    "template": "elif ____:",
+    "group": "Programming",
+    "w": 240,
+    "h": 150,
+    "shape": "program",
+    "block": "control",
+    "subcategory": "Control flow",
+    "accent": "#d7ac61",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 75.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 75.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_continue": {
+    "label": "Continue",
+    "template": "continue",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Control flow",
+    "accent": "#d7ac61",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_pass": {
+    "label": "Pass",
+    "template": "pass",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Control flow",
+    "accent": "#d7ac61",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_match": {
+    "label": "Match",
+    "template": "match ____:",
+    "group": "Programming",
+    "w": 240,
+    "h": 150,
+    "shape": "program",
+    "block": "control",
+    "subcategory": "Control flow",
+    "accent": "#d7ac61",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 75.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 75.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_case": {
+    "label": "Case",
+    "template": "case ____:",
+    "group": "Programming",
+    "w": 240,
+    "h": 150,
+    "shape": "program",
+    "block": "control",
+    "subcategory": "Control flow",
+    "accent": "#d7ac61",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 75.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 75.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_class": {
+    "label": "Class definition",
+    "template": "class ____:",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "hat",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_lambda": {
+    "label": "Lambda",
+    "template": "lambda ____: ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_yield": {
+    "label": "Yield",
+    "template": "yield ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_decorator": {
+    "label": "Decorator",
+    "template": "@____",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Functions & classes",
+    "accent": "#b29acb",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_try": {
+    "label": "Try",
+    "template": "try:",
+    "group": "Programming",
+    "w": 240,
+    "h": 150,
+    "shape": "program",
+    "block": "control",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 75.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 75.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_except": {
+    "label": "Except",
+    "template": "except ____:",
+    "group": "Programming",
+    "w": 240,
+    "h": 150,
+    "shape": "program",
+    "block": "control",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 75.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 75.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_finally": {
+    "label": "Finally",
+    "template": "finally:",
+    "group": "Programming",
+    "w": 240,
+    "h": 150,
+    "shape": "program",
+    "block": "control",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 75.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 75.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_raise": {
+    "label": "Raise",
+    "template": "raise ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_assert": {
+    "label": "Assert",
+    "template": "assert ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_with": {
+    "label": "With",
+    "template": "with ____ as ____:",
+    "group": "Programming",
+    "w": 240,
+    "h": 150,
+    "shape": "program",
+    "block": "control",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 75.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 75.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_read": {
+    "label": "File read",
+    "template": "____.read( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_write": {
+    "label": "File write",
+    "template": "____.write( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_close": {
+    "label": "File close",
+    "template": "____.close( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Files & exceptions",
+    "accent": "#8cacc4",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_import": {
+    "label": "Import",
+    "template": "import ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_from": {
+    "label": "From import",
+    "template": "from ____ import ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_async": {
+    "label": "Async definition",
+    "template": "async def ____ ( ):",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "hat",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_await": {
+    "label": "Await",
+    "template": "await ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Advanced & async",
+    "accent": "#a4a2c5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_index": {
+    "label": "Index / key",
+    "template": "____[ ____ ]",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_slice": {
+    "label": "Slice",
+    "template": "____[ ____ : ____ ]",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_append": {
+    "label": "Append",
+    "template": "____.append( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
+    "block": "stack",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 37.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 37.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_pop": {
+    "label": "Pop",
+    "template": "____.pop( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_keys": {
+    "label": "Dictionary keys",
+    "template": "____.keys( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_values": {
+    "label": "Dictionary values",
+    "template": "____.values( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_items": {
+    "label": "Dictionary items",
+    "template": "____.items( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_comprehension": {
+    "label": "Comprehension",
+    "template": "[ ____ for ____ in ____ ]",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Collections & iteration",
+    "accent": "#77b6b5",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_split": {
+    "label": "Split",
+    "template": "____.split( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_join": {
+    "label": "Join",
+    "template": "____.join( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_strip": {
+    "label": "Strip",
+    "template": "____.strip( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_replace": {
+    "label": "Replace",
+    "template": "____.replace( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_lower": {
+    "label": "Lower",
+    "template": "____.lower( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_upper": {
+    "label": "Upper",
+    "template": "____.upper( )",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_fstring": {
+    "label": "Formatted string",
+    "template": "f\"____\"",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Text & formatting",
+    "accent": "#c7aa7d",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_not": {
+    "label": "Not",
+    "template": "not ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Operators",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_membership": {
+    "label": "Membership",
+    "template": "____ in ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Operators",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_identity": {
+    "label": "Identity",
+    "template": "____ is ____",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "boolean",
+    "subcategory": "Operators",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
+  },
+  "py_attribute": {
+    "label": "Attribute",
+    "template": "____.____",
+    "group": "Programming",
+    "w": 240,
+    "h": 56,
+    "shape": "program",
+    "block": "reporter",
+    "subcategory": "Operators",
+    "accent": "#8bbf98",
+    "ports": [
+      {
+        "id": "in",
+        "label": "In",
+        "x": 0,
+        "y": 28.0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "Out",
+        "x": 240,
+        "y": 28.0,
+        "media": "signal"
+      }
+    ],
+    "reference": "https://docs.python.org/3.12/reference/compound_stmts.html"
   }
 }

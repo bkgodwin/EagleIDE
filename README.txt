@@ -1453,22 +1453,27 @@ reports, with an optional starting diagram. Students use Enter Diagram Tool,
 then Done to return to the report or the same open server connection. Changes
 autosave; Reset to starting diagram is undoable.
 
-Expand a symbol category and subcategory, or search by name. Click a symbol to
+Expand a symbol category to open its subcategories, or search by name. Click a symbol to
 add it, or drag it onto the blue canvas. On touch screens, use the grip beside
 the symbol to drag while the rest of the list scrolls normally. Tap a connector
 to enter wiring, then tap another connector; canvas taps add bends. Each end
 can have its own arrow or cable connector. Properties also provides precise
-position and connector selectors. Drag empty space to pan and pinch to zoom.
+position and connector selectors. The mouse wheel zooms at the cursor; middle
+mouse pans. On touch screens, drag empty space to pan and pinch to zoom.
 V selects, H pans, W wires, and Ctrl/Command Z undoes.
 
 Hardware snaps to matching motherboard sockets or free rack units. Python-style
-blocks snap into stacks and loop bodies. UE5 presets include editable common
+blocks snap into stacks and loop bodies. Python built-ins and common language
+constructs start with empty argument slots, without sample variables or values.
+UE5 presets include editable common
 Blueprint, material and landscape nodes with links to Epic's references.
 Select rack equipment and use Front/Back on the canvas or in Properties. Selecting
 the rack switches all mounted equipment. Power is on the back; the server has two
 separate redundant power inputs and rear network/management I/O. Both views keep
 the same wiring. Networking includes logical routers, switches and other devices.
-The motherboard, GPU and server front use detailed built-in hardware artwork.
+Computer components and Server use matching vector illustrations with realistic
+connector shapes and layouts. The canvas supports positions up to one million
+units in every direction, including left and above the starting view.
 The PSU shows its connector panel head-on, with an exact 2-by-12 ATX socket.
 Connected ports show seated plugs with short cable boots and rounded cable bends.
 
@@ -1478,8 +1483,8 @@ Drag a free text label to move it; its corner and top handles resize and rotate
 the text. Text size, rotation and offsets are also in Properties. Alt+drag moves
 a shape's internal label independently; wire labels can be dragged directly.
 Save as PNG exports the diagram bounds on a transparent background. Export SVG
-keeps vector labels and embeds the built-in hardware images; Download backup
-creates an editable JSON copy. Exports and printing wait for hardware artwork.
+keeps all artwork and labels as vectors; Download backup creates an editable JSON
+copy. Labels use black lettering with a white outline on every background.
 
 GROUP PROJECTS
 

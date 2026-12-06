@@ -34,20 +34,37 @@ SFP/fiber, IEC, ATX, fan, SATA, USB and display connectors. Endpoint decorations
 independent at each end, always oriented along the final nonzero wire segment.
 Connected rack jacks instead show a compact seated plug and short strain relief.
 Routes respect the exit direction of both plugs and use rounded cable bends.
-The motherboard, GPU and server front use transparent built-in WebP artwork;
-ports and component snaps are calibrated in the shared catalog. The PSU is a
-straight-on connector panel with procedural socket cavities. Its ATX24 bank is
-exactly two rows of twelve contacts, with an independently placed cable snap.
-See [artwork prompts and provenance](../static/diagram-hardware/README.md).
+All nine computer components use native vector illustrations in
+`static/js/diagram-components.js`, with a shared palette and outline style. The
+server front and back match the rack equipment; its name is simply **Server**.
+Connectors retain distinct HDMI/DisplayPort shapes, keyed ATX cavities, USB-A/USB-C,
+Ethernet contacts, SATA L-keys and rear IEC inputs. The PSU is a head-on connector
+panel with exactly two rows of twelve ATX24 contacts. The motherboard socket and
+component mounts use the shared catalog coordinates. There are no raster assets
+or image-loading dependencies.
 
 Rack equipment has front/back views, with power connections only on the back.
 The rack-wide selector switches mounted equipment together. Wires persist when
-their ports are on the hidden side. The server's drive-carrier front and rear
-layout are based on the [Dell PowerEdge R740 technical guide, chassis views](https://i.dell.com/sites/csdocuments/Shared-Content_data-Sheets_Documents/en/aa/PowerEdge_R740_R740xd_Technical_Guide.pdf#page=12).
-This is a schematic PowerEdge-style chassis rather than a model-specific inventory.
-Its two rear PSU inputs are independently patchable; the original POWER port ID
-remains PSU 1. The motherboard now has four DIMM sockets and detailed rear USB,
-display, Ethernet and audio receptacles; the GPU has HDMI and three DisplayPorts.
+their ports are on the hidden side. The server has eight horizontal front drive
+carriers and a rear panel with network/management/USB/video and two separately
+patchable PSU inputs. Existing kind, port and mount IDs remain compatible.
+
+Python templates include the built-in functions and types listed in the
+[Python 3.12 built-in reference](https://docs.python.org/3.12/library/functions.html),
+plus blank variables, values, literals, operators, control flow, function/class
+blocks, file and collection methods, exceptions and imports. Templates use empty
+arguments or `____` slots rather than filled-in example programs; these are visual
+diagrams, not executable code. Saved user labels retain their content.
+
+Expanding any symbol category opens all subcategories. The search-adjacent hint
+has been removed. Mouse-wheel input zooms at the cursor and the middle button
+pans over any diagram content, including while wiring. Touch pan/pinch remain.
+The canvas accepts signed coordinates up to one million units in each direction;
+node, wire and byte limits remain unchanged.
+
+All text, including internal hardware legends, Blueprint pins and wire labels,
+uses black lettering with a white outline. This is embedded in the SVG itself,
+so transparent PNGs, SVG exports and printed reports share the same appearance.
 
 Logical network symbols are separate from rack equipment: switch, router, Layer 3
 switch, bridge, hub, VPN gateway, load balancer, DNS, subnet, VLAN, NAS and printer.
