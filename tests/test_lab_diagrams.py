@@ -111,7 +111,7 @@ class DiagramTests(unittest.TestCase):
         document=dict(version=1,nodes=[rack,a,b],wires=[])
         with self.assertRaisesRegex(ValueError,'occupied'):validate(document)
         b['slot']='U3';saved=validate(document)
-        self.assertEqual(saved['nodes'][1]['y'],704)
+        self.assertEqual(saved['nodes'][1]['y'],623.64)
         board=node('motherboard','board');cpu=node('cpu','cpu',parent='board',slot='cpu')
         saved=validate(dict(version=1,nodes=[cpu,board],wires=[]))
         self.assertEqual(saved['nodes'][0]['x'],288)

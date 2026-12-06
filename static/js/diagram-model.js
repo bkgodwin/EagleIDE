@@ -12,6 +12,9 @@
     root.LabDiagramRouting ||
     (typeof module === 'object' && module.exports ? require('./diagram-routing.js') : null);
   const cableColors = ['#2563eb', '#c07016', '#008779', '#9647bd', '#c24464', '#4f7f2c'];
+  const Rack =
+    root.LabDiagramRack ||
+    (typeof module === 'object' && module.exports ? require('./diagram-rack.js') : null);
   let catalog,
     pending,
     renderSerial = 0;
@@ -38,7 +41,7 @@
   const ready = () =>
     catalog
       ? Promise.resolve(catalog)
-      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-rack-wiring', {
+      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-rack-proportions', {
           signal: AbortSignal.timeout(15000)
         })
           .then((r) => {
@@ -89,6 +92,20 @@
     measuredText.set(key, width);
     return width;
   }
+  const rackGeometry = () => ({
+    unit: catalog.rack.unitHeight,
+    x: catalog.rack.mountX,
+    y: catalog.rack.mountY,
+    extra: catalog.rack.frameExtra,
+    width: catalog.rack.w
+  });
+  function rackPosition(parent, u, height) {
+    const g = rackGeometry();
+    return {
+      x: parent.x + g.x,
+      y: Math.round((parent.y + g.y + (parent.rackUnits + 1 - u - height) * g.unit) * 100) / 100
+    };
+  }
   function size(n) {
     if (P.size(n)) return P.size(n);
     const c = catalog[n.kind];
@@ -111,7 +128,7 @@
           : n.kind === 'text'
             ? Math.max(c.h, n.label.split('\n').slice(0, 8).length * n.fontSize * 1.25 + 20)
             : n.kind === 'rack'
-              ? (n.rackUnits || 16) * 40 + 88
+              ? (n.rackUnits || 16) * rackGeometry().unit + rackGeometry().extra
               : isBlueprint(n)
                 ? Math.max(100, 65 + Math.max(n.inputs.length, n.outputs.length) * 26)
                 : c.h
@@ -399,8 +416,7 @@
         const u = Number(n.slot.slice(1)),
           s = catalog[n.kind].rackSize;
         if (u < 1 || u + s - 1 > parent.rackUnits) throw Error('Equipment exceeds rack bounds');
-        n.x = parent.x + 44;
-        n.y = parent.y + 44 + (parent.rackUnits + 1 - u - s) * 40;
+        Object.assign(n, rackPosition(parent, u, s));
         slots = Array.from({ length: s }, (_, i) => parent.id + ':U' + (u + i));
       } else if (parent.kind === 'motherboard') {
         const m = catalog.motherboard.mounts.find((m) => m.id === n.slot && m.kind === n.kind);
@@ -441,13 +457,16 @@
           ru = catalog[n.kind].rackSize;
         if (
           x + s.w / 2 > parent.x &&
-          x + s.w / 2 < parent.x + 460 &&
+          x + s.w / 2 < parent.x + rackGeometry().width &&
           y + s.h / 2 > parent.y + 24 &&
           y + s.h / 2 < parent.y + size(parent).h - 24
         ) {
           const u = Math.max(
             1,
-            Math.min(units + 1 - ru, Math.round(units + 1 - ru - (y - parent.y - 44) / 40))
+            Math.min(
+              units + 1 - ru,
+              Math.round(units + 1 - ru - (y - parent.y - rackGeometry().y) / rackGeometry().unit)
+            )
           );
           const conflict = doc.nodes.some(
             (v) =>
@@ -459,8 +478,7 @@
           );
           if (conflict) throw Error('Those rack units are occupied. Choose a free U slot.');
           return {
-            x: parent.x + 44,
-            y: parent.y + 44 + (units + 1 - u - ru) * 40,
+            ...rackPosition(parent, u, ru),
             parent: parent.id,
             slot: 'U' + u
           };
@@ -706,266 +724,11 @@
     `<text x="${x}" y="${y}" fill="${fill}" font-family="Arial,sans-serif" font-size="${fontSize}" text-anchor="${anchor}" pointer-events="none">${esc(value)}</text>`;
   const screw = (x, y, r = 3) =>
     circle(x, y, r, '#c3cbd1', '#566471') + line(x - r * 0.6, y, x + r * 0.6, y, '#43505d', 0.8);
-  function finishes(n, scope) {
-    return `<defs><linearGradient id="silver-${scope}${n.id}" x2=".25" y2="1"><stop stop-color="#e3e9ec"/><stop offset=".43" stop-color="#8c9ba6"/><stop offset=".5" stop-color="#c4ced5"/><stop offset="1" stop-color="#81929f"/></linearGradient><linearGradient id="dark-${scope}${n.id}" x2=".2" y2="1"><stop stop-color="#556471"/><stop offset=".12" stop-color="#2d3a47"/><stop offset="1" stop-color="#14212b"/></linearGradient></defs>`;
-  }
-  function rackNetworkFace(n) {
-    const k = n.kind,
-      rear = n.view === 'rear',
-      ps = ports(n).filter((p) => (p.face || 'front') === (rear ? 'rear' : 'front'));
-    let out = `<g data-rack-face="${k}-${rear ? 'rear' : 'front'}">`;
-    if (k === 'patch_panel') {
-      out += rect(19, 2, 334, 36, '#26343b', '#697a83', 2);
-      if (!rear) {
-        for (let group = 0; group < 4; group++)
-          out += rect(40 + group * 70, 14, 66, 18, '#0f1b24', '#899497', 1);
-        for (const p of ps) {
-          const number = Number(p.id.replace(/\D/g, ''));
-          out +=
-            rect(p.x - 5, 3, 10, 8, '#e4e0d2', '#9b9f94', 0.5) + label(p.x, 9, number, '#111', 5.8, 'middle');
-          out += rect(p.x - 5.3, p.y - 5.2, 10.6, 10.4, '#70828b', '#a9b4b8', 0.7);
-        }
-        out += label(22, 38, 'CAT 6  ·  24 PORT KEYSTONE PATCH PANEL', '#111', 4.4);
-      } else {
-        out += rect(26, 12, 318, 18, '#24352c', '#7f9282', 1);
-        for (const p of ps) {
-          const number = Number(p.id.replace(/\D/g, ''));
-          out +=
-            rect(p.x - 5, 3, 10, 7, '#dedfcf', '#929f91', 0.4) +
-            label(p.x, 8.4, number, '#111', 5.5, 'middle');
-        }
-        out +=
-          line(27, 33, 345, 33, '#8b9b91', 1.8) +
-          label(25, 39, 'T568B  ·  IDC TERMINATIONS / CABLE SUPPORT', '#111', 4);
-      }
-    } else if (rear) {
-      out += rect(20, 4, 332, 32, '#738b99', '#b6c4ca', 2) + rect(28, 10, 58, 20, '#455e6b', '#9aafb8', 1);
-      out += label(54, 8, 'CONSOLE', '#111', 4, 'middle');
-      for (const x of [111, 187, 263]) {
-        out += rect(x - 26, 7, 54, 25, '#405563', '#9aaeb8', 2) + circle(x, 19, 9, '#172d3d', '#91a6b1');
-        for (let j = -2; j <= 2; j++) out += line(x - 7, 19 + j * 2.5, x + 7, 19 + j * 2.5, '#698391', 0.8);
-        out += screw(x + 23, 10, 1.2);
-      }
-      out += rect(319, 6, 29, 28, '#344b5a', '#9caeb8', 2) + label(333, 9, 'AC', '#111', 3.5, 'middle');
-      out += label(26, 38, 'SERVICE PANEL · FAN MODULES', '#111', 4.3);
-    } else {
-      out += rect(20, 3, 332, 34, k === 'router' ? '#839aa7' : '#a4b7c2', '#dae4e7', 2);
-      out += rect(22, 6, 25, 27, '#3c5666', '#7c95a3', 1);
-      out += circle(28, 12, 1.8, '#6dc899', '#315a45') + label(37, 13, 'SYS', '#111', 3.5, 'middle');
-      out += circle(28, 23, 1.8, '#78a9d4', '#35536d') + label(37, 24, 'ID', '#111', 3.5, 'middle');
-      const eth = ps.filter((p) => p.media === 'ethernet');
-      const groups = k === 'core_switch' ? 4 : k === 'switch' ? 2 : 1;
-      for (let g = 0; g < groups; g++) {
-        const group = eth.slice((g * eth.length) / groups, ((g + 1) * eth.length) / groups),
-          xs = group.map((p) => p.x);
-        out += rect(
-          Math.min(...xs) - 7,
-          7,
-          Math.max(...xs) - Math.min(...xs) + 14,
-          25,
-          '#294352',
-          '#78939f',
-          1.5
-        );
-      }
-      for (const p of eth) {
-        const number = Number(p.id.replace(/\D/g, '')),
-          y = k === 'router' ? 9 : p.y < 20 ? 6 : 37;
-        out += label(
-          p.x,
-          y,
-          k === 'router' ? (number <= 2 ? 'W' + number : 'L' + (number - 2)) : number,
-          '#111',
-          k === 'router' ? 5.5 : 4.5,
-          'middle'
-        );
-        if (k === 'router' && number <= 2) out += rect(p.x - 7, 29, 14, 3, '#4b88b7', '#4b88b7', 0.6);
-      }
-      out += rect(318, 11, 23, 17, '#3b5969', '#91aab5', 1) + label(329, 35, 'SFP', '#111', 4, 'middle');
-      if (k === 'router')
-        for (let i = 0; i < 5; i++) out += line(275 + i * 6, 10, 275 + i * 6, 29, '#536e7f', 2);
-      else if (k === 'switch') out += label(282, 20, '24 × GbE', '#111', 5, 'middle');
-    }
-    return out + '</g>';
-  }
   function hardware(n, scope) {
-    const { w, h } = size(n),
-      k = n.kind,
-      silver = `url(#silver-${scope}${n.id})`,
-      dark = `url(#dark-${scope}${n.id})`;
-    let out = finishes(n, scope);
-    if (catalog[k].group === 'Computer hardware')
-      return components.render(n, catalog[k], { rect, circle, line, label, screw });
-    if (k === 'rack') {
-      out += rect(0, 28, 29, h - 56, dark, '#738594', 5) + rect(431, 28, 29, h - 56, dark, '#738594', 5);
-      const enclosed = n.rackTop !== false && n.rackBottom !== false;
-      if (enclosed)
-        out += `<g data-rack-backplate="">${rect(29, 36, 402, h - 72, '#101b28', '#0b1420', 2)}</g>`;
-      if (n.rackTop !== false)
-        out +=
-          '<g data-rack-support="top">' +
-          rect(0, 0, w, 36, dark, '#738594', 8) +
-          screw(10, 10) +
-          screw(450, 10) +
-          '</g>';
-      if (n.rackBottom !== false)
-        out +=
-          '<g data-rack-support="bottom">' +
-          rect(0, h - 36, w, 36, dark, '#738594', 8) +
-          screw(10, h - 10) +
-          screw(450, h - 10) +
-          '</g>';
-      out += rect(29, 36, 15, h - 72, silver, '#607180', 1) + rect(416, 36, 15, h - 72, silver, '#607180', 1);
-      for (let i = 0; i < n.rackUnits; i++) {
-        const y = 44 + i * 40;
-        out +=
-          (enclosed ? rect(44, y, 372, 40, i % 2 ? '#1c2b3b' : '#182638', '#2e4053', 0) : '') +
-          label(20, y + 24, n.rackUnits - i, '#d3dee7', 10, 'middle');
-        for (const dy of [7, 20, 33])
-          out +=
-            rect(33, y + dy - 2, 7, 4, '#162330', '#566675', 0.4) +
-            rect(420, y + dy - 2, 7, 4, '#162330', '#566675', 0.4);
-        out += line(44, y, 416, y, '#4b5e70', 0.5);
-      }
-      if (n.rackBottom !== false)
-        out += Array.from({ length: 22 }, (_, i) =>
-          rect(57 + i * 16, h - 25, 9, 3, '#101b28', '#101b28', 1)
-        ).join('');
-      return out;
-    }
-    if (catalog[k].rackSize) {
-      out +=
-        rect(0, 0, w, h, k === 'patch_panel' || k === 'pdu' ? dark : silver, '#536c7c', 2) +
-        rect(0, 2, 16, h - 4, '#303f4c', '#91a3ad', 1) +
-        rect(w - 16, 2, 16, h - 4, '#303f4c', '#91a3ad', 1);
-      for (const x of [8, w - 8]) for (const y of [9, h - 9]) out += screw(x, y, 2.5);
-      out += line(17, 2, w - 17, 2, '#e5edf0', 0.7) + line(17, h - 2, w - 17, h - 2, '#2b414f', 1);
-      if (['switch', 'core_switch', 'router', 'patch_panel'].includes(k)) return out + rackNetworkFace(n);
-      if (n.view === 'rear') {
-        if (k === 'server') {
-          out += rect(20, 5, 332, 69, '#cbd9e3', '#627d91', 3);
-          for (const [x, w] of [
-            [26, 74],
-            [108, 104],
-            [221, 126]
-          ]) {
-            out += rect(x, 10, w, 24, '#e6edf2', '#7c96a9', 1);
-            for (let i = 0; i < Math.floor(w / 7) - 1; i++)
-              out += line(x + 5 + i * 7, 14, x + 5 + i * 7, 29, '#627f94', 2);
-            out += screw(x + w - 4, 13, 1.5);
-          }
-          out +=
-            rect(23, 47, 186, 27, '#b4c9d7', '#6d8a9f', 2) +
-            label(29, 53, 'MGMT', '#111', 4, 'middle') +
-            label(139, 54, 'LAN 1–4', '#111', 4, 'middle');
-          for (const [i, x] of [220, 288].entries()) {
-            out +=
-              rect(x, 40, 64, 35, '#e0e9ef', '#627d91', 2) +
-              rect(x + 3, 43, 26, 29, '#b6cbd8', '#7895a8', 1) +
-              circle(x + 47, 57, 11, '#a4bdcd', '#5d7c93');
-            for (let j = 0; j < 4; j++) out += line(x + 40, 49 + j * 5, x + 54, 49 + j * 5, '#e7f0f5', 1.5);
-            out +=
-              rect(x + 31, 43, 4, 27, '#86b7a4', '#5c8b7b', 1) +
-              circle(x + 60, 70, 1.4, '#63ac8b', '#4f8773') +
-              label(x + 16, 73, 'PSU ' + (i + 1), '#111', 3.5, 'middle');
-          }
-        } else if (k === 'patch_panel') {
-          out +=
-            rect(23, 7, 325, 26, '#1b2c35', '#8b9a9e', 1) +
-            label(24, 37, 'REAR · IDC PUNCH-DOWN TERMINALS', '#d1dbde', 5);
-        } else if (k === 'ups') {
-          out += rect(25, 9, 268, 78, dark, '#748c98', 2);
-          for (let i = 0; i < 30; i++) out += line(32 + i * 8.3, 15, 32 + i * 8.3, 77, '#203a4a', 3);
-          out +=
-            rect(302, 12, 49, 79, '#374b59', '#738a96', 2) +
-            label(328, 24, 'BATTERY', '#b3c9d2', 5, 'middle') +
-            label(328, 33, 'CONNECTOR', '#b3c9d2', 4, 'middle') +
-            label(29, 105, 'UPS · REAR OUTPUTS', '#304d60', 7);
-        } else if (k === 'pdu') out += label(23, 35, 'REAR · IEC OUTLETS', '#c5d4dd', 5);
-        else {
-          out += rect(24, 6, 315, 27, '#314b5a', '#6d828e', 1);
-          for (let i = 0; i < 32; i++) out += line(150 + i * 5.4, 10, 150 + i * 5.4, 29, '#172d3b', 2);
-          out +=
-            label(91, 32, 'CONSOLE', '#c1d2dc', 4, 'middle') +
-            label(350, 10, 'AC', '#304a5d', 4, 'middle') +
-            label(26, 37, 'REAR PANEL', '#304a5d', 5);
-        }
-        return out;
-      }
-      if (['switch', 'core_switch', 'router', 'patch_panel'].includes(k)) {
-        out += rect(73, 3, 268, k === 'core_switch' ? 32 : 19, '#344754', '#536c79', 1);
-        const count = catalog[k].ports.filter(
-          (p) => p.media === 'ethernet' && (p.face || 'front') === 'front'
-        ).length;
-        for (let i = 0; i < count; i++)
-          out += label(
-            80 + (i % 24) * 11,
-            22 + Math.floor(i / 24) * 17,
-            i + 1,
-            k === 'patch_panel' ? '#c6d5df' : '#2b4454',
-            4,
-            'middle'
-          );
-        if (k === 'router')
-          out += Array.from({ length: 18 }, (_, i) =>
-            line(192 + i * 7, 7, 192 + i * 7, 25, '#526978', 2)
-          ).join('');
-        out += circle(27, 10, 2, '#7dbd8e', '#3f8560') + circle(34, 10, 2, '#f4cd76', '#aa945c');
-      }
-      if (k === 'server') {
-        out += rect(20, 5, 332, 69, '#c3d2de', '#627d91', 3);
-        out += rect(26, 10, 237, 59, '#344e62', '#8da4b4', 2);
-        // Eight clean horizontal hot-swap carriers, with latches and status LEDs.
-        for (let row = 0; row < 2; row++)
-          for (let col = 0; col < 4; col++) {
-            const x = 30 + col * 58,
-              y = 13 + row * 27;
-            out +=
-              rect(x, y, 54, 24, '#d9e4eb', '#668295', 2) +
-              rect(x + 4, y + 4, 37, 15, '#57758a', '#8aa6b8', 1);
-            for (let j = 0; j < 5; j++)
-              out += line(x + 8 + j * 6, y + 7, x + 8 + j * 6, y + 16, '#b9cdda', 1.5);
-            out +=
-              rect(x + 43, y + 5, 7, 13, '#a5bdcc', '#668295', 1) +
-              circle(x + 47, y + 3, 1.1, '#66b99b', '#3b806b');
-          }
-        out += rect(269, 12, 60, 52, '#a5bac9', '#6a8599', 2);
-        for (let y = 0; y < 7; y++)
-          for (let x = 0; x < 8; x++) out += circle(274 + x * 6.8, 17 + y * 6.5, 1.4, '#3b566a', 'none');
-        out +=
-          circle(341, 18, 4, '#b8d0df', '#526f85') +
-          line(341, 14, 341, 18, '#365970', 1.3) +
-          circle(341, 34, 1.5, '#6bb79a', '#3c7e68');
-        out += label(341, 56, 'ID', '#111', 5, 'middle');
-      }
-      if (k === 'ups') {
-        out +=
-          rect(24, 9, 115, 56, dark, '#617988', 3) +
-          rect(35, 17, 92, 30, '#16424b', '#689b9b', 2) +
-          label(81, 31, '230 V  |  100%', '#88dcc6', 8, 'middle') +
-          label(81, 42, 'ONLINE · BATTERY OK', '#88c6bc', 5, 'middle');
-        out += circle(59, 55, 3, '#83b8b3') + circle(82, 55, 3, '#83b8b3') + circle(105, 55, 3, '#83b8b3');
-        for (let i = 0; i < 20; i++) out += line(160 + i * 8, 10, 160 + i * 8, 90, '#425b6b', 3);
-        out += label(30, 91, 'RACK UPS / BATTERY BACKUP', '#304e61', 8);
-      }
-      if (k === 'pdu') out += label(25, 14, 'PDU', '#e0c38b', 7) + circle(32, 26, 4, '#a44439', '#df8676');
-      out += label(
-        24,
-        h - 6,
-        {
-          switch: '24 PORT GIGABIT',
-          core_switch: '48 PORT CORE',
-          router: 'EDGE ROUTER',
-          patch_panel: 'CAT6 PATCH PANEL',
-          server: '',
-          ups: '3U UPS',
-          pdu: 'POWER DISTRIBUTION'
-        }[k],
-        k === 'patch_panel' || k === 'pdu' ? '#b9cbd8' : '#2c4b5e',
-        5.5
-      );
-      return out;
-    }
+    if (n.kind === 'rack' || catalog[n.kind].rackSize)
+      return Rack.render(n, catalog, { rect, circle, line, label, screw }, scope);
+    if (catalog[n.kind].group === 'Computer hardware')
+      return components.render(n, catalog[n.kind], { rect, circle, line, label, screw });
     return null;
   }
   function artwork(n, scope) {
@@ -1124,6 +887,10 @@
     return out;
   }
   function connector(p, n, scope) {
+    if (catalog[n.kind].rackSize) {
+      const art = Rack.connector(n, p, { rect, circle, line, label });
+      if (art !== null) return art;
+    }
     const x = p.x,
       y = p.y;
     if (n.kind === 'motherboard' && p.id === 'USB')
@@ -1769,6 +1536,8 @@
     esc,
     make,
     size,
+    rackGeometry,
+    rackPosition,
     ports,
     point,
     bounds,

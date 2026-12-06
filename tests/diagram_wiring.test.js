@@ -40,7 +40,7 @@ test('removing either rack brace opens the backplate and retains every U guide',
     assert.equal(svg.includes('data-rack-support="top"'), top);
     assert.equal(svg.includes('data-rack-support="bottom"'), bottom);
     assert.equal((svg.match(/>12<\/text>/g) || []).length, 1);
-    assert.equal((svg.match(/d="M44 \d+L416 \d+"/g) || []).length, 12); // horizontal U guide, including open racks
+    assert.equal((svg.match(/data-rack-unit=/g) || []).length, 12); // horizontal U guide, including open racks
   }
 });
 
