@@ -17,6 +17,7 @@ from flask import jsonify, request
 CATALOG = json.loads((Path(__file__).parent / 'static' / 'diagram-catalog.json').read_text(encoding='utf-8'))
 MAX_BYTES = 192_000
 MAX_NODES, MAX_WIRES = 150, 240
+COORD_LIMIT = 1_000_000
 ENDS = {'none', 'dot', 'arrow', 'square', 'rj45', 'fiber', 'usb', 'sata', 'power', 'atx', 'fan', 'hdmi'}
 
 
@@ -80,7 +81,7 @@ def validate(raw):
         if not isinstance(source, dict) or not isinstance(source.get('kind'), str) or source['kind'] not in CATALOG:
             raise ValueError('Unsupported diagram symbol')
         node = {'id': identifier(source.get('id')), 'kind': source['kind'],
-                'x': number(source.get('x'), 0, 6000), 'y': number(source.get('y'), 0, 4000),
+                'x': number(source.get('x'), -COORD_LIMIT, COORD_LIMIT), 'y': number(source.get('y'), -COORD_LIMIT, COORD_LIMIT),
                 'label': text(source.get('label', ''), 500), 'color': color(source.get('color', '#2563eb')),
                 'textColor': color(source.get('textColor', '#edf4fb' if CATALOG[source['kind']].get('shape') in ('blueprint', 'program') or source['kind'] in ('rack', 'firewall', 'network_server') else '#15334a')),
                 'fontSize': number(source.get('fontSize', 16), 10, 96)}
@@ -94,6 +95,8 @@ def validate(raw):
         for key, limit in [('labelOffsetX', 2000), ('labelOffsetY', 2000), ('labelRotation', 180)]:
             if key in source:
                 node[key] = number(source[key], -limit, limit)
+        if node['kind'] == 'server' and node['label'] in ('PowerEdge-style server (2U)', 'Rack server', 'Rack server (2U)'):
+            node['label'] = 'Server'
         if node['id'] in by_id:
             raise ValueError('Duplicate diagram element')
         if node['kind'] == 'rack':
@@ -138,12 +141,14 @@ def validate(raw):
         if any(slot in occupied for slot in slots):
             raise ValueError('The rack unit or motherboard socket is already occupied')
         occupied.update(slots)
+    if any(abs(node[axis]) > COORD_LIMIT for node in result['nodes'] for axis in ('x', 'y')):
+        raise ValueError('Mounted equipment exceeds the drawing area')
     seen, used = set(), set()
     def endpoint(source):
         if not isinstance(source, dict):
             raise ValueError('Invalid wire endpoint')
         if 'node' not in source:
-            return {'x': number(source.get('x'), 0, 6000), 'y': number(source.get('y'), 0, 4000)}
+            return {'x': number(source.get('x'), -COORD_LIMIT, COORD_LIMIT), 'y': number(source.get('y'), -COORD_LIMIT, COORD_LIMIT)}
         node = by_id.get(identifier(source['node']))
         port = next((p for p in ports(node) if p['id'] == source.get('port')), None) if node else None
         if not port:
@@ -169,7 +174,7 @@ def validate(raw):
         if dash not in ('solid', 'dashed', 'dotted') or not isinstance(start, str) or not isinstance(end, str) or start not in ENDS or end not in ENDS:
             raise ValueError('Invalid wire style')
         wire = {'id': wid, 'from': endpoint(source.get('from')), 'to': endpoint(source.get('to')),
-                'bends': [{'x': number(p.get('x'), 0, 6000), 'y': number(p.get('y'), 0, 4000)} for p in bends if isinstance(p, dict)],
+                'bends': [{'x': number(p.get('x'), -COORD_LIMIT, COORD_LIMIT), 'y': number(p.get('y'), -COORD_LIMIT, COORD_LIMIT)} for p in bends if isinstance(p, dict)],
                 'color': color(source.get('color', '#2563eb')), 'width': number(source.get('width', 2), 1, 8),
                 'dash': dash, 'start': start, 'end': end, 'label': text(source.get('label', ''), 200)}
         if len(wire['bends']) != len(bends) or wire['from'] == wire['to']:

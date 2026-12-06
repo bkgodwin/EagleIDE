@@ -14,6 +14,23 @@ def node(kind, identity='n1', **extra):
 
 
 class DiagramTests(unittest.TestCase):
+    def test_signed_world_positions_bends_mounts_and_server_name(self):
+        board=node('motherboard','board');board.update(x=-120000,y=-75000)
+        cpu=node('cpu','cpu',parent='board',slot='cpu')
+        wire=dict(id='wire',**{'from':{'x':-120100,'y':-75000},'to':{'x':-120100,'y':-74500}},bends=[{'x':-120200,'y':-74800}])
+        saved=validate(dict(version=1,nodes=[board,cpu],wires=[wire]))
+        self.assertEqual(saved['nodes'][1]['x'],-119812)
+        self.assertEqual(saved['nodes'][1]['y'],-74843)
+        self.assertEqual(saved['wires'][0]['bends'][0]['x'],-120200)
+        wire['bends'][0]['x']=-1_000_001
+        with self.assertRaises(ValueError):validate(dict(version=1,nodes=[board,cpu],wires=[wire]))
+        board.update(x=1_000_000,y=1_000_000)
+        with self.assertRaisesRegex(ValueError,'Mounted equipment'):validate(dict(version=1,nodes=[board,cpu],wires=[]))
+        for original in ('PowerEdge-style server (2U)','Rack server','Rack server (2U)','Teacher server'):
+            server=node('server');server['label']=original
+            label=validate(dict(version=1,nodes=[server],wires=[]))['nodes'][0]['label']
+            self.assertEqual(label,'Teacher server' if original=='Teacher server' else 'Server')
+
     def test_faces_fences_label_transforms_and_redundant_power_roundtrip(self):
         source=node('server',view='front')
         saved=validate(dict(version=1,nodes=[source],wires=[]))['nodes'][0]
@@ -62,7 +79,7 @@ class DiagramTests(unittest.TestCase):
         self.assertNotIn('html', saved['nodes'][0])
         for bad in [None, {}, {'version':True,'nodes':[],'wires':[]}, {'version':1,'nodes':[node('cpu')]*151,'wires':[]}]:
             with self.subTest(bad=type(bad)), self.assertRaises(ValueError): validate(bad)
-        for key,value in [('x',float('nan')),('y',-1),('color','url(javascript:x)'),('kind',{}),('fontSize',1000)]:
+        for key,value in [('x',float('nan')),('y',-1_000_001),('color','url(javascript:x)'),('kind',{}),('fontSize',1000)]:
             bad=copy.deepcopy(document);bad['nodes'][0][key]=value
             with self.subTest(key=key), self.assertRaises(ValueError):validate(bad)
 

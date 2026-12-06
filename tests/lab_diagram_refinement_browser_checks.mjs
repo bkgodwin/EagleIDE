@@ -118,6 +118,10 @@ async function openDocument(page, kind = 'empty') {
       M.connect(d, { x: 100, y: 145 }, { x: 400, y: 145 });
     }
     if (kind === 'psu') d.nodes.push(M.make('psu', 100, 100));
+    if (kind === 'world') {
+      d.nodes.push(M.make('process', -120000, -75000), M.make('process', -119600, -75000));
+      M.connect(d, { node: d.nodes[0].id, port: 'right' }, { node: d.nodes[1].id, port: 'left' });
+    }
     if (kind === 'hardware') {
       const board = M.make('motherboard', 100, 100);
       d.nodes.push(board);
@@ -125,7 +129,7 @@ async function openDocument(page, kind = 'empty') {
         ['cpu', 295, 235],
         ['ram', 450, 200],
         ['gpu', 120, 419],
-        ['m2', 270, 435],
+        ['m2', 260, 545],
         ['hdd', 740, 120],
         ['ssd', 950, 120],
         ['psu', 720, 440],
@@ -244,7 +248,7 @@ async function png(page, name) {
       for (let i = 3; i < d.length; i += 4) if (d[i]) opaque++;
       const art = LabDiagram.active()
         .getDocument()
-        .nodes.filter((n) => LabDiagramHardware.get(n, LabDiagramModel.catalog()))
+        .nodes.filter((n) => LabDiagramModel.catalog()[n.kind].group === 'Computer hardware')
         .map((n) => {
           const s = LabDiagramModel.size(n),
             colors = new Set();
@@ -287,7 +291,7 @@ async function png(page, name) {
   assert.ok(result.opaque > 1000);
   for (const art of result.art) {
     assert.ok(art.coverage > 0.8, JSON.stringify(art));
-    assert.ok(art.colors > 100, JSON.stringify(art));
+    assert.ok(art.colors > 4, JSON.stringify(art));
   }
   assert.deepEqual(await page.evaluate(() => LabDiagram.active().getDocument()), before);
 }
@@ -327,6 +331,44 @@ try {
   assert.ok(runOutput.includes('diagram runner fixture'));
   await openDocument(page);
   assert.equal(await page.locator('[data-symbol-category][open]').count(), 0);
+  assert.equal(await page.locator('.diagram-palette-hint').count(), 0);
+  const programming = page.locator('[data-symbol-category="Programming"]');
+  await programming.locator(':scope > summary').click();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-symbol-category="Programming"] details')].every((el) => el.open)
+  );
+  assert.ok((await programming.locator('[data-add]:visible').count()) > 100);
+  await page.locator('[data-diagram-done]').click();
+  await openDocument(page);
+  const viewBox = () =>
+    page
+      .locator('.diagram-canvas > svg')
+      .getAttribute('viewBox')
+      .then((s) => s.split(' ').map(Number));
+  let navBox = await page.locator('.diagram-canvas').boundingBox();
+  await page.mouse.move(navBox.x + navBox.width * 0.62, navBox.y + navBox.height * 0.5);
+  const beforeZoom = await viewBox();
+  if (touch) {
+    // Playwright mobile WebKit has no native wheel API; exercise its wheel handler.
+    await page.locator('.diagram-canvas').dispatchEvent('wheel', {
+      deltaY: -240,
+      clientX: navBox.x + navBox.width * 0.62,
+      clientY: navBox.y + navBox.height * 0.5
+    });
+  } else await page.mouse.wheel(0, -240);
+  await page.waitForFunction(
+    (w) => Number(document.querySelector('.diagram-canvas > svg').getAttribute('viewBox').split(' ')[2]) < w,
+    beforeZoom[2]
+  );
+  const afterZoom = await viewBox();
+  assert.ok(Math.abs(beforeZoom[0] + beforeZoom[2] * 0.62 - afterZoom[0] - afterZoom[2] * 0.62) < 1);
+  const beforePan = await viewBox();
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(navBox.x + navBox.width * 0.7, navBox.y + navBox.height * 0.6, { steps: 8 });
+  await page.mouse.up({ button: 'middle' });
+  const afterPan = await viewBox();
+  assert.notEqual(afterPan[0], beforePan[0]);
+  assert.equal(afterPan[2], beforePan[2]);
   assert.equal(
     await page.locator('[data-symbol-category="Computer hardware"] > summary small').textContent(),
     '9'
@@ -492,6 +534,16 @@ try {
   await png(page, 'psu-24-pin-transparent');
   await page.locator('[data-diagram-done]').click();
   await openDocument(page, 'hardware');
+  assert.equal(await page.locator('.diagram-canvas image').count(), 0);
+  assert.equal(await page.locator('[data-component-art]').count(), 9);
+  assert.equal(
+    await page
+      .locator('.diagram-canvas text')
+      .evaluateAll((els) =>
+        els.every((el) => el.getAttribute('fill') === '#111111' && el.getAttribute('stroke') === '#ffffff')
+      ),
+    true
+  );
   const hardwareState = await page.evaluate(() => LabDiagram.active().getDocument()),
     serverId = hardwareState.nodes.find((n) => n.kind === 'server').id;
   await page.locator(`[data-node="${serverId}"]`).click();
@@ -509,6 +561,19 @@ try {
   await page.locator('[data-fit]').click();
   await shot(page, 'hardware-reference');
   await png(page, 'hardware-transparent');
+  const hardwareBeforePan = await page.evaluate(() => LabDiagram.active().getDocument());
+  const boardBox = await page.locator('[data-component-art=motherboard]').boundingBox();
+  await page.locator('[data-tool=wire]').click();
+  await page.mouse.move(boardBox.x + boardBox.width * 0.5, boardBox.y + boardBox.height * 0.5);
+  const hardwareView = await viewBox();
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(boardBox.x + boardBox.width * 0.5 + 65, boardBox.y + boardBox.height * 0.5 + 35, {
+    steps: 8
+  });
+  await page.mouse.up({ button: 'middle' });
+  assert.notEqual((await viewBox())[0], hardwareView[0]);
+  assert.deepEqual(await page.evaluate(() => LabDiagram.active().getDocument()), hardwareBeforePan);
+  assert.equal(await page.locator('[data-wire-preview]').count(), 0);
   // Grid fills even when panned far beyond the former fixed rectangle.
   await page.locator('[data-tool=pan]').click();
   const gridStart = await page.locator('[data-diagram-grid]').getAttribute('x');
@@ -519,6 +584,32 @@ try {
   await page.mouse.up();
   assert.notEqual(await page.locator('[data-diagram-grid]').getAttribute('x'), gridStart);
   await page.locator('[data-diagram-done]').click();
+  await openDocument(page, 'world');
+  const world = await page.evaluate(() => LabDiagram.active().getDocument());
+  await page.locator(`[data-node="${world.nodes[0].id}"]`).click();
+  await props(page);
+  await position(page, -850000, 900000);
+  assert.equal((await page.evaluate(() => LabDiagram.active().getDocument())).nodes[0].x, -850000);
+  await position(page, -120100, -75100);
+  await page.locator('[data-fit]').click();
+  assert.ok((await viewBox())[0] < -120000);
+  await png(page, 'negative-world-transparent');
+  await page.locator('[data-diagram-done]').click();
+  assert.ok(await page.evaluate(() => refinementSaved.at(-1).nodes[0].x < 0));
+  const worldSaved = await context.request.post(base + '/api/lab-diagrams', {
+    headers: { 'X-Teacher-Token': 'agenda-teacher' },
+    data: {
+      name: 'Signed world fixture',
+      revision: 0,
+      document: await page.evaluate(() => refinementSaved.at(-1))
+    }
+  });
+  assert.equal(worldSaved.status(), 200, await worldSaved.text());
+  const savedWorld = (await worldSaved.json()).data;
+  const worldReload = await context.request.get(base + '/api/lab-diagrams/' + savedWorld.id, {
+    headers: { 'X-Teacher-Token': 'agenda-teacher' }
+  });
+  assert.equal((await worldReload.json()).data.document.nodes[0].x, -120100);
   await openDocument(page, 'networking');
   await page.locator('[data-toggle-palette]').click();
   await page.locator('[data-toggle-inspector]').click();

@@ -53,7 +53,7 @@
       if (active) return;
     }
     if (openingAuth !== auth() || (options.isCurrent && !options.isCurrent())) return;
-    const artFailures = await M.prepare(options.document || M.empty());
+    await M.prepare(options.document || M.empty());
     if (openingAuth !== auth() || (options.isCurrent && !options.isCurrent())) return;
     let doc = M.normalize(options.document || M.empty()),
       starter = M.clone(options.starter || M.empty());
@@ -65,7 +65,7 @@
     root.setAttribute('aria-label', options.title || 'Diagram tool');
     root.innerHTML = `<header class="diagram-header"><div><span class="lab-report-eyebrow">EAGLE LAB · DIAGRAM TOOL</span><h1>${esc(options.title || 'Untitled diagram')}</h1></div><span data-diagram-status role="status" aria-live="polite"></span><button type="button" class="btn secondary" data-export-json>Download backup</button><button type="button" class="btn secondary" data-export-png>Save as PNG</button><button type="button" class="btn secondary" data-export-svg>Export SVG</button>${options.saveCopy ? '<button type="button" class="btn secondary" data-save-copy>Save a copy</button>' : ''}<button type="button" class="btn run" data-diagram-done>Done</button></header>
       <div class="diagram-toolbar" role="toolbar" aria-label="Diagram controls"><button type="button" data-tool="select" aria-pressed="true">Select / move</button><button type="button" data-tool="pan">Pan</button><button type="button" data-tool="wire">Wire / line</button><button type="button" data-tool="fence" title="Draw a labeled fence behind related elements (F)">Fence</button><button type="button" data-finish-wire hidden>Finish line here</button><button type="button" data-cancel-wire hidden>Cancel line</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button><button type="button" data-delete>Delete</button>${options.starter ? '<button type="button" data-reset>Reset to starting diagram</button>' : ''}<button type="button" data-zoom-out aria-label="Zoom out">−</button><button type="button" data-fit>Fit diagram</button><button type="button" data-zoom-in aria-label="Zoom in">+</button><button type="button" data-toggle-palette aria-expanded="true">Symbols</button><button type="button" data-toggle-inspector aria-expanded="true">Properties</button><button type="button" data-retry>Save now</button>${!options.readOnly ? '<details class="diagram-saved-picker"><summary>My diagrams</summary><div><select data-saved-copy aria-label="Saved diagram to copy"></select><button type="button" data-load-copy>Use as copy</button><span data-copy-error role="status"></span></div></details>' : ''}</div>
-      <div class="diagram-layout"><aside class="diagram-palette" aria-label="Diagram symbols"><label>Find a symbol<input type="search" data-symbol-search placeholder="CPU, rack, loop…"></label><p class="diagram-palette-hint">Click to add · drag to place<br>Touch: drag the grip beside a symbol</p><div data-symbols></div></aside><div class="diagram-canvas" tabindex="0" role="group" aria-label="Diagram canvas. Drag shapes to move; use arrow keys to nudge. Tap two connectors to wire. Pinch or use zoom controls."></div><aside class="diagram-inspector" aria-label="Selected element properties"></aside></div><footer class="diagram-help">Drag symbols from the menu or click to add. Tap a port to start wiring. Python blocks snap into stacks. Use Wire / line for bends. Drag the empty canvas to pan; pinch to zoom. Delete removes the selection. Ctrl/⌘ Z undoes. <span data-art-status role="status"></span></footer>`;
+      <div class="diagram-layout"><aside class="diagram-palette" aria-label="Diagram symbols"><label>Find a symbol<input type="search" data-symbol-search placeholder="CPU, rack, loop…"></label><div data-symbols></div></aside><div class="diagram-canvas" tabindex="0" role="group" aria-label="Diagram canvas. Drag shapes to move; use arrow keys to nudge. Tap two connectors to wire. Pinch or use zoom controls."></div><aside class="diagram-inspector" aria-label="Selected element properties"></aside></div><footer class="diagram-help">Drag symbols from the menu or click to add. Tap a port to start wiring. Python blocks snap into stacks. Use Wire / line for bends. Wheel to zoom; middle mouse to pan. Touch: drag empty canvas and pinch to zoom. Delete removes the selection. Ctrl/⌘ Z undoes.</footer>`;
     document.body.append(root);
     const $ = (s) => root.querySelector(s),
       canvas = $('.diagram-canvas'),
@@ -110,23 +110,6 @@
     function message(text) {
       status.textContent = text;
     }
-    function warmArt() {
-      const note = $('[data-art-status]');
-      if (!M.needsArtwork(doc)) {
-        note.textContent = '';
-        return;
-      }
-      note.textContent = 'Loading hardware artwork…';
-      M.prepare(doc)
-        .then((failed) => {
-          if (disposed || original !== auth()) return;
-          note.textContent = failed ? 'Hardware artwork could not load. Save now retries it.' : '';
-          render();
-        })
-        .catch((e) => {
-          if (!disposed) note.textContent = e.message;
-        });
-    }
     function changed() {
       version++;
       options.onChange?.(M.clone(doc));
@@ -134,7 +117,6 @@
       message(readOnly ? 'Read-only diagram' : 'Unsaved');
       if (!readOnly) timer = setTimeout(flush, 650);
       render();
-      warmArt();
     }
     function mutate(fn) {
       commitProperty();
@@ -239,8 +221,8 @@
       };
     };
     const clamp = (p) => ({
-      x: Math.round(Math.max(0, Math.min(6000, p.x))),
-      y: Math.round(Math.max(0, Math.min(4000, p.y)))
+      x: Math.round(Math.max(-M.coordinateLimit, Math.min(M.coordinateLimit, p.x))),
+      y: Math.round(Math.max(-M.coordinateLimit, Math.min(M.coordinateLimit, p.y)))
     });
     function fit() {
       const b = M.bounds(doc),
@@ -253,7 +235,7 @@
       render();
     }
     function zoom(factor, p = { x: view.x + view.w / 2, y: view.y + view.h / 2 }) {
-      const w = Math.max(180, Math.min(12000, view.w * factor)),
+      const w = Math.max(180, Math.min(M.coordinateLimit * 2.1, view.w * factor)),
         f = w / view.w;
       view = { x: p.x - (p.x - view.x) * f, y: p.y - (p.y - view.y) * f, w, h: view.h * f };
       render();
@@ -561,14 +543,13 @@
             label('Fence width', prop('fenceWidth', n.fenceWidth, 'number', 'min="120" max="3000"')) +
             label('Fence height', prop('fenceHeight', n.fenceHeight, 'number', 'min="80" max="2000"'));
         inspector.innerHTML +=
-          label('Text color', prop('textColor', n.textColor, 'color')) +
           label('Text size', prop('fontSize', n.fontSize, 'number', 'min="10" max="96"')) +
           label(
             'Text rotation (degrees)',
             prop('labelRotation', n.labelRotation || 0, 'number', 'min="-180" max="180"')
           ) +
           `<div class="diagram-pair">${label('Label offset X', prop('labelOffsetX', n.labelOffsetX || 0, 'number', 'min="-2000" max="2000"'))}${label('Label offset Y', prop('labelOffsetY', n.labelOffsetY || 0, 'number', 'min="-2000" max="2000"'))}</div>` +
-          `<div class="diagram-pair">${label('X', `<input name="posX" type="number" value="${n.x}" min="0" max="6000">`)}${label('Y', `<input name="posY" type="number" value="${n.y}" min="0" max="4000">`)}</div><button type="button" data-position>Move / snap to position</button>`;
+          `<div class="diagram-pair">${label('X', `<input name="posX" type="number" value="${n.x}" min="-${M.coordinateLimit}" max="${M.coordinateLimit}">`)}${label('Y', `<input name="posY" type="number" value="${n.y}" min="-${M.coordinateLimit}" max="${M.coordinateLimit}">`)}</div><button type="button" data-position>Move / snap to position</button>`;
         if (M.isBlueprint(n))
           for (const k of ['inputs', 'outputs'])
             inspector.innerHTML += label(
@@ -655,7 +636,7 @@
         }
       }
       if (n && M.catalog()[n.kind].reference)
-        inspector.innerHTML += `<p>Editable UE5 diagram preset. <a href="${esc(M.catalog()[n.kind].reference)}" target="_blank" rel="noopener noreferrer">Open Epic node reference</a></p>`;
+        inspector.innerHTML += `<p>${M.isBlueprint(n) ? 'Editable UE5 diagram preset.' : 'Unfilled Python template.'} <a href="${esc(M.catalog()[n.kind].reference)}" target="_blank" rel="noopener noreferrer">${M.isBlueprint(n) ? 'Open Epic node reference' : 'Open Python reference'}</a></p>`;
       if (n && n.kind !== 'text')
         inspector.innerHTML += '<p>Move the label with its offsets, or Alt + drag the label.</p>';
       if (n && n.kind === 'text')
@@ -677,7 +658,7 @@
       }
       if (n && M.isProgram(n))
         inspector.innerHTML +=
-          '<p>Edit the label as Python. Drag blocks close to a stack or inside a loop to snap. Pull a block away to separate it.</p>';
+          '<p>Fill in the Python template with your own names, arguments and values. Drag blocks close to a stack or inside a loop to snap. Pull a block away to separate it.</p>';
       attachProperties();
     }
     root.addEventListener('click', (event) => {
@@ -697,7 +678,6 @@
       else mutate(apply);
       properties();
       render();
-      warmArt();
       (contextButton ? canvas : inspector)
         .querySelector(`[data-equipment-view="${face}"]`)
         ?.focus({ preventScroll: true });
@@ -765,9 +745,23 @@
     }
     canvas.addEventListener('pointerdown', (event) => {
       if (event.target.closest('.diagram-context-tools')) return;
-      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      if (event.pointerType === 'mouse' && ![0, 1].includes(event.button)) return;
       canvas.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (event.button === 1 && event.pointerType === 'mouse') {
+        drag = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          view: { ...view },
+          before: JSON.stringify(doc),
+          pan: true
+        };
+        event.preventDefault();
+        canvas.focus({ preventScroll: true });
+        return;
+      }
+
       if (pointers.size === 2) {
         if (drag?.before) doc = JSON.parse(drag.before);
         drag = null;
@@ -853,7 +847,10 @@
           d = Math.hypot(ps[1].x - ps[0].x, ps[1].y - ps[0].y),
           f = Math.max(
             180 / pinch.view.w,
-            Math.min(12000 / pinch.view.w, Math.max(0.2, Math.min(5, pinch.distance / Math.max(1, d))))
+            Math.min(
+              (M.coordinateLimit * 2.1) / pinch.view.w,
+              Math.max(0.2, Math.min(5, pinch.distance / Math.max(1, d)))
+            )
           ),
           box = canvas.getBoundingClientRect(),
           cx = (ps[0].x + ps[1].x) / 2,
@@ -880,6 +877,16 @@
       )
         return;
       drag.moved = true;
+      if (drag.pan) {
+        view = {
+          ...drag.view,
+          x: drag.view.x - ((event.clientX - drag.x) * drag.view.w) / canvas.clientWidth,
+          y: drag.view.y - ((event.clientY - drag.y) * drag.view.h) / canvas.clientHeight
+        };
+        render();
+        return;
+      }
+
       if (drag.fenceDraw) {
         const a = clamp(drag.p),
           b = clamp(screenPoint(event));
@@ -964,6 +971,7 @@
         render();
         return;
       }
+      if (d.pan) return;
       if (d.fenceDraw) {
         const box = fenceDraft || { x: clamp(d.p).x, y: clamp(d.p).y, w: 240, h: 160 };
         fenceDraft = null;
@@ -1019,19 +1027,17 @@
         } else activateEndpoint(ep);
       }
     }
+    canvas.addEventListener('auxclick', (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
     canvas.addEventListener('pointerup', (e) => end(e));
     canvas.addEventListener('pointercancel', (e) => end(e, true));
     canvas.addEventListener(
       'wheel',
       (event) => {
         event.preventDefault();
-        if (event.ctrlKey || event.metaKey)
-          zoom(Math.exp(Math.max(-0.5, Math.min(0.5, event.deltaY * 0.002))), screenPoint(event));
-        else {
-          view.x += (event.deltaX * view.w) / canvas.clientWidth;
-          view.y += (event.deltaY * view.h) / canvas.clientHeight;
-          render();
-        }
+        const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
+        zoom(Math.exp(Math.max(-0.5, Math.min(0.5, event.deltaY * units * 0.002))), screenPoint(event));
       },
       { passive: false }
     );
@@ -1176,7 +1182,12 @@
         if (doc.nodes.length >= 150) throw Error('Use up to 150 elements');
         const n = M.make(kind);
         doc.nodes.push(n);
-        M.move(doc, n, Math.max(0, Math.min(6000, p.x)), Math.max(0, Math.min(4000, p.y)));
+        M.move(
+          doc,
+          n,
+          Math.max(-M.coordinateLimit, Math.min(M.coordinateLimit, p.x)),
+          Math.max(-M.coordinateLimit, Math.min(M.coordinateLimit, p.y))
+        );
         selected = n.id;
       });
       properties();
@@ -1251,6 +1262,14 @@
     symbols.addEventListener('pointercancel', cancelPaletteDrag);
     symbols.addEventListener('lostpointercapture', cancelPaletteDrag);
     symbols.addEventListener('click', (event) => {
+      const summary = event.target.closest('summary');
+      if (summary && symbols.contains(summary)) {
+        event.preventDefault();
+        const category = summary.parentElement;
+        category.open = !category.open;
+        if (category.open) for (const child of category.querySelectorAll('details')) child.open = true;
+        return;
+      }
       const button = event.target.closest('[data-add]');
       if (!button) return;
       if (event.detail && button === suppressPaletteClick) {
@@ -1318,8 +1337,13 @@
       symbols.querySelectorAll('details').forEach((el) =>
         el.addEventListener('toggle', () => {
           if (q) return;
-          if (el.open) paletteState.add(el.dataset.symbolCategory);
-          else paletteState.delete(el.dataset.symbolCategory);
+          if (el.open) {
+            paletteState.add(el.dataset.symbolCategory);
+            for (const child of el.querySelectorAll('details')) {
+              child.open = true;
+              paletteState.add(child.dataset.symbolCategory);
+            }
+          } else paletteState.delete(el.dataset.symbolCategory);
         })
       );
     }
@@ -1414,8 +1438,7 @@
         button = $('[data-export-svg]');
       button.disabled = true;
       try {
-        if (await M.prepare(snapshot))
-          throw Error('Hardware artwork could not load. Retry the export when connected.');
+        await M.prepare(snapshot);
         if (!disposed) download(M.svg(snapshot), 'diagram.svg', 'image/svg+xml');
       } catch (e) {
         if (!disposed) message(e.message);
@@ -1434,8 +1457,7 @@
       let url;
       button.disabled = true;
       try {
-        if (await M.prepare(snapshot))
-          throw Error('Hardware artwork could not load. Retry the export when connected.');
+        await M.prepare(snapshot);
         const source = M.svg(snapshot).replace(
           /width="[^"]+" height="[^"]+"/,
           `width="${width}" height="${height}"`
@@ -1468,7 +1490,6 @@
     };
     $('[data-retry]').onclick = () => {
       flush();
-      warmArt();
     };
     $('[data-diagram-done]').onclick = done;
     const resize = new ResizeObserver(() => {
@@ -1481,8 +1502,6 @@
     properties();
     fit();
     message(readOnly ? 'Read-only diagram' : options.savedMessage || 'Ready · autosave on');
-    if (artFailures)
-      $('[data-art-status]').textContent = 'Hardware artwork could not load. Save now retries it.';
     if (innerWidth < 1000) {
       root.classList.add('inspector-collapsed');
       $('[data-toggle-inspector]').setAttribute('aria-expanded', 'false');

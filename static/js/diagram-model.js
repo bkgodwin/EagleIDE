@@ -1,6 +1,10 @@
 /* Data-only geometry, connector snapping and SVG artwork shared by editor/print. */
 (function (root) {
   'use strict';
+  const COORD_LIMIT = 1000000;
+  const components =
+    root.LabDiagramComponents ||
+    (typeof module === 'object' && module.exports ? require('./diagram-components.js') : null);
   let catalog,
     pending,
     renderSerial = 0;
@@ -27,7 +31,7 @@
   const ready = () =>
     catalog
       ? Promise.resolve(catalog)
-      : (pending ||= fetch('/static/diagram-catalog.json?v=20261205-art', {
+      : (pending ||= fetch('/static/diagram-catalog.json?v=20261205-vectors', {
           signal: AbortSignal.timeout(15000)
         })
           .then((r) => {
@@ -41,7 +45,8 @@
           }));
   async function prepare(doc) {
     await ready();
-    return root.LabDiagramHardware ? root.LabDiagramHardware.prepare(normalize(doc), catalog) : 0;
+    normalize(doc);
+    return 0;
   }
   const isBlueprint = (n) => catalog[n.kind].shape === 'blueprint';
   const isProgram = (n) => catalog[n.kind].shape === 'program';
@@ -130,14 +135,11 @@
       kind,
       x,
       y,
-      label: catalog[kind].label,
+      label: catalog[kind].template ?? catalog[kind].label,
       color: catalog[kind].accent || '#2563eb',
       fontSize: isBlueprint({ kind }) || isProgram({ kind }) ? 14 : 16
     };
-    n.textColor =
-      isBlueprint(n) || isProgram(n) || ['rack', 'firewall', 'network_server'].includes(kind)
-        ? '#edf4fb'
-        : '#15334a';
+    n.textColor = '#111111';
     if (kind === 'rack') n.rackUnits = 16;
     if (kind === 'rack' || catalog[kind].rackSize) n.view = 'front';
     if (kind === 'fence') {
@@ -248,10 +250,8 @@
         seen.has(n.id) ||
         !Number.isFinite(n.x) ||
         !Number.isFinite(n.y) ||
-        n.x < 0 ||
-        n.x > 6000 ||
-        n.y < 0 ||
-        n.y > 4000 ||
+        Math.abs(n.x) > COORD_LIMIT ||
+        Math.abs(n.y) > COORD_LIMIT ||
         typeof n.label !== 'string' ||
         n.label.length > 500 ||
         !/^#[\da-f]{6}$/i.test(n.color) ||
@@ -288,6 +288,11 @@
       n.y = Math.round(n.y * 100) / 100;
       for (const key of ['fenceWidth', 'fenceHeight', 'labelOffsetX', 'labelOffsetY', 'labelRotation'])
         if (n[key] !== undefined) n[key] = Math.round(n[key] * 100) / 100;
+      if (
+        n.kind === 'server' &&
+        ['PowerEdge-style server (2U)', 'Rack server', 'Rack server (2U)'].includes(n.label)
+      )
+        n.label = 'Server';
       seen.add(n.id);
       n.textColor ||=
         isBlueprint(n) || isProgram(n) || ['rack', 'firewall', 'network_server'].includes(n.kind)
@@ -347,9 +352,15 @@
           w[key] = Math.round(w[key] * 100) / 100;
         }
       for (const p of [...w.bends, ...(w.from.node ? [] : [w.from]), ...(w.to.node ? [] : [w.to])])
-        if (p.x > 6000 || p.y > 4000) throw Error('Free line points must stay within the drawing area');
+        if (Math.abs(p.x) > COORD_LIMIT || Math.abs(p.y) > COORD_LIMIT)
+          throw Error('Free line points must stay within the drawing area');
       for (const p of [point(doc, w.from), ...w.bends, point(doc, w.to)])
-        if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 0 || p.x > 6500 || p.y < 0 || p.y > 6000)
+        if (
+          !Number.isFinite(p.x) ||
+          !Number.isFinite(p.y) ||
+          Math.abs(p.x) > COORD_LIMIT + 5000 ||
+          Math.abs(p.y) > COORD_LIMIT + 5000
+        )
           throw Error('Invalid wire coordinates');
     }
     const occupied = new Set();
@@ -389,6 +400,8 @@
           if (p.media !== 'signal') used.add(key);
         }
     }
+    if (doc.nodes.some((n) => Math.abs(n.x) > COORD_LIMIT || Math.abs(n.y) > COORD_LIMIT))
+      throw Error('Mounted equipment exceeds the drawing area');
     return doc;
   }
   function snap(doc, n, x, y) {
@@ -452,8 +465,8 @@
         return candidates[0];
     }
     return {
-      x: Math.max(0, Math.min(6000, Math.round(x / 10) * 10)),
-      y: Math.max(0, Math.min(4000, Math.round(y / 10) * 10))
+      x: Math.max(-COORD_LIMIT, Math.min(COORD_LIMIT, Math.round(x / 10) * 10)),
+      y: Math.max(-COORD_LIMIT, Math.min(COORD_LIMIT, Math.round(y / 10) * 10))
     };
   }
   function move(doc, n, x, y) {
@@ -462,15 +475,15 @@
     const children = [...doc.nodes.filter((v) => v.parent === n.id), ...following];
     const group = [n, ...children],
       dest = snap(doc, n, x, y);
-    if (dest.parent && (dest.x > 6000 || dest.y > 4000))
+    if (dest.parent && (Math.abs(dest.x) > COORD_LIMIT || Math.abs(dest.y) > COORD_LIMIT))
       throw Error('Move the rack or motherboard away from the drawing edge first.');
     const dx = Math.max(
-      -Math.min(...group.map((v) => v.x)),
-      Math.min(6000 - Math.max(...group.map((v) => v.x)), dest.x - n.x)
+      -COORD_LIMIT - Math.min(...group.map((v) => v.x)),
+      Math.min(COORD_LIMIT - Math.max(...group.map((v) => v.x)), dest.x - n.x)
     );
     const dy = Math.max(
-      -Math.min(...group.map((v) => v.y)),
-      Math.min(4000 - Math.max(...group.map((v) => v.y)), dest.y - n.y)
+      -COORD_LIMIT - Math.min(...group.map((v) => v.y)),
+      Math.min(COORD_LIMIT - Math.max(...group.map((v) => v.y)), dest.y - n.y)
     );
     dest.x = n.x + dx;
     dest.y = n.y + dy;
@@ -626,37 +639,6 @@
     `<text x="${x}" y="${y}" fill="${fill}" font-family="Arial,sans-serif" font-size="${fontSize}" text-anchor="${anchor}" pointer-events="none">${esc(value)}</text>`;
   const screw = (x, y, r = 3) =>
     circle(x, y, r, '#c3cbd1', '#566471') + line(x - r * 0.6, y, x + r * 0.6, y, '#43505d', 0.8);
-  function fan(x, y, r) {
-    return (
-      circle(x, y, r, '#101822', '#5b6977') +
-      circle(x, y, r * 0.88, '#222e3a', '#080f17') +
-      Array.from(
-        { length: 9 },
-        (_, i) =>
-          `<path d="M${x} ${y - r * 0.12}C${x + r * 0.75} ${y - r * 0.9} ${x + r * 1.05} ${y - r * 0.15} ${x + r * 0.55} ${y + r * 0.4}Q${x + r * 0.34} ${y + r * 0.13} ${x} ${y + r * 0.12}Z" fill="${i % 2 ? '#43505b' : '#56636d'}" stroke="#111c26" stroke-width=".7" transform="rotate(${i * 40} ${x} ${y})"/>`
-      ).join('') +
-      circle(x, y, r * 0.25, '#222e3a', '#74818b') +
-      circle(x, y, r * 0.12, '#8d9aa4', '#aab4bd')
-    );
-  }
-  function chip(x, y, w, h) {
-    return (
-      Array.from({ length: 5 }, (_, i) =>
-        line(x - 3, y + 3 + (i * (h - 6)) / 4, x + w + 3, y + 3 + (i * (h - 6)) / 4, '#a7a69a', 1.4)
-      ).join('') +
-      rect(x, y, w, h, '#192429', '#6c7b75', 1) +
-      line(x + 3, y + 3, x + w - 3, y + 3, '#455250', 0.7) +
-      circle(x + 3, y + 4, 1, '#a7b2a4')
-    );
-  }
-  function heatsink(x, y, w, h) {
-    return (
-      rect(x, y, w, h, '#53616c', '#9ea9b1', 2) +
-      Array.from({ length: Math.floor(w / 5) }, (_, i) =>
-        line(x + 3 + i * 5, y + 3, x + 3 + i * 5, y + h - 3, i % 2 ? '#26323b' : '#a4adb4', 2)
-      ).join('')
-    );
-  }
   function finishes(n, scope) {
     return `<defs><linearGradient id="silver-${scope}${n.id}" x2=".25" y2="1"><stop stop-color="#e3e9ec"/><stop offset=".43" stop-color="#8c9ba6"/><stop offset=".5" stop-color="#c4ced5"/><stop offset="1" stop-color="#81929f"/></linearGradient><linearGradient id="dark-${scope}${n.id}" x2=".2" y2="1"><stop stop-color="#556471"/><stop offset=".12" stop-color="#2d3a47"/><stop offset="1" stop-color="#14212b"/></linearGradient></defs>`;
   }
@@ -666,8 +648,8 @@
       silver = `url(#silver-${scope}${n.id})`,
       dark = `url(#dark-${scope}${n.id})`;
     let out = finishes(n, scope);
-    const photograph = root.LabDiagramHardware?.render(n, catalog, scope, size(n));
-    if (photograph !== null && photograph !== undefined) return photograph + (k === 'psu' ? psuLabels() : '');
+    if (catalog[k].group === 'Computer hardware')
+      return components.render(n, catalog[k], { rect, circle, line, label, screw });
     if (k === 'rack') {
       out += rect(0, 0, w, h, dark, '#738594', 9) + rect(29, 33, 402, h - 66, '#101b28', '#0b1420', 2);
       out += rect(29, 36, 15, h - 72, silver, '#607180', 1) + rect(416, 36, 15, h - 72, silver, '#607180', 1);
@@ -697,233 +679,6 @@
           .join('')
       );
     }
-    if (k === 'motherboard') {
-      out += `<path d="M6 0H482V420H488V604L482 610H6L0 604V6Z" fill="#245344" stroke="#a9b99b" stroke-width="2"/>`;
-      // Buses fan out from the CPU, DIMMs and PCIe area rather than crossing the board as stripes.
-      for (let i = 0; i < 20; i++)
-        out += `<path d="M${138 + i * 10} 580V${535 - (i % 3) * 9}L${160 + i * 9} ${512 - (i % 3) * 9}V${390 - (i % 5) * 8}L${220 + i * 7} ${360 - (i % 5) * 8}" stroke="${i % 2 ? '#4c7c60' : '#32634d'}" fill="none" stroke-width=".7"/>`;
-      for (let i = 0; i < 18; i++)
-        out += `<path d="M296 ${147 + i * 4}H${305 + i * 0.45}L${315 + i * 0.4} ${155 + i * 5}H346" fill="none" stroke="#668b62" stroke-width=".55"/>`;
-      // Folded metal I/O shield, stacked USB housings, Ethernet magnetics and audio block.
-      out += rect(1, 41, 69, 271, silver, '#8d9fa7', 2) + rect(1, 43, 27, 267, '#7d909b', '#d1dadc', 1);
-      for (const [y, h] of [
-        [45, 45],
-        [98, 66],
-        [174, 37],
-        [218, 28],
-        [253, 55]
-      ]) {
-        out +=
-          rect(28, y, 42, h, silver, '#a4b5bd', 1) +
-          line(33, y + 3, 66, y + 3, '#eff4f4', 0.8) +
-          line(67, y + 4, 67, y + h - 4, '#687f8c', 1);
-      }
-      out +=
-        label(35, 63, 'DP', '#3b5362', 5) +
-        label(35, 83, 'HDMI', '#3b5362', 5) +
-        label(35, 111, 'USB', '#3b5362', 5) +
-        label(35, 133, 'SS USB', '#3b5362', 5) +
-        label(35, 156, 'TYPE C', '#3b5362', 5) +
-        label(35, 195, 'LAN', '#3b5362', 5) +
-        label(35, 235, 'SS USB', '#3b5362', 5) +
-        label(35, 283, 'AUDIO', '#3b5362', 5);
-      out += heatsink(84, 50, 71, 51) + heatsink(98, 126, 38, 110) + heatsink(130, 267, 110, 45);
-      for (let i = 0; i < 6; i++)
-        out +=
-          rect(157 + i * 22, 73, 16, 20, '#899595', '#3a4c46', 2) +
-          label(165 + i * 22, 85, 'R22', '#374943', 4, 'middle');
-      for (let i = 0; i < 6; i++)
-        out +=
-          circle(156, 120 + i * 21, 6, silver, '#637667') +
-          line(152, 120 + i * 21, 160, 120 + i * 21, '#75867b', 0.7);
-      // LGA retention frame and pin bed line up with the CPU snap position.
-      out +=
-        rect(183, 124, 124, 124, silver, '#a7b4b7', 3) + rect(193, 134, 104, 104, '#192820', '#b7a778', 1);
-      for (let i = 0; i < 16; i++)
-        for (let j = 0; j < 16; j++)
-          if (i < 5 || i > 10 || j < 5 || j > 10)
-            out += circle(198 + i * 6, 140 + j * 6, 0.75, '#b7a370', '#8a805a');
-      out += `<path d="M303 130V245Q305 252 316 248V151" fill="none" stroke="#dce4e3" stroke-width="3"/>`;
-      out += label(245, 262, 'LGA CPU SOCKET', '#c6d0b9', 7, 'middle');
-      for (const m of catalog.motherboard.mounts) {
-        if (m.kind === 'ram')
-          out +=
-            rect(m.x, m.y, 24, 210, '#1b2522', '#b6b59b', 1) +
-            rect(m.x + 8, m.y + 9, 8, 192, '#060e0b', '#766d51', 0) +
-            rect(m.x - 3, m.y - 3, 30, 10, '#cfccb2', '#777e68', 1) +
-            rect(m.x - 3, m.y + 202, 30, 10, '#cfccb2', '#777e68', 1);
-        if (m.kind === 'gpu')
-          out +=
-            rect(m.x + 52, m.y + 70, 146, 14, '#202c29', '#a0a996', 1) +
-            rect(m.x + 57, m.y + 75, 132, 4, '#080f0c', '#a89562', 0) +
-            rect(m.x + 192, m.y + 69, 12, 17, '#c4c8b9', '#65776a', 1);
-        if (m.kind === 'm2')
-          out +=
-            rect(m.x, m.y + 3, 12, 26, '#343e32', '#b5a068', 1) +
-            circle(m.x + 116, m.y + 16, 4, '#abb7a5', '#716f4e') +
-            label(m.x + 44, m.y + 22, 'M.2 / NVMe', '#c6d0b9', 7);
-      }
-      out += heatsink(316, 365, 106, 80) + label(370, 411, 'CHIPSET', '#d5e0da', 9, 'middle');
-      out +=
-        rect(64, 540, 135, 11, '#2b3b30', '#9eae99', 1) + rect(64, 568, 135, 11, '#2b3b30', '#9eae99', 1);
-      out +=
-        circle(90, 372, 28, silver, '#65796c') +
-        circle(90, 372, 23, '#bac5c3', '#e4e9e5') +
-        label(90, 376, 'CR2032', '#53675d', 7, 'middle');
-      out += chip(139, 358, 24, 30) + chip(284, 529, 34, 32) + chip(360, 526, 27, 35);
-      for (let i = 0; i < 12; i++)
-        out += circle(40 + (i % 4) * 22, 455 + Math.floor(i / 4) * 23, 6, silver, '#637667');
-      for (let i = 0; i < 18; i++)
-        out += rect(165 + (i % 6) * 22, 482 + Math.floor(i / 6) * 12, 7, 4, '#b6ac86', '#365744', 0.5);
-      for (const [x, y] of [
-        [10, 10],
-        [478, 10],
-        [10, 600],
-        [478, 600],
-        [10, 310],
-        [478, 310]
-      ])
-        out += circle(x, y, 5, '#c2c4a6', '#c7ba83') + circle(x, y, 2, '#1b2d25', '#435b43');
-      out +=
-        label(245, 40, 'EAGLE / FULL ATX', '#cbd6bd', 11, 'middle') +
-        label(245, 596, 'PCIe · DDR · SATA · M.2', '#c6d0b9', 8, 'middle');
-      return out;
-    }
-    if (k === 'cpu') {
-      out += rect(0, 0, 100, 100, '#234c3d', '#a59665', 2);
-      for (let i = 0; i < 13; i++)
-        out +=
-          rect(4 + i * 7, 1, 3, 3, '#cab974', '#cab974', 0) +
-          rect(4 + i * 7, 96, 3, 3, '#cab974', '#cab974', 0);
-      out += `<path d="M17 8H83L92 17V35H88V65H92V83L83 92H17L8 83V65H12V35H8V17Z" fill="${silver}" stroke="#ecf0ed"/>`;
-      out +=
-        label(50, 42, 'EAGLE', '#46555e', 9, 'middle') +
-        label(50, 55, 'PROCESSOR', '#53616a', 7, 'middle') +
-        label(50, 68, 'LGA · 64 BIT', '#58646b', 5, 'middle') +
-        `<path d="M4 88L12 96H4Z" fill="#e3c46c"/>`;
-      return `<g transform="scale(${w / 100} ${h / 100})">${out}</g>`;
-    }
-    if (k === 'ram') {
-      out += rect(0, 0, w, h, '#244b39', '#91a27e', 1);
-      for (let i = 0; i < 8; i++) out += chip(3, 8 + (i * (h - 18)) / 8, w - 6, (h - 28) / 8 - 4);
-      for (let i = 0; i < 32; i++) out += rect(0, 5 + (i * (h - 10)) / 32, 2, 4, '#c8ae65', '#c8ae65', 0);
-      return out + rect(5, h * 0.35, w - 9, h * 0.2, '#dce1d8', '#758576', 0.5);
-    }
-    if (k === 'gpu') {
-      out += rect(9, 6, 270, 68, '#294c3d', '#8eaa89', 1) + rect(29, 5, 250, 68, dark, '#8ea0ab', 4);
-      // Finned aluminum cooler, copper heat-pipe edges and a sculpted dual-fan shroud.
-      for (let i = 0; i < 43; i++)
-        out += line(38 + i * 5.4, 8, 38 + i * 5.4, 70, i % 2 ? '#5d6b74' : '#24343f', 1.3);
-      out += line(45, 7, 266, 7, '#b89262', 2) + line(45, 71, 266, 71, '#a77f50', 2);
-      out += `<path d="M30 7H273L277 13V66L267 72H34L29 64V16Z" fill="#293943" stroke="#81949f"/><path d="M37 9H264L252 20H50ZM42 61H252L268 70H31Z" fill="${silver}" stroke="#96a7af"/>`;
-      out +=
-        fan(94, 39, 30) +
-        fan(207, 39, 30) +
-        circle(94, 39, 31, 'none', '#a4b4ba') +
-        circle(207, 39, 31, 'none', '#a4b4ba');
-      out += label(150, 43, 'GPU', '#91a3ad', 6, 'middle');
-      // Full-height vented slot bracket with individually addressable HDMI and DisplayPort sockets.
-      out +=
-        `<path d="M1 0H23L29 6V76H19V80H7V76H1Z" fill="${silver}" stroke="#879aa6"/>` +
-        rect(1, 3, 6, 70, '#869ba6', '#c6d1d6', 1);
-      for (let i = 0; i < 11; i++) out += `<path d="M2 ${5 + i * 6}h3v3H2Z" fill="#243c4b"/>`;
-      out += screw(23, 6, 2) + screw(23, 75, 2);
-      for (let i = 0; i < 26; i++) out += rect(55 + i * 5.3, 74, 3.5, 6, '#d8b85d', '#8c7641', 0);
-      out += rect(97, 74, 6, 6, '#dce8eb', '#dce8eb', 0) + rect(235, 0, 20, 5, '#18272d', '#9aa58b', 0.5);
-      return out;
-    }
-    if (k === 'hdd') {
-      out += rect(0, 0, w, h, silver, '#526470', 6) + rect(7, 7, w - 14, h - 32, '#c7d0d4', '#f0f3f2', 5);
-      out +=
-        circle(61, 68, 48, '#7f939f', '#556c78') +
-        circle(61, 68, 44, silver, '#eef4f7') +
-        circle(61, 68, 31, 'none', '#d7e3e8') +
-        circle(61, 68, 12, '#6b818d', '#eff5f6') +
-        circle(61, 68, 5, '#233744', '#a0b2bb');
-      out +=
-        `<path d="M109 124L51 70L62 60L119 111Z" fill="${silver}" stroke="#526b79"/><path d="M108 113L75 76" stroke="#e0e9ed" stroke-width="3"/>` +
-        circle(111, 117, 12, '#8f9ea6', '#edf4f5') +
-        circle(111, 117, 5, '#415b68', '#c5d0d3');
-      out += rect(15, 151, 100, 23, '#28513e', '#658876', 1) + chip(47, 153, 25, 14);
-      out += [
-        [9, 12],
-        [121, 12],
-        [9, 139],
-        [121, 139]
-      ]
-        .map(([x, y]) => screw(x, y))
-        .join('');
-      return out + label(64, 142, '3.5 inch · SATA', '#445f6c', 7, 'middle');
-    }
-    if (k === 'ssd') {
-      out +=
-        rect(0, 0, w, h, dark, '#a7b2ba', 5) +
-        rect(7, 7, w - 14, h - 14, 'none', '#677883', 3) +
-        rect(13, 23, w - 26, 84, '#e5e9e8', '#92a2ab', 2);
-      out +=
-        label(55, 44, 'EAGLE STORAGE', '#37515d', 7, 'middle') +
-        label(55, 71, 'SSD', '#244354', 24, 'middle') +
-        label(55, 89, '2.5 inch / SATA', '#65767d', 7, 'middle');
-      out += Array.from({ length: 22 }, (_, i) =>
-        rect(22 + i * 3, 115, i % 3 ? 1 : 2, 11, '#b5c4cc', '#b5c4cc', 0)
-      ).join('');
-      return (
-        out +
-        [
-          [6, 7],
-          [104, 7],
-          [6, 139],
-          [104, 139]
-        ]
-          .map(([x, y]) => screw(x, y, 2))
-          .join('')
-      );
-    }
-    if (k === 'm2') {
-      out += `<path d="M0 0H120V32H0V21Q10 16 0 11Z" fill="#28543f" stroke="#99ad8e"/>`;
-      for (let i = 0; i < 9; i++) out += rect(111, 2 + i * 3.1, 9, 1.8, '#d5b555', '#91783c', 0);
-      out +=
-        chip(18, 4, 21, 24) +
-        chip(45, 4, 27, 24) +
-        chip(79, 5, 20, 22) +
-        rect(49, 8, 19, 15, '#cad6c7', '#728a75', 1) +
-        label(58, 18, 'NVMe', '#365544', 4, 'middle');
-      out += circle(4, 16, 5, 'none', '#c4b476');
-      return out;
-    }
-    if (k === 'psu')
-      return (
-        out +
-        rect(0, 0, w, h, dark, '#81949f', 5) +
-        [
-          [12, 12],
-          [w - 12, 12],
-          [12, h - 12],
-          [w - 12, h - 12]
-        ]
-          .map(([x, y]) => screw(x, y, 4))
-          .join('') +
-        psuLabels()
-      );
-    if (k === 'fan') {
-      out +=
-        rect(0, 0, w, h, dark, '#8f9da8', 8) + circle(50, 50, 45, '#0d1823', '#738492') + fan(50, 50, 41);
-      out +=
-        line(76, 83, 96, 91, '#d0a83e', 1.2) +
-        line(77, 81, 96, 88, '#af4545', 1.2) +
-        line(78, 79, 96, 85, '#152735', 1.2);
-      return (
-        out +
-        [
-          [8, 8],
-          [92, 8],
-          [8, 92],
-          [92, 92]
-        ]
-          .map(([x, y]) => circle(x, y, 5, '#131f2a', '#647887') + screw(x, y, 2))
-          .join('')
-      );
-    }
     if (catalog[k].rackSize) {
       out +=
         rect(0, 0, w, h, k === 'patch_panel' || k === 'pdu' ? dark : silver, '#536c7c', 2) +
@@ -933,31 +688,31 @@
       out += line(17, 2, w - 17, 2, '#e5edf0', 0.7) + line(17, h - 2, w - 17, h - 2, '#2b414f', 1);
       if (n.view === 'rear') {
         if (k === 'server') {
-          out += rect(19, 5, 334, 69, '#a7b1b7', '#526979', 2);
-          for (const [x, width] of [
-            [24, 76],
-            [108, 108],
-            [224, 124]
-          ])
-            for (let j = 0; j < 3; j++) {
-              out += rect(x, 8 + j * 9, width, 7, '#586973', '#d0d6d9', 1);
-              for (let i = 0; i < Math.floor(width / 5) - 1; i++)
-                out += rect(x + 3 + i * 5, 10 + j * 9, 2, 3, '#24333e', '#24333e', 0.3);
-            }
+          out += rect(20, 5, 332, 69, '#cbd9e3', '#627d91', 3);
+          for (const [x, w] of [
+            [26, 74],
+            [108, 104],
+            [221, 126]
+          ]) {
+            out += rect(x, 10, w, 24, '#e6edf2', '#7c96a9', 1);
+            for (let i = 0; i < Math.floor(w / 7) - 1; i++)
+              out += line(x + 5 + i * 7, 14, x + 5 + i * 7, 29, '#627f94', 2);
+            out += screw(x + w - 4, 13, 1.5);
+          }
           out +=
-            rect(22, 47, 190, 27, '#34444f', '#d1d8dc', 1) +
-            label(29, 52, 'iDRAC', '#d4dee4', 3.5, 'middle') +
-            label(137, 53, 'LAN 1–4', '#d4dee4', 4, 'middle');
-          // Side-by-side redundant hot-swap PSUs, matching the rear chassis layout.
+            rect(23, 47, 186, 27, '#b4c9d7', '#6d8a9f', 2) +
+            label(29, 53, 'MGMT', '#111', 4, 'middle') +
+            label(139, 54, 'LAN 1–4', '#111', 4, 'middle');
           for (const [i, x] of [220, 288].entries()) {
             out +=
-              rect(x, 40, 64, 35, dark, '#d0d8db', 1) +
-              rect(x + 3, 42, 26, 31, '#3c4d57', '#8d9b9f', 1) +
-              fan(x + 47, 57, 12) +
-              `<path d="M${x + 33} 43V70H${x + 37}" fill="none" stroke="#739889" stroke-width="2.5"/>` +
-              rect(x + 2, 42, 6, 6, '#76a990', '#2c5c4a', 1) +
-              circle(x + 59, 70, 1.5, '#67cba4', '#467b68') +
-              label(x + 15, 73, 'PSU ' + (i + 1), '#c5d3da', 3.5, 'middle');
+              rect(x, 40, 64, 35, '#e0e9ef', '#627d91', 2) +
+              rect(x + 3, 43, 26, 29, '#b6cbd8', '#7895a8', 1) +
+              circle(x + 47, 57, 11, '#a4bdcd', '#5d7c93');
+            for (let j = 0; j < 4; j++) out += line(x + 40, 49 + j * 5, x + 54, 49 + j * 5, '#e7f0f5', 1.5);
+            out +=
+              rect(x + 31, 43, 4, 27, '#86b7a4', '#5c8b7b', 1) +
+              circle(x + 60, 70, 1.4, '#63ac8b', '#4f8773') +
+              label(x + 16, 73, 'PSU ' + (i + 1), '#111', 3.5, 'middle');
           }
         } else if (k === 'patch_panel') {
           out +=
@@ -1003,25 +758,30 @@
         out += circle(27, 10, 2, '#7dbd8e', '#3f8560') + circle(34, 10, 2, '#f4cd76', '#aa945c');
       }
       if (k === 'server') {
-        out += rect(18, 4, 336, 72, '#162630', '#7d939f', 2) + rect(35, 8, 300, 58, '#0d1c27', '#4c626e', 1);
-        // PowerEdge-style 2U front: sixteen vertical hot-swap drive carriers and status ears.
-        for (let i = 0; i < 16; i++) {
-          const x = 38 + i * 18.2;
-          out +=
-            rect(x, 9, 16.2, 56, '#283a45', '#91a0a6', 1) +
-            rect(x + 2, 12, 12.2, 42, '#101f29', '#4e646d', 0.7);
-          for (let j = 0; j < 9; j++) out += line(x + 3, 16 + j * 4, x + 13, 14 + j * 4, '#59707a', 0.8);
-          out +=
-            rect(x + 3, 56, 10, 5, '#6a7f86', '#b9c7ca', 0.7) + circle(x + 11, 12, 1.1, '#6fc6a0', '#3b8266');
-        }
+        out += rect(20, 5, 332, 69, '#c3d2de', '#627d91', 3);
+        out += rect(26, 10, 237, 59, '#344e62', '#8da4b4', 2);
+        // Eight clean horizontal hot-swap carriers, with latches and status LEDs.
+        for (let row = 0; row < 2; row++)
+          for (let col = 0; col < 4; col++) {
+            const x = 30 + col * 58,
+              y = 13 + row * 27;
+            out +=
+              rect(x, y, 54, 24, '#d9e4eb', '#668295', 2) +
+              rect(x + 4, y + 4, 37, 15, '#57758a', '#8aa6b8', 1);
+            for (let j = 0; j < 5; j++)
+              out += line(x + 8 + j * 6, y + 7, x + 8 + j * 6, y + 16, '#b9cdda', 1.5);
+            out +=
+              rect(x + 43, y + 5, 7, 13, '#a5bdcc', '#668295', 1) +
+              circle(x + 47, y + 3, 1.1, '#66b99b', '#3b806b');
+          }
+        out += rect(269, 12, 60, 52, '#a5bac9', '#6a8599', 2);
+        for (let y = 0; y < 7; y++)
+          for (let x = 0; x < 8; x++) out += circle(274 + x * 6.8, 17 + y * 6.5, 1.4, '#3b566a', 'none');
         out +=
-          circle(25, 15, 4, '#355b6d', '#b1c7d0') +
-          circle(25, 15, 1.3, '#8edbc2') +
-          circle(25, 47, 3, '#396f9c', '#99b9cf');
-        out += label(347, 17, 'i', '#aec6d1', 7, 'middle') + rect(341, 24, 11, 29, '#2b3c48', '#839ba6', 2);
-        out +=
-          label(42, 73, 'DELL · PowerEdge style', '#bbc9d1', 6) +
-          label(320, 73, 'FRONT', '#b4c7d2', 5, 'end');
+          circle(341, 18, 4, '#b8d0df', '#526f85') +
+          line(341, 14, 341, 18, '#365970', 1.3) +
+          circle(341, 34, 1.5, '#6bb79a', '#3c7e68');
+        out += label(341, 56, 'ID', '#111', 5, 'middle');
       }
       if (k === 'ups') {
         out +=
@@ -1178,14 +938,6 @@
       out += `<path d="M0 ${h - 12}Q${w / 4} ${h - 30} ${w / 2} ${h - 12}T${w} ${h - 12}" fill="none" stroke="${c}"/>`;
     return out;
   }
-  function psuLabels() {
-    return (
-      label(88, 23, '24-PIN ATX MOTHERBOARD', '#d9dfe0', 6.5, 'middle') +
-      label(208, 23, 'CPU 4+4', '#d9dfe0', 7, 'middle') +
-      label(72, 82, 'PCIe 6+2', '#d9dfe0', 7, 'middle') +
-      label(193, 82, 'SATA / PERIPHERAL', '#d9dfe0', 6, 'middle')
-    );
-  }
   function powerSocket(p, n, scope) {
     const cols = p.columns || 4,
       pitch = 7.2,
@@ -1204,10 +956,13 @@
     for (let i = 0; i < cols * 2; i++) {
       const cx = x + 4 + (i % cols) * pitch,
         cy = y + 4 + Math.floor(i / cols) * 10;
-      const path =
-        i % 3
-          ? `M${cx + 1.3} ${cy}H${cx + cell - 1.3}L${cx + cell} ${cy + 1.3}V${cy + cell - 1.3}L${cx + cell - 1.3} ${cy + cell}H${cx + 1.3}L${cx} ${cy + cell - 1.3}V${cy + 1.3}Z`
-          : `M${cx} ${cy}h${cell}v${cell}h-${cell}Z`;
+      const path = (
+        cols === 12
+          ? [0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1][i]
+          : [0, 1, 1, 0, 1, 0, 0, 1][i % 8]
+      )
+        ? `M${cx} ${cy}h${cell}v${cell - 1.4}l-1.4 1.4h-${cell - 2.8}l-1.4 -1.4Z`
+        : `M${cx} ${cy}h${cell}v${cell}h-${cell}Z`;
       out += `<g data-contact="${i + 1}" data-contact-row="${Math.floor(i / cols)}" data-contact-column="${i % cols}"><path d="${path}" fill="url(#${gid})" stroke="#889092" stroke-width=".45"/><path d="${path}" transform="translate(${cx * 0.18} ${cy * 0.18}) scale(.82)" fill="#03070a"/>${rect(cx + cell * 0.43, cy + cell * 0.38, 0.9, 1.4, '#c5b484', '#86774b', 0.12)}</g>`;
     }
     return out;
@@ -1215,6 +970,14 @@
   function connector(p, n, scope) {
     const x = p.x,
       y = p.y;
+    if (n.kind === 'motherboard' && p.id === 'USB')
+      return (
+        rect(x - 12, y - 6, 24, 12, '#d3e0e9', '#587184', 1) +
+        rect(x - 10, y - 4, 20, 8, '#2b4356', '#7994a5', 0.5) +
+        Array.from({ length: 19 }, (_, i) =>
+          rect(x - 8.8 + (i % 10) * 1.9, y - 2.8 + Math.floor(i / 10) * 4, 1, 1.5, '#c8b271', 'none', 0)
+        ).join('')
+      );
     if (n.kind === 'patch_panel' && p.face === 'rear')
       return (
         rect(x - 4, y - 8, 8, 16, '#aab9ad', '#3c5650', 0.6) +
@@ -1290,14 +1053,9 @@
       );
     }
     if (n.kind === 'motherboard' && p.id === 'ATX24')
-      return (
-        rect(x - 8, y - 37, 16, 74, '#252e32', '#a4b09f', 1) +
-        Array.from({ length: 24 }, (_, i) =>
-          rect(x - 5.5 + (i % 2) * 6, y - 33 + Math.floor(i / 2) * 5.6, 4, 4, '#121c1f', '#8c9178', 0.5)
-        ).join('') +
-        rect(x + 7, y - 8, 3, 16, '#a8ae98', '#65725d', 1)
-      );
-    if (n.kind === 'psu') return powerSocket(p, n, scope);
+      return `<g data-connector="atx24" transform="translate(${x} ${y}) rotate(90) scale(1.45 .7)">${powerSocket({ ...p, x: 0, y: 0, columns: 12 }, n, scope)}</g>`;
+    if (n.kind === 'psu')
+      return `<g data-connector="${p.id === 'ATX24' ? 'atx24' : 'minifit'}">${powerSocket(p, n, scope)}</g>`;
     if (p.media === 'signal') {
       const color =
         {
@@ -1327,7 +1085,7 @@
       if (catalog[n.kind].rackSize)
         return (
           rect(x - 9, y - 7, 18, 14, '#17232e', '#93a5af', 1) +
-          `<path d="M${x - 6} ${y - 4}H${x + 6}V${y + 4}H${x - 6}Z" fill="#263847" stroke="#627887" stroke-width=".7"/>` +
+          `<path data-connector="iec" d="M${x - 6} ${y - 2}L${x - 3} ${y - 5}H${x + 3}L${x + 6} ${y - 2}V${y + 5}H${x - 6}Z" fill="#263847" stroke="#627887" stroke-width=".7"/>` +
           line(x - 4, y - 2, x - 4, y + 2, '#c0bda9', 1.7) +
           line(x + 4, y - 2, x + 4, y + 2, '#c0bda9', 1.7) +
           line(x, y - 4, x, y - 1, '#c0bda9', 1.7)
@@ -1335,8 +1093,8 @@
       if (p.label === 'SATA' || ['hdd', 'ssd'].includes(n.kind))
         return (
           rect(x - 12, y - 3, 24, 6, '#1f2c35', '#b89b68', 0.6) +
-          Array.from({ length: 12 }, (_, i) =>
-            line(x - 10 + i * 1.7, y - 1, x - 10 + i * 1.7, y + 2, '#cfac65', 0.7)
+          Array.from({ length: 15 }, (_, i) =>
+            line(x - 10 + i * 1.4, y - 1, x - 10 + i * 1.4, y + 2, '#cfac65', 0.7)
           ).join('')
         );
       if (/FAN/.test(p.label))
@@ -1346,26 +1104,16 @@
             rect(x - 4.5 + i * 3, y - 1, 1.5, 2.5, '#5a6868', '#6e7d7a', 0)
           ).join('')
         );
-      const count = /24/.test(p.label) ? 12 : /8/.test(p.label) ? 4 : 3;
-      return (
-        rect(x - count * 1.7 - 2, y - 5, count * 3.4 + 4, 10, '#28323b', '#cfb98d', 1) +
-        Array.from({ length: count * 2 }, (_, i) =>
-          rect(
-            x - count * 1.7 + (i % count) * 3.4,
-            y - 3 + Math.floor(i / count) * 3.5,
-            2.2,
-            2.2,
-            '#101a23',
-            '#8c846e',
-            0.2
-          )
-        ).join('')
-      );
+      const columns = /8/.test(p.label) ? 4 : 3;
+      return `<g data-connector="minifit" transform="translate(${x} ${y}) scale(.5)">${powerSocket({ ...p, x: 0, y: 0, columns }, n, scope)}</g>`;
     }
     if (p.media === 'sata')
       return (
-        rect(x - 8, y - 3, 16, 6, '#19222b', '#d9b187', 0.6) +
-        `<path d="M${x - 6} ${y}H${x + 5}V${y + 2}" stroke="#d0b077" stroke-width="1.5" fill="none"/>`
+        rect(x - 9, y - 4, 18, 8, '#243b4b', '#b3c6d2', 0.7) +
+        `<path data-connector="sata" d="M${x - 7} ${y - 1}H${x + 6}V${y + 2}" fill="none" stroke="#c4aa6e" stroke-width="1.6"/>` +
+        Array.from({ length: 7 }, (_, i) =>
+          line(x - 6 + i * 1.6, y - 2, x - 6 + i * 1.6, y + 1, '#ddc58b', 0.6)
+        ).join('')
       );
     if (p.media === 'usb')
       return (
@@ -1439,7 +1187,7 @@
       .filter((p) => portVisible(n, p))
       .map(
         (p) =>
-          `<g data-port="${esc(p.id)}" data-owner="${esc(n.id)}" ${interactive ? 'tabindex="-1" role="button" aria-label="' + esc((n.label || n.kind) + ' · ' + p.label) + '"' : ''}><title>${esc(p.label)} · ${esc(p.media)}${p.face ? ' · ' + p.face : ''}</title>${root.LabDiagramHardware?.get(n, catalog) && n.kind !== 'psu' ? '' : connector(p, n, scope)}${bp ? `<text x="${p.x ? s.w - 12 : 12}" y="${p.y + 4}" text-anchor="${p.x ? 'end' : 'start'}" fill="#dbe5ed" font-size="11" font-family="Arial,sans-serif" pointer-events="none">${esc(p.label)}</text>` : ''}${interactive ? circle(p.x, p.y, p.media === 'ethernet' && rackGear ? 5.3 : 11, 'transparent', 'transparent') : ''}</g>`
+          `<g data-port="${esc(p.id)}" data-owner="${esc(n.id)}" ${interactive ? 'tabindex="-1" role="button" aria-label="' + esc((n.label || n.kind) + ' · ' + p.label) + '"' : ''}><title>${esc(p.label)} · ${esc(p.media)}${p.face ? ' · ' + p.face : ''}</title>${connector(p, n, scope)}${bp ? `<text x="${p.x ? s.w - 12 : 12}" y="${p.y + 4}" text-anchor="${p.x ? 'end' : 'start'}" fill="#dbe5ed" font-size="11" font-family="Arial,sans-serif" pointer-events="none">${esc(p.label)}</text>` : ''}${interactive ? circle(p.x, p.y, p.media === 'ethernet' && rackGear ? 5.3 : 11, 'transparent', 'transparent') : ''}</g>`
       )
       .join('')}</g>`;
   }
@@ -1656,6 +1404,15 @@
         : '';
     return `<g data-wire="${esc(w.id)}" ${interactive ? 'tabindex="0" role="button" aria-label="' + esc(w.label || 'Wire') + '"' : ''}>${jacket}<path d="${roundedPath(ps)}" fill="none" stroke="${w.color}" stroke-width="${w.width}" stroke-linejoin="round" stroke-linecap="round" ${w.dash !== 'solid' ? 'stroke-dasharray="' + (w.dash === 'dotted' ? '2 5' : '10 6') + '"' : ''}/>${interactive ? `<path d="${roundedPath(ps)}" fill="none" stroke="transparent" stroke-width="18"/>` : ''}${endMarkup('from')}${endMarkup('to')}${caption}</g>`;
   }
+  function readableText(markup) {
+    return markup.replace(/<text\b[^>]*>/g, (tag) => {
+      const font = Number(tag.match(/font-size="([\d.]+)"/)?.[1]) || 14;
+      return (
+        tag.slice(0, -1).replace(/\s(?:fill|stroke|stroke-width|paint-order|stroke-linejoin)="[^"]*"/g, '') +
+        ` fill="#111111" stroke="#ffffff" stroke-width="${Math.max(0.8, Math.min(3, font * 0.13))}" paint-order="stroke fill" stroke-linejoin="round">`
+      );
+    });
+  }
   function svg(doc, { interactive = false, viewBox, grid = false } = {}) {
     doc = normalize(doc);
     const b = bounds(doc),
@@ -1665,32 +1422,34 @@
       throw Error('Invalid diagram viewport');
     const scope = 'diagram-render-' + ++renderSerial + '-';
     const step = 20 * Math.max(1, 2 ** Math.ceil(Math.log2(gw / 1400)));
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h}" viewBox="${vb}" role="img" aria-label="Diagram" class="lab-diagram-svg">${root.LabDiagramHardware?.defs(doc, catalog, scope, !interactive) || ''}${grid ? `<defs><pattern id="${scope}grid" width="${step}" height="${step}" patternUnits="userSpaceOnUse"><circle cx="${step / 2}" cy="${step / 2}" r="${step / 20}" fill="#88afc9"/></pattern></defs><rect data-diagram-grid x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="url(#${scope}grid)"/>` : ''}${[
-      ...doc.nodes
-    ]
-      .sort(
-        (a, b) =>
-          Number(b.kind === 'fence') - Number(a.kind === 'fence') ||
-          Number(!!a.parent) - Number(!!b.parent) ||
-          (a.parent && b.parent
-            ? ({ m2: 0, cpu: 1, ram: 1, gpu: 2 }[a.kind] || 0) -
-              ({ m2: 0, cpu: 1, ram: 1, gpu: 2 }[b.kind] || 0)
-            : 0)
-      )
-      .filter((n) => {
-        if (!interactive || !viewBox) return true;
-        const b = bounds({ nodes: [n], wires: [] });
-        return b.x + b.w >= gx && b.y + b.h >= gy && b.x <= gx + gw && b.y <= gy + gh;
-      })
-      .map((n) => nodeSVG(n, interactive, scope))
-      .join('')}${visibleWires(doc)
-      .map((w) => wireSVG(doc, w, interactive, scope))
-      .join('')}</svg>`;
+    return readableText(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h}" viewBox="${vb}" role="img" aria-label="Diagram" class="lab-diagram-svg">${grid ? `<defs><pattern id="${scope}grid" width="${step}" height="${step}" patternUnits="userSpaceOnUse"><circle cx="${step / 2}" cy="${step / 2}" r="${step / 20}" fill="#88afc9"/></pattern></defs><rect data-diagram-grid x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="url(#${scope}grid)"/>` : ''}${[
+        ...doc.nodes
+      ]
+        .sort(
+          (a, b) =>
+            Number(b.kind === 'fence') - Number(a.kind === 'fence') ||
+            Number(!!a.parent) - Number(!!b.parent) ||
+            (a.parent && b.parent
+              ? ({ m2: 0, cpu: 1, ram: 1, gpu: 2 }[a.kind] || 0) -
+                ({ m2: 0, cpu: 1, ram: 1, gpu: 2 }[b.kind] || 0)
+              : 0)
+        )
+        .filter((n) => {
+          if (!interactive || !viewBox) return true;
+          const b = bounds({ nodes: [n], wires: [] });
+          return b.x + b.w >= gx && b.y + b.h >= gy && b.x <= gx + gw && b.y <= gy + gh;
+        })
+        .map((n) => nodeSVG(n, interactive, scope))
+        .join('')}${visibleWires(doc)
+        .map((w) => wireSVG(doc, w, interactive, scope))
+        .join('')}</svg>`
+    );
   }
   const api = {
     ready,
     prepare,
-    needsArtwork: (doc) => root.LabDiagramHardware?.needs(doc, catalog) || false,
+    coordinateLimit: COORD_LIMIT,
     empty,
     clone,
     equal,
