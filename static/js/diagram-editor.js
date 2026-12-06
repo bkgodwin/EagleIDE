@@ -586,10 +586,7 @@
                   throw Error('Move the equipment that exceeds this rack size first');
                 n.rackUnits = Number(value);
                 for (const v of doc.nodes.filter((v) => v.parent === n.id))
-                  v.y =
-                    n.y +
-                    44 +
-                    (n.rackUnits + 1 - Number(v.slot.slice(1)) - M.catalog()[v.kind].rackSize) * 40;
+                  v.y = M.rackPosition(n, Number(v.slot.slice(1)), M.catalog()[v.kind].rackSize).y;
               } else
                 n[key] = [
                   'width',
@@ -638,7 +635,8 @@
             const u = Number($('[name=mountSlot]').value);
             if (!Number.isInteger(u) || u < 1 || u > p.rackUnits + 1 - M.catalog()[n.kind].rackSize)
               throw Error('Choose a valid bottom U');
-            M.move(doc, n, p.x + 44, p.y + 44 + (p.rackUnits + 1 - u - M.catalog()[n.kind].rackSize) * 40);
+            const pos = M.rackPosition(p, u, M.catalog()[n.kind].rackSize);
+            M.move(doc, n, pos.x, pos.y);
           } else {
             const slot = M.catalog().motherboard.mounts.find(
               (v) => v.id === $('[name=mountSlot]').value && v.kind === n.kind
@@ -906,21 +904,24 @@
     });
     function nearbyPort(event) {
       if (!Number.isFinite(event.clientX)) return null;
+      const p = screenPoint(event),
+        owner = event.target.closest('[data-node]')?.dataset.node,
+        n = owner && doc.nodes.find((n) => n.id === owner);
+      // Mounting ears remain a reliable place to select densely populated equipment.
+      if (n && M.catalog()[n.kind].rackSize && (p.x < n.x + 16 || p.x > n.x + M.size(n).w - 16)) return null;
       return M.hitPort(
         doc,
-        screenPoint(event),
+        p,
         ((event.pointerType === 'touch' ? 23 : 16) * view.w) / Math.max(1, canvas.clientWidth),
-        event.target.closest('[data-node]')?.dataset.node
+        owner
       );
     }
     function endpointAt(event) {
       const near = nearbyPort(event),
         p = event.target.closest('[data-port]');
-      return near
-        ? { node: near.node, port: near.port }
-        : p
-          ? { node: p.dataset.owner, port: p.dataset.port }
-          : clamp(screenPoint(event));
+      if (near) return { node: near.node, port: near.port };
+      if (!Number.isFinite(event.clientX) && p) return { node: p.dataset.owner, port: p.dataset.port };
+      return clamp(screenPoint(event));
     }
     function portHint(event) {
       const svg = canvas.querySelector('svg');
@@ -1008,9 +1009,10 @@
       }
       render();
     }
-    root.addEventListener('pointerdown', (event) => {
-      if (!event.composedPath().includes(canvas)) lastWireTap = null;
-    });
+    for (const type of ['pointerdown', 'focusin', 'input'])
+      root.addEventListener(type, (event) => {
+        if (!event.composedPath().includes(canvas)) lastWireTap = null;
+      });
     function insertWireBend(identity, p) {
       mutate(() => {
         M.wireTools.insertBend(
@@ -1061,11 +1063,7 @@
       const p = screenPoint(event),
         labelNode = node && doc.nodes.find((n) => n.id === node.dataset.node),
         near = nearbyPort(event);
-      let port = near
-          ? { node: near.node, port: near.port }
-          : event.target.closest('[data-port]')
-            ? endpointAt(event)
-            : null,
+      let port = near ? { node: near.node, port: near.port } : null,
         wireEnd = event.target.closest('[data-wire-end]')?.dataset.wireEnd,
         wireId = wire?.dataset.wire,
         bundle = event.target.closest('[data-bundle]')?.dataset.bundle;
@@ -1077,7 +1075,7 @@
         const end = doc.wires.find((w) => w.id === wireId)?.[wireEnd];
         if (end?.node && (end.node !== port.node || end.port !== port.port)) wireEnd = null;
       }
-      if (bend || wireEnd || event.target.closest('[data-wire-label]')) port = null;
+      if (bend || wireEnd || bundle || event.target.closest('[data-wire-label]')) port = null;
       if (port && tool !== 'wire' && !draftWire && !reconnect) {
         const n = doc.nodes.find((n) => n.id === port.node),
           connection = M.ports(n).find((p) => p.id === port.port);

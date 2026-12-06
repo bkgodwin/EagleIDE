@@ -169,6 +169,7 @@ Required runtime components:
 |       |-- lab-report-content.js Escaped copy commands, authenticated images, floating windows
 |       |-- lab-report-editor.js Teacher report sections, image attachments, and live preview
 |       |-- diagram-components.js Native vector PC components and calibrated connector layouts
+|       |-- diagram-rack.js       Shared rack/equipment chassis, EIA mount alignment and physical jack artwork
 |       |-- diagram-model.js     Shared safe SVG artwork, ports, rack/socket geometry, and physical snapping
 |       |-- diagram-editor.js    Lazy fullscreen diagram canvas, personal menu, autosave and device recovery
 |       |-- lab-manual.js        Local searchable Linux/PVE/networking/hosting reference
@@ -390,8 +391,22 @@ Double click/double tap inserts a bend; Properties also offers Add bend for touc
 and keyboard users. Enlarged port/endpoint/bend hit areas remain stable in screen
 pixels. Resolve dense port taps geometrically to the closest visible connector,
 without replacing the SVG on hover. Selected endpoints render above bundles.
-Patch-panel fronts use grouped numbered keystones; the back has numbered IDC
-terminations with mirrored physical X positions. Keep stable ETH/REAR port IDs.
+`diagram-rack.js` draws the rack and every rack-mounted face with a common alloy,
+ear, fastener and teal identity treatment. Load it before `diagram-model.js` in
+both lazy feature paths. `catalog.rack` owns `unitHeight` (34.26), `mountX/Y`,
+`frameExtra`, `holeOffset` and `holeRows`; panel width stays 372. This gives the
+19-inch / 1.75-inch U ratio, 18.312-inch screw centers and the repeating three-hole
+EIA pattern. Equipment is 0.62 drawing units shorter than its nominal U allocation.
+Use `M.rackGeometry()` / `M.rackPosition()` for snapping and property edits; Python
+canonicalizes the same catalog-based mount coordinates, rounded to two decimals.
+Saved U/port IDs remain authoritative; legacy absolute child positions normalize
+to the calibrated pitch. Preserve manual wire bends and all connection IDs.
+Switches use three/six banks of eight jacks with four separate SFP uplinks.
+Patch-panel fronts use 24 evenly spaced individual keystone apertures across the
+face; the back has numbered IDC terminations with mirrored physical X positions.
+Do not put oversized bank cutouts behind patch jacks. Keep stable ETH/REAR port IDs.
+Power stays on the back, including UPS/PDU inputs and outputs; distinguish IEC
+inlet pins from output receptacles. The server retains two redundant PSU bays.
 Removing either rack brace opens the backplate; rails and every U guide remain.
 `diagram-components.js` draws all nine PC components as native SVG
 in the same illustrative style as rack equipment. Load it before `diagram-model.js`;
@@ -543,6 +558,11 @@ checks structured graph/draft bounds, authenticated parsing and request admissio
 `tests/test_diagram_python.py` roundtrips representative Python ASTs through the
 browser compiler and checks tab/string preservation; `diagram_workspace.test.js`
 covers snapping, follow-ups and every stdin marker/CRLF split.
+`tests/diagram_rack.test.js` checks rack ratios, screw/rail alignment, port bounds,
+eight-jack banks, even keystone spacing and the common front/rear chassis family.
+`tests/diagram_rack_browser_checks.mjs` uses the existing EAGLE_LAB_* fixture options
+for the full equipment family, SVG bounds/XML, client/server saved-geometry parity,
+face switching and tablet themes in Chromium and WebKit.
 `tests/diagram_wiring.test.js` covers mirrored patch ports, open rack frames,
 automatic/manual cable colors, bundle lanes, closest-port hits and segment edits.
 `tests/diagram_wiring_browser_checks.mjs` uses the same `--lab` fixture and

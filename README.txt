@@ -1515,7 +1515,12 @@ Select rack equipment and use Front/Back on the canvas or in Properties. Selecti
 the rack switches all mounted equipment. Power is on the back; the server has two
 separate redundant power inputs and rear network/management I/O. Both views keep
 the same wiring. Patch-panel rear numbering mirrors the front layout and uses IDC
-terminal artwork; switch/router fronts show grouped ports and status indicators.
+terminal artwork. The patch panel has individual keystone jacks spaced evenly
+across the face. Switches use banks of eight and four separate SFP uplinks.
+Rack equipment shares matching chassis/ears, status indicators and teal accents.
+The 19-inch panels, 1.75-inch U spacing and mounting holes use matching proportions;
+equipment screws align with the rack rails. Existing mounted gear keeps its U slot
+and connections when it adopts the corrected geometry.
 Rack Properties accepts a height from 1 to 60 U and separate Draw
 top support / Draw bottom support options. Removing either opens the backplate
 while keeping the U guide lines. Shortening a rack cannot discard mounted

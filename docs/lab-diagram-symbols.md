@@ -105,10 +105,10 @@ or canvas fill. It includes all content and a small transparent margin, at up to
 2× resolution, limited to 8192 pixels per edge and roughly 24 megapixels. No external
 images, fonts, SVG uploads or libraries are needed for export.
 
-Rack patch panels have four groups of six numbered keystone jacks on the front
+Rack patch panels have 24 evenly spaced individual keystone jacks on the front
 and mirrored, numbered IDC terminals on the back. Stable ETH1-24 and REAR1-24 IDs
-retain existing saved connections. Switches use stacked port banks, status lights,
-and SFP bays; routers distinguish WAN/LAN ports. Removing either rack support
+retain existing saved connections. Switches use stacked eight-jack banks, status lights,
+and four SFP uplinks; routers distinguish WAN/LAN ports. Removing either rack support
 removes the backplate while preserving rails and U guides.
 
 New rack wiring alternates cable colors; an explicit Properties color overrides
@@ -124,3 +124,26 @@ filled parameters and nested blocks remain visible, while editing fields, empty
 rows and buttons are hidden. Reopening restores editing with the same graph,
 source and viewport. Program interiors use pale block-color tints and continuous
 left accents below the rounded header.
+
+Rack geometry and common equipment family
+-----------------------------------------
+
+`static/js/diagram-rack.js` renders all rack faces with a shared chassis finish,
+folded ears, fasteners and teal identity strip. The catalog keeps a 372-unit
+19-inch panel width and a 34.26-unit U pitch (1.75 inches), with 0.62 units of
+panel clearance. Hole centers are 18.312 inches apart; each U repeats the EIA
+three-hole pattern. The rack frame represents the wider cabinet surrounding the
+19-inch equipment panels. Front/rear views share the same mount geometry.
+
+Geometry references: [Eaton rack basics](https://assets.tripplite.com/white-paper/rack-basics-white-paper-230v-en.pdf)
+and [IMAO IEC60297 dimensional outline](https://www.imao.com/files/en/pdf/technicaldata-outline_of_eastern_19-inch_rack_standard-e.pdf).
+The [Cisco Catalyst front/rear panel reference](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst1000/hardware/installation/24_48_port_hig/b_c1000_24_48_hig/product_overview.html)
+informs the separate access-port banks, uplinks, indicators and rear service/power
+layout. These are generic Eagle teaching symbols, rather than exact vendor models.
+
+Mounted gear retains stable bottom-U and connector IDs. Old absolute mounted
+positions are recomputed at the calibrated pitch by both JS and Python. Free
+symbols keep their positions; attached wires follow their connector coordinates
+and manual bends remain saved. The 2U server has eight drive carriers and separate
+rear redundant PSU modules. UPS and PDU rear panels distinguish input inlets from
+output receptacles; no power socket is drawn on the front.

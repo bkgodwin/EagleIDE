@@ -65,7 +65,7 @@ def size(node):
     if node['kind'] == 'fence':
         return node.get('fenceWidth', 480), node.get('fenceHeight', 320)
     if node['kind'] == 'rack':
-        return 460, node['rackUnits'] * 40 + 88
+        return spec['w'], round(node['rackUnits'] * spec['unitHeight'] + spec['frameExtra'], 2)
     if CATALOG[node['kind']].get('shape') == 'blueprint':
         return spec['w'], max(100, 65 + max(len(node['inputs']), len(node['outputs'])) * 26)
     return spec['w'], spec['h']
@@ -143,7 +143,7 @@ def validate(raw):
             if not 1 <= u <= parent['rackUnits'] + 1 - height:
                 raise ValueError('Equipment does not fit in this rack')
             slots = [(parent['id'], f'U{i}') for i in range(u, u + height)]
-            node['x'], node['y'] = parent['x'] + 44, parent['y'] + 44 + (parent['rackUnits'] + 1 - u - height) * 40
+            node['x'], node['y'] = parent['x'] + CATALOG['rack']['mountX'], round(parent['y'] + CATALOG['rack']['mountY'] + (parent['rackUnits'] + 1 - u - height) * CATALOG['rack']['unitHeight'], 2)
         elif parent['kind'] == 'motherboard':
             mount = next((m for m in CATALOG['motherboard']['mounts'] if m['id'] == node['slot'] and m['kind'] == node['kind']), None)
             if not mount:
