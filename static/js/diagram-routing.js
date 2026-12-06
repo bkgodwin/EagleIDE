@@ -11,7 +11,7 @@
       if (!rack || !api.catalog()[n.kind].rackSize) return { n, p };
       const port = api.ports(n).find((p) => p.id === e.port),
         right = port.media === 'power' || p.x > rack.x + api.size(rack).w * 0.68;
-      const x = rack.x + (right ? api.size(rack).w + 18 : -18),
+      const x = rack.x + (right ? api.size(rack).w + 28 : -28),
         y = n.y + api.size(n).h + 7;
       return { n, p, rack, rail: { x, y }, lead: [p, { x: p.x, y }, { x, y }] };
     });
@@ -22,7 +22,7 @@
           api.ports(doc.nodes.find((n) => n.id === e.node)).find((p) => p.id === e.port)?.media === 'power'
       );
       const right = power || a.p.x + b.p.x > 2 * a.rack.x + api.size(a.rack).w;
-      const x = a.rack.x + (right ? api.size(a.rack).w + 18 : -18);
+      const x = a.rack.x + (right ? api.size(a.rack).w + 28 : -28);
       for (const end of ends) {
         end.rail.x = x;
         end.lead[2].x = x;
@@ -144,6 +144,84 @@
     }
     return segments;
   }
-  root.LabDiagramRouting = { route, bundles };
+  function editingPoints(points) {
+    const out = [];
+    for (const p of clean(points)) {
+      while (out.length > 1) {
+        const a = out.at(-2),
+          b = out.at(-1),
+          dx = b.x - a.x,
+          dy = b.y - a.y,
+          ex = p.x - b.x,
+          ey = p.y - b.y;
+        if (Math.abs(dx * ey - dy * ex) > 0.001 || dx * ex + dy * ey < 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out;
+  }
+  function closestSegment(points, point) {
+    let best;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i],
+        b = points[i + 1],
+        dx = b.x - a.x,
+        dy = b.y - a.y,
+        length = dx * dx + dy * dy;
+      if (length < 0.01) continue;
+      const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length)),
+        p = { x: a.x + dx * t, y: a.y + dy * t },
+        distance = Math.hypot(point.x - p.x, point.y - p.y);
+      if (!best || distance < best.distance) best = { index: i, point: p, distance };
+    }
+    return best;
+  }
+  function checkedBends(points) {
+    const bends = clean(points)
+      .slice(1, -1)
+      .map((p) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }));
+    if (bends.length > 32) throw Error('Use at most 32 bends per wire');
+    if (
+      bends.some(
+        (p) =>
+          !Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.abs(p.x) > 1000000 || Math.abs(p.y) > 1000000
+      )
+    )
+      throw Error('Keep bends within the drawing area');
+    return bends;
+  }
+  function moveSegment(points, index, dx, dy) {
+    const a = points[index],
+      b = points[index + 1];
+    if (!a || !b) throw Error('Choose a wire segment');
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length < 0.01) throw Error('Choose a longer wire segment');
+    const ux = (b.x - a.x) / length,
+      uy = (b.y - a.y) / length,
+      nx = -uy,
+      ny = ux,
+      distance = dx * nx + dy * ny,
+      offset = (p) => ({ x: p.x + nx * distance, y: p.y + ny * distance }),
+      lead = Math.min(18, length / 3);
+    let replacement = [offset(a), offset(b)];
+    if (index === 0) {
+      const p = { x: a.x + ux * lead, y: a.y + uy * lead };
+      replacement = [a, p, offset(p), offset(b)];
+    }
+    if (index === points.length - 2) {
+      const p = { x: b.x - ux * lead, y: b.y - uy * lead };
+      replacement.splice(-1, 1, offset(p), p, b);
+    }
+    return checkedBends([...points.slice(0, index), ...replacement, ...points.slice(index + 2)]);
+  }
+  function insertBend(points, point) {
+    const segment = closestSegment(points, point);
+    if (!segment) throw Error('Choose a wire segment');
+    const next = points.map((p) => ({ ...p }));
+    next.splice(segment.index + 1, 0, segment.point);
+    return checkedBends(next);
+  }
+  root.LabDiagramRouting = { route, bundles, editingPoints, closestSegment, moveSegment, insertBend };
   if (typeof module === 'object' && module.exports) module.exports = root.LabDiagramRouting;
 })(typeof window === 'object' ? window : globalThis);

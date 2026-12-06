@@ -481,7 +481,7 @@
       {
         "id": "ETH1",
         "label": "ETH1",
-        "x": 80,
+        "x": 66,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -489,15 +489,15 @@
       {
         "id": "ETH2",
         "label": "ETH2",
-        "x": 91,
-        "y": 12,
+        "x": 66,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH3",
         "label": "ETH3",
-        "x": 102,
+        "x": 83,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -505,15 +505,15 @@
       {
         "id": "ETH4",
         "label": "ETH4",
-        "x": 113,
-        "y": 12,
+        "x": 83,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH5",
         "label": "ETH5",
-        "x": 124,
+        "x": 100,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -521,15 +521,15 @@
       {
         "id": "ETH6",
         "label": "ETH6",
-        "x": 135,
-        "y": 12,
+        "x": 100,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH7",
         "label": "ETH7",
-        "x": 146,
+        "x": 117,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -537,15 +537,15 @@
       {
         "id": "ETH8",
         "label": "ETH8",
-        "x": 157,
-        "y": 12,
+        "x": 117,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH9",
         "label": "ETH9",
-        "x": 168,
+        "x": 134,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -553,15 +553,15 @@
       {
         "id": "ETH10",
         "label": "ETH10",
-        "x": 179,
-        "y": 12,
+        "x": 134,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH11",
         "label": "ETH11",
-        "x": 190,
+        "x": 151,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -569,15 +569,15 @@
       {
         "id": "ETH12",
         "label": "ETH12",
-        "x": 201,
-        "y": 12,
+        "x": 151,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH13",
         "label": "ETH13",
-        "x": 212,
+        "x": 172,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -585,15 +585,15 @@
       {
         "id": "ETH14",
         "label": "ETH14",
-        "x": 223,
-        "y": 12,
+        "x": 172,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH15",
         "label": "ETH15",
-        "x": 234,
+        "x": 189,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -601,15 +601,15 @@
       {
         "id": "ETH16",
         "label": "ETH16",
-        "x": 245,
-        "y": 12,
+        "x": 189,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH17",
         "label": "ETH17",
-        "x": 256,
+        "x": 206,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -617,15 +617,15 @@
       {
         "id": "ETH18",
         "label": "ETH18",
-        "x": 267,
-        "y": 12,
+        "x": 206,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH19",
         "label": "ETH19",
-        "x": 278,
+        "x": 223,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -633,15 +633,15 @@
       {
         "id": "ETH20",
         "label": "ETH20",
-        "x": 289,
-        "y": 12,
+        "x": 223,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH21",
         "label": "ETH21",
-        "x": 300,
+        "x": 240,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -649,15 +649,15 @@
       {
         "id": "ETH22",
         "label": "ETH22",
-        "x": 311,
-        "y": 12,
+        "x": 240,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH23",
         "label": "ETH23",
-        "x": 322,
+        "x": 257,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -665,31 +665,31 @@
       {
         "id": "ETH24",
         "label": "ETH24",
-        "x": 333,
-        "y": 12,
+        "x": 257,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "POWER",
         "label": "POWER",
-        "x": 350,
-        "y": 30,
+        "x": 333,
+        "y": 21,
         "media": "power",
         "face": "rear"
       },
       {
         "id": "SFP1",
         "label": "SFP1",
-        "x": 350,
-        "y": 12,
+        "x": 329,
+        "y": 20,
         "media": "fiber",
         "face": "front"
       },
       {
         "id": "CONSOLE",
         "label": "Rear console USB",
-        "x": 92,
+        "x": 54,
         "y": 20,
         "media": "usb",
         "face": "rear"
@@ -709,7 +709,7 @@
       {
         "id": "ETH1",
         "label": "ETH1",
-        "x": 80,
+        "x": 48,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -717,15 +717,15 @@
       {
         "id": "ETH2",
         "label": "ETH2",
-        "x": 91,
-        "y": 12,
+        "x": 48,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH3",
         "label": "ETH3",
-        "x": 102,
+        "x": 59,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -733,15 +733,15 @@
       {
         "id": "ETH4",
         "label": "ETH4",
-        "x": 113,
-        "y": 12,
+        "x": 59,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH5",
         "label": "ETH5",
-        "x": 124,
+        "x": 70,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -749,15 +749,15 @@
       {
         "id": "ETH6",
         "label": "ETH6",
-        "x": 135,
-        "y": 12,
+        "x": 70,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH7",
         "label": "ETH7",
-        "x": 146,
+        "x": 81,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -765,15 +765,15 @@
       {
         "id": "ETH8",
         "label": "ETH8",
-        "x": 157,
-        "y": 12,
+        "x": 81,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH9",
         "label": "ETH9",
-        "x": 168,
+        "x": 92,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -781,15 +781,15 @@
       {
         "id": "ETH10",
         "label": "ETH10",
-        "x": 179,
-        "y": 12,
+        "x": 92,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH11",
         "label": "ETH11",
-        "x": 190,
+        "x": 103,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -797,15 +797,15 @@
       {
         "id": "ETH12",
         "label": "ETH12",
-        "x": 201,
-        "y": 12,
+        "x": 103,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH13",
         "label": "ETH13",
-        "x": 212,
+        "x": 117,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -813,15 +813,15 @@
       {
         "id": "ETH14",
         "label": "ETH14",
-        "x": 223,
-        "y": 12,
+        "x": 117,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH15",
         "label": "ETH15",
-        "x": 234,
+        "x": 128,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -829,15 +829,15 @@
       {
         "id": "ETH16",
         "label": "ETH16",
-        "x": 245,
-        "y": 12,
+        "x": 128,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH17",
         "label": "ETH17",
-        "x": 256,
+        "x": 139,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -845,15 +845,15 @@
       {
         "id": "ETH18",
         "label": "ETH18",
-        "x": 267,
-        "y": 12,
+        "x": 139,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH19",
         "label": "ETH19",
-        "x": 278,
+        "x": 150,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -861,15 +861,15 @@
       {
         "id": "ETH20",
         "label": "ETH20",
-        "x": 289,
-        "y": 12,
+        "x": 150,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH21",
         "label": "ETH21",
-        "x": 300,
+        "x": 161,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -877,15 +877,15 @@
       {
         "id": "ETH22",
         "label": "ETH22",
-        "x": 311,
-        "y": 12,
+        "x": 161,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH23",
         "label": "ETH23",
-        "x": 322,
+        "x": 172,
         "y": 12,
         "media": "ethernet",
         "face": "front"
@@ -893,223 +893,223 @@
       {
         "id": "ETH24",
         "label": "ETH24",
-        "x": 333,
-        "y": 12,
+        "x": 172,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH25",
         "label": "ETH25",
-        "x": 80,
-        "y": 29,
+        "x": 186,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH26",
         "label": "ETH26",
-        "x": 91,
-        "y": 29,
+        "x": 186,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH27",
         "label": "ETH27",
-        "x": 102,
-        "y": 29,
+        "x": 197,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH28",
         "label": "ETH28",
-        "x": 113,
-        "y": 29,
+        "x": 197,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH29",
         "label": "ETH29",
-        "x": 124,
-        "y": 29,
+        "x": 208,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH30",
         "label": "ETH30",
-        "x": 135,
-        "y": 29,
+        "x": 208,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH31",
         "label": "ETH31",
-        "x": 146,
-        "y": 29,
+        "x": 219,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH32",
         "label": "ETH32",
-        "x": 157,
-        "y": 29,
+        "x": 219,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH33",
         "label": "ETH33",
-        "x": 168,
-        "y": 29,
+        "x": 230,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH34",
         "label": "ETH34",
-        "x": 179,
-        "y": 29,
+        "x": 230,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH35",
         "label": "ETH35",
-        "x": 190,
-        "y": 29,
+        "x": 241,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH36",
         "label": "ETH36",
-        "x": 201,
-        "y": 29,
+        "x": 241,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH37",
         "label": "ETH37",
-        "x": 212,
-        "y": 29,
+        "x": 255,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH38",
         "label": "ETH38",
-        "x": 223,
-        "y": 29,
+        "x": 255,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH39",
         "label": "ETH39",
-        "x": 234,
-        "y": 29,
+        "x": 266,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH40",
         "label": "ETH40",
-        "x": 245,
-        "y": 29,
+        "x": 266,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH41",
         "label": "ETH41",
-        "x": 256,
-        "y": 29,
+        "x": 277,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH42",
         "label": "ETH42",
-        "x": 267,
-        "y": 29,
+        "x": 277,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH43",
         "label": "ETH43",
-        "x": 278,
-        "y": 29,
+        "x": 288,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH44",
         "label": "ETH44",
-        "x": 289,
-        "y": 29,
+        "x": 288,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH45",
         "label": "ETH45",
-        "x": 300,
-        "y": 29,
+        "x": 299,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH46",
         "label": "ETH46",
-        "x": 311,
-        "y": 29,
+        "x": 299,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH47",
         "label": "ETH47",
-        "x": 322,
-        "y": 29,
+        "x": 310,
+        "y": 12,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH48",
         "label": "ETH48",
-        "x": 333,
-        "y": 29,
+        "x": 310,
+        "y": 26,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "POWER",
         "label": "POWER",
-        "x": 350,
-        "y": 30,
+        "x": 333,
+        "y": 21,
         "media": "power",
         "face": "rear"
       },
       {
         "id": "SFP1",
         "label": "SFP1",
-        "x": 350,
-        "y": 12,
+        "x": 329,
+        "y": 20,
         "media": "fiber",
         "face": "front"
       },
       {
         "id": "CONSOLE",
         "label": "Rear console USB",
-        "x": 92,
+        "x": 54,
         "y": 20,
         "media": "usb",
         "face": "rear"
@@ -1128,88 +1128,88 @@
     "ports": [
       {
         "id": "ETH1",
-        "label": "ETH1",
-        "x": 80,
-        "y": 12,
+        "label": "WAN 1",
+        "x": 76,
+        "y": 21,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH2",
-        "label": "ETH2",
-        "x": 91,
-        "y": 12,
+        "label": "WAN 2",
+        "x": 100,
+        "y": 21,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH3",
-        "label": "ETH3",
-        "x": 102,
-        "y": 12,
+        "label": "LAN 1",
+        "x": 124,
+        "y": 21,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH4",
-        "label": "ETH4",
-        "x": 113,
-        "y": 12,
+        "label": "LAN 2",
+        "x": 148,
+        "y": 21,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH5",
-        "label": "ETH5",
-        "x": 124,
-        "y": 12,
+        "label": "LAN 3",
+        "x": 172,
+        "y": 21,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH6",
-        "label": "ETH6",
-        "x": 135,
-        "y": 12,
+        "label": "LAN 4",
+        "x": 196,
+        "y": 21,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH7",
-        "label": "ETH7",
-        "x": 146,
-        "y": 12,
+        "label": "LAN 5",
+        "x": 220,
+        "y": 21,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH8",
-        "label": "ETH8",
-        "x": 157,
-        "y": 12,
+        "label": "LAN 6",
+        "x": 244,
+        "y": 21,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "POWER",
         "label": "POWER",
-        "x": 350,
-        "y": 30,
+        "x": 333,
+        "y": 21,
         "media": "power",
         "face": "rear"
       },
       {
         "id": "SFP1",
         "label": "SFP1",
-        "x": 350,
-        "y": 12,
+        "x": 329,
+        "y": 20,
         "media": "fiber",
         "face": "front"
       },
       {
         "id": "CONSOLE",
         "label": "Rear console USB",
-        "x": 92,
+        "x": 54,
         "y": 20,
         "media": "usb",
         "face": "rear"
@@ -1228,385 +1228,385 @@
     "ports": [
       {
         "id": "ETH1",
-        "label": "ETH1",
-        "x": 80,
-        "y": 12,
+        "label": "Port 1",
+        "x": 48,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH2",
-        "label": "ETH2",
-        "x": 91,
-        "y": 12,
+        "label": "Port 2",
+        "x": 59,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH3",
-        "label": "ETH3",
-        "x": 102,
-        "y": 12,
+        "label": "Port 3",
+        "x": 70,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH4",
-        "label": "ETH4",
-        "x": 113,
-        "y": 12,
+        "label": "Port 4",
+        "x": 81,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH5",
-        "label": "ETH5",
-        "x": 124,
-        "y": 12,
+        "label": "Port 5",
+        "x": 92,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH6",
-        "label": "ETH6",
-        "x": 135,
-        "y": 12,
+        "label": "Port 6",
+        "x": 103,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH7",
-        "label": "ETH7",
-        "x": 146,
-        "y": 12,
+        "label": "Port 7",
+        "x": 118,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH8",
-        "label": "ETH8",
-        "x": 157,
-        "y": 12,
+        "label": "Port 8",
+        "x": 129,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH9",
-        "label": "ETH9",
-        "x": 168,
-        "y": 12,
+        "label": "Port 9",
+        "x": 140,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH10",
-        "label": "ETH10",
-        "x": 179,
-        "y": 12,
+        "label": "Port 10",
+        "x": 151,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH11",
-        "label": "ETH11",
-        "x": 190,
-        "y": 12,
+        "label": "Port 11",
+        "x": 162,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH12",
-        "label": "ETH12",
-        "x": 201,
-        "y": 12,
+        "label": "Port 12",
+        "x": 173,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH13",
-        "label": "ETH13",
-        "x": 212,
-        "y": 12,
+        "label": "Port 13",
+        "x": 188,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH14",
-        "label": "ETH14",
-        "x": 223,
-        "y": 12,
+        "label": "Port 14",
+        "x": 199,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH15",
-        "label": "ETH15",
-        "x": 234,
-        "y": 12,
+        "label": "Port 15",
+        "x": 210,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH16",
-        "label": "ETH16",
-        "x": 245,
-        "y": 12,
+        "label": "Port 16",
+        "x": 221,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH17",
-        "label": "ETH17",
-        "x": 256,
-        "y": 12,
+        "label": "Port 17",
+        "x": 232,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH18",
-        "label": "ETH18",
-        "x": 267,
-        "y": 12,
+        "label": "Port 18",
+        "x": 243,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH19",
-        "label": "ETH19",
-        "x": 278,
-        "y": 12,
+        "label": "Port 19",
+        "x": 258,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH20",
-        "label": "ETH20",
-        "x": 289,
-        "y": 12,
+        "label": "Port 20",
+        "x": 269,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH21",
-        "label": "ETH21",
-        "x": 300,
-        "y": 12,
+        "label": "Port 21",
+        "x": 280,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH22",
-        "label": "ETH22",
-        "x": 311,
-        "y": 12,
+        "label": "Port 22",
+        "x": 291,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH23",
-        "label": "ETH23",
-        "x": 322,
-        "y": 12,
+        "label": "Port 23",
+        "x": 302,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "ETH24",
-        "label": "ETH24",
-        "x": 333,
-        "y": 12,
+        "label": "Port 24",
+        "x": 313,
+        "y": 23,
         "media": "ethernet",
         "face": "front"
       },
       {
         "id": "REAR1",
-        "label": "Rear IDC 1",
-        "x": 80,
-        "y": 18,
+        "label": "Port 1 · IDC",
+        "x": 324,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR2",
-        "label": "Rear IDC 2",
-        "x": 91,
-        "y": 18,
+        "label": "Port 2 · IDC",
+        "x": 313,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR3",
-        "label": "Rear IDC 3",
-        "x": 102,
-        "y": 18,
+        "label": "Port 3 · IDC",
+        "x": 302,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR4",
-        "label": "Rear IDC 4",
-        "x": 113,
-        "y": 18,
+        "label": "Port 4 · IDC",
+        "x": 291,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR5",
-        "label": "Rear IDC 5",
-        "x": 124,
-        "y": 18,
+        "label": "Port 5 · IDC",
+        "x": 280,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR6",
-        "label": "Rear IDC 6",
-        "x": 135,
-        "y": 18,
+        "label": "Port 6 · IDC",
+        "x": 269,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR7",
-        "label": "Rear IDC 7",
-        "x": 146,
-        "y": 18,
+        "label": "Port 7 · IDC",
+        "x": 254,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR8",
-        "label": "Rear IDC 8",
-        "x": 157,
-        "y": 18,
+        "label": "Port 8 · IDC",
+        "x": 243,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR9",
-        "label": "Rear IDC 9",
-        "x": 168,
-        "y": 18,
+        "label": "Port 9 · IDC",
+        "x": 232,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR10",
-        "label": "Rear IDC 10",
-        "x": 179,
-        "y": 18,
+        "label": "Port 10 · IDC",
+        "x": 221,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR11",
-        "label": "Rear IDC 11",
-        "x": 190,
-        "y": 18,
+        "label": "Port 11 · IDC",
+        "x": 210,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR12",
-        "label": "Rear IDC 12",
-        "x": 201,
-        "y": 18,
+        "label": "Port 12 · IDC",
+        "x": 199,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR13",
-        "label": "Rear IDC 13",
-        "x": 212,
-        "y": 18,
+        "label": "Port 13 · IDC",
+        "x": 184,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR14",
-        "label": "Rear IDC 14",
-        "x": 223,
-        "y": 18,
+        "label": "Port 14 · IDC",
+        "x": 173,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR15",
-        "label": "Rear IDC 15",
-        "x": 234,
-        "y": 18,
+        "label": "Port 15 · IDC",
+        "x": 162,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR16",
-        "label": "Rear IDC 16",
-        "x": 245,
-        "y": 18,
+        "label": "Port 16 · IDC",
+        "x": 151,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR17",
-        "label": "Rear IDC 17",
-        "x": 256,
-        "y": 18,
+        "label": "Port 17 · IDC",
+        "x": 140,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR18",
-        "label": "Rear IDC 18",
-        "x": 267,
-        "y": 18,
+        "label": "Port 18 · IDC",
+        "x": 129,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR19",
-        "label": "Rear IDC 19",
-        "x": 278,
-        "y": 18,
+        "label": "Port 19 · IDC",
+        "x": 114,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR20",
-        "label": "Rear IDC 20",
-        "x": 289,
-        "y": 18,
+        "label": "Port 20 · IDC",
+        "x": 103,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR21",
-        "label": "Rear IDC 21",
-        "x": 300,
-        "y": 18,
+        "label": "Port 21 · IDC",
+        "x": 92,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR22",
-        "label": "Rear IDC 22",
-        "x": 311,
-        "y": 18,
+        "label": "Port 22 · IDC",
+        "x": 81,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR23",
-        "label": "Rear IDC 23",
-        "x": 322,
-        "y": 18,
+        "label": "Port 23 · IDC",
+        "x": 70,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       },
       {
         "id": "REAR24",
-        "label": "Rear IDC 24",
-        "x": 333,
-        "y": 18,
+        "label": "Port 24 · IDC",
+        "x": 59,
+        "y": 21,
         "media": "ethernet",
         "face": "rear"
       }

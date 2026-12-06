@@ -353,10 +353,10 @@ body .lab-diagram-library button.btn {
 .diagram-canvas [data-bend] {
   cursor: move;
 }
-.diagram-canvas [data-port]:focus circle,
-.diagram-canvas [data-port]:hover circle {
-  stroke: #f97316;
-  stroke-width: 3px;
+.diagram-canvas [data-port]:focus [data-port-hit] {
+  stroke: #ed7b28;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
 }
 .diagram-help {
   padding: 8px 16px;
@@ -589,5 +589,47 @@ body .lab-diagram-library button.btn {
 @media (pointer: coarse) {
   .diagram-context-tools button {
     min-height: 44px;
+  }
+}
+
+.diagram-port-hint {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 3;
+  pointer-events: none;
+  padding: 5px 10px;
+  background: #f1f8fbea;
+  border: 1px solid #688ca7;
+  border-radius: 8px;
+  color: #173e58;
+  font:
+    12px Inter,
+    Arial,
+    sans-serif;
+  box-shadow: 0 2px 7px #173e581e;
+}
+.diagram-canvas [data-wire-segment] {
+  cursor: move;
+}
+.diagram-canvas [data-bend]:focus circle:first-child {
+  stroke: #ef8a2c;
+  stroke-width: 3px;
+}
+.program-reading .diagram-canvas [data-program-value] {
+  visibility: visible;
+}
+.program-reading [data-program-input-box] rect {
+  fill: transparent;
+  stroke: none;
+}
+.program-reading [data-empty-param],
+.program-reading [data-program-body-hint],
+.program-reading .diagram-program-fields {
+  display: none;
+}
+@media (pointer: coarse) {
+  .diagram-canvas [data-wire-segment] {
+    stroke-width: 30px;
   }
 }

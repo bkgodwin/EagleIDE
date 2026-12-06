@@ -104,3 +104,23 @@ PNG export rasterizes the same self-contained SVG used for reports, with no grid
 or canvas fill. It includes all content and a small transparent margin, at up to
 2× resolution, limited to 8192 pixels per edge and roughly 24 megapixels. No external
 images, fonts, SVG uploads or libraries are needed for export.
+
+Rack patch panels have four groups of six numbered keystone jacks on the front
+and mirrored, numbered IDC terminals on the back. Stable ETH1-24 and REAR1-24 IDs
+retain existing saved connections. Switches use stacked port banks, status lights,
+and SFP bays; routers distinguish WAN/LAN ports. Removing either rack support
+removes the backplate while preserving rails and U guides.
+
+New rack wiring alternates cable colors; an explicit Properties color overrides
+this and remains saved. Legacy colors remain unchanged. Shared paths have a wider
+jacket, separated colored lanes and count badges. Larger screen-sized connector
+and bend targets resolve dense ports by distance instead of SVG stacking order.
+Drag a segment perpendicularly to shift it while its endpoints stay connected.
+Double click/double tap adds a bend, and Add bend in Properties supports touch and
+keyboard use. Explicit manual bends keep control of the route.
+
+Collapsing the outer Python blocks category changes the canvas to reading mode:
+filled parameters and nested blocks remain visible, while editing fields, empty
+rows and buttons are hidden. Reopening restores editing with the same graph,
+source and viewport. Program interiors use pale block-color tints and continuous
+left accents below the rounded header.

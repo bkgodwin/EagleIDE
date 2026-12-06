@@ -379,7 +379,20 @@ Routes turn outside connected plugs, including facing-away sockets, with rounded
 cable bends. `diagram-routing.js` sends mounted cables through shared exterior
 rack side rails, avoids intervening symbols on ordinary automatic routes, and
 splits partially overlapping collinear paths into thicker counted bundles. Manual
-bends remain authoritative. Bundle taps/keyboard activation cycle individual wires.
+bends remain authoritative. Bundles use separated per-cable color lanes and a
+count badge; short breakout segments retain their individual wire strokes. New
+rack cables alternate colors unless Properties overrides the color. Preserve
+legacy colors and validate the optional boolean `wire.autoColor` in both runtimes.
+Bundle taps/keyboard activation cycle individual wires. Drag a segment along its
+perpendicular to move its route while keeping endpoints fixed; automatic collinear
+waypoints are simplified for editing, while explicit manual bends are preserved.
+Double click/double tap inserts a bend; Properties also offers Add bend for touch
+and keyboard users. Enlarged port/endpoint/bend hit areas remain stable in screen
+pixels. Resolve dense port taps geometrically to the closest visible connector,
+without replacing the SVG on hover. Selected endpoints render above bundles.
+Patch-panel fronts use grouped numbered keystones; the back has numbered IDC
+terminations with mirrored physical X positions. Keep stable ETH/REAR port IDs.
+Removing either rack brace opens the backplate; rails and every U guide remain.
 `diagram-components.js` draws all nine PC components as native SVG
 in the same illustrative style as rack equipment. Load it before `diagram-model.js`;
 there are no hardware raster assets or image fetches. Socket artwork must match
@@ -414,7 +427,12 @@ with advanced source fallbacks. Token-based indentation conversion preserves str
 contents. Syntax/limit failures must retain the last valid graph and typed draft. Load the pure program and
 routing modules before `diagram-model.js`; load `diagram-program-ui.js` before
 the editor; load `diagram-code-workspace.js` before the program UI. New inline
-controls live in `features/diagram-program.css`.
+controls live in `features/diagram-program.css`. Collapsing the outer Python blocks
+palette category activates reading mode: hide editable forms, parameter boxes,
+empty rows and action buttons, but keep filled SVG values and nested blocks visible.
+Reopening restores inline editing without changing graph layout, source or camera.
+Program interiors use a faint tint of their block color; the left accent continues
+under the rounded title header.
 
 `diagram-program-ui.js` supplies direct parameter boxes, nested expression choice,
 argument/advanced options, follow-up suggestions and buffered undoable edits. Body
@@ -525,6 +543,12 @@ checks structured graph/draft bounds, authenticated parsing and request admissio
 `tests/test_diagram_python.py` roundtrips representative Python ASTs through the
 browser compiler and checks tab/string preservation; `diagram_workspace.test.js`
 covers snapping, follow-ups and every stdin marker/CRLF split.
+`tests/diagram_wiring.test.js` covers mirrored patch ports, open rack frames,
+automatic/manual cable colors, bundle lanes, closest-port hits and segment edits.
+`tests/diagram_wiring_browser_checks.mjs` uses the same `--lab` fixture and
+EAGLE_LAB_* options for dense connector taps, color overrides, stable hover,
+brace/backplate toggles, native segment dragging/double clicks, keyboard bends,
+Python reading/editing transitions and responsive themes in Chromium/WebKit.
 `tests/lab_diagram_refinement_browser_checks.mjs` uses the same isolated fixture
 and environment settings to verify the palette, native Chromium touch grip drag,
 automatic wiring, zoom/middle-button pan, large signed placements, PNG alpha/bounds,

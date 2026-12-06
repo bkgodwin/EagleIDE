@@ -128,6 +128,10 @@
     function render(view) {
       canvas.querySelector('.diagram-program-fields')?.remove();
       if (disposed || !canvas.clientWidth) return;
+      if (options.reading?.()) {
+        changed();
+        return;
+      }
       const layer = document.createElement('div');
       layer.className = 'diagram-program-fields';
       canvas.append(layer);
