@@ -55,6 +55,7 @@ jobs:
           node --check static/js/lab-report-content.js
           node --check static/js/lab-report-editor.js
           node --check static/js/lab-manual.js
+          node --check static/js/diagram-wire-view.js
           node --check static/js/diagram-cables.js
           node --check static/js/diagram-rack.js
           node --check static/js/diagram-model.js
@@ -63,6 +64,7 @@ jobs:
           node --check static/js/diagram-code-workspace.js
           node --check static/js/diagram-routing.js
           node --check static/js/diagram-editor.js
+          node --check tests/diagram_wire_view_browser_checks.mjs
           node --check tests/diagram_cables_browser_checks.mjs
           node --check tests/diagram_rack_browser_checks.mjs
           node --check tests/lab_diagrams_browser_checks.mjs

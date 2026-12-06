@@ -79,10 +79,11 @@
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', options.title || 'Diagram tool');
     root.innerHTML = `<header class="diagram-header"><div><span class="lab-report-eyebrow">EAGLE LAB · DIAGRAM TOOL</span><h1>${esc(options.title || 'Untitled diagram')}</h1></div><span data-diagram-status role="status" aria-live="polite"></span><button type="button" class="btn secondary" data-export-json>Download backup</button><button type="button" class="btn secondary" data-export-png>Save as PNG</button><button type="button" class="btn secondary" data-export-svg>Export SVG</button>${options.saveCopy ? '<button type="button" class="btn secondary" data-save-copy>Save a copy</button>' : ''}<button type="button" class="btn run" data-diagram-done>Done</button></header>
-      <div class="diagram-toolbar" role="toolbar" aria-label="Diagram controls"><button type="button" data-tool="select" aria-pressed="true">Select / move</button><button type="button" data-tool="pan">Pan</button><button type="button" data-tool="wire">Wire / line</button><button type="button" data-tool="fence" title="Draw a labeled fence behind related elements (F)">Fence</button><button type="button" data-finish-wire hidden>Finish line here</button><button type="button" data-cancel-wire hidden>Cancel line</button><button type="button" data-code-viewer>Code viewer</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button><button type="button" data-delete>Delete</button>${options.starter ? '<button type="button" data-reset>Reset to starting diagram</button>' : ''}<button type="button" data-zoom-out aria-label="Zoom out">−</button><button type="button" data-fit>Fit diagram</button><button type="button" data-zoom-in aria-label="Zoom in">+</button><button type="button" data-toggle-palette aria-expanded="true">Symbols</button><button type="button" data-toggle-inspector aria-expanded="true">Properties</button><button type="button" data-retry>Save now</button>${!options.readOnly ? '<details class="diagram-saved-picker"><summary>My diagrams</summary><div><select data-saved-copy aria-label="Saved diagram to copy"></select><button type="button" data-load-copy>Use as copy</button><span data-copy-error role="status"></span></div></details>' : ''}</div>
+      <div class="diagram-toolbar" role="toolbar" aria-label="Diagram controls"><button type="button" data-tool="select" aria-pressed="true">Select / move</button><button type="button" data-tool="pan">Pan</button><button type="button" data-tool="wire">Wire / line</button><button type="button" data-tool="fence" title="Draw a labeled fence behind related elements (F)">Fence</button><button type="button" data-finish-wire hidden>Finish line here</button><button type="button" data-cancel-wire hidden>Cancel line</button><button type="button" data-wire-detail aria-pressed="false" title="Show individual strands in shared cable routes">Detailed wiring</button><button type="button" data-code-viewer>Code viewer</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button><button type="button" data-delete>Delete</button>${options.starter ? '<button type="button" data-reset>Reset to starting diagram</button>' : ''}<button type="button" data-zoom-out aria-label="Zoom out">−</button><button type="button" data-fit>Fit diagram</button><button type="button" data-zoom-in aria-label="Zoom in">+</button><button type="button" data-toggle-palette aria-expanded="true">Symbols</button><button type="button" data-toggle-inspector aria-expanded="true">Properties</button><button type="button" data-retry>Save now</button>${!options.readOnly ? '<details class="diagram-saved-picker"><summary>My diagrams</summary><div><select data-saved-copy aria-label="Saved diagram to copy"></select><button type="button" data-load-copy>Use as copy</button><span data-copy-error role="status"></span></div></details>' : ''}</div>
       <div class="diagram-layout"><aside class="diagram-palette" aria-label="Diagram symbols"><label>Find a symbol<input type="search" data-symbol-search placeholder="CPU, rack, loop…"></label><div data-symbols></div></aside><div class="diagram-canvas" tabindex="0" role="group" aria-label="Diagram canvas. Drag shapes to move; use arrow keys to nudge. Tap two connectors to wire. Pinch or use zoom controls."></div><aside class="diagram-inspector" aria-label="Selected element properties"></aside></div><footer class="diagram-help">Drag symbols from the menu or click to add. Tap a port to start wiring. Python blocks snap into stacks. Use Wire / line for bends. Wheel to zoom; middle mouse to pan. Touch: drag empty canvas and pinch to zoom. Delete removes the selection. Ctrl/⌘ Z undoes.</footer>`;
     document.body.append(root);
     if (codeOnly) {
+      root.querySelector('[data-wire-detail]').hidden = true;
       root.querySelector('[data-symbol-search]').placeholder = 'print, variable, if…';
       root.querySelector('.diagram-help').textContent =
         'Use parameter boxes or edit Python in Code viewer. Follow-up buttons add related blocks. Run and use the Shell here, or Open in IDE. Drag the canvas to pan; pinch or wheel to zoom.';
@@ -120,7 +121,11 @@
       pinch = null,
       fenceDraft = null,
       lastWireTap = null,
-      lastBendTime = 0;
+      lastBendTime = 0,
+      wireView = 'clean',
+      hoverWire = '',
+      traceSignature = '',
+      hoverRoutes = new Map();
     let programUI,
       programLevel = 'basic',
       programReading = true;
@@ -383,6 +388,7 @@
       render();
     }
     function render() {
+      hoverRoutes.clear();
       const before = canvas.querySelector('svg'),
         focus = before?.contains(document.activeElement)
           ? {
@@ -395,7 +401,8 @@
         grid: true,
         viewBox: `${view.x} ${view.y} ${view.w} ${view.h}`,
         unitsPerPixel: view.w / Math.max(1, canvas.clientWidth),
-        selectedWire: selected
+        selectedWire: selected,
+        wireView
       });
       const svg = canvas.querySelector('svg');
       root.classList.toggle(
@@ -547,9 +554,12 @@
           ?.focus({ preventScroll: true });
       else if (focus?.wire)
         svg.querySelector(`[data-wire="${CSS.escape(focus.wire)}"]`)?.focus({ preventScroll: true });
+      traceSignature = '';
+      applyTrace();
     }
     function select(identity) {
       commitProperty();
+      hoverWire = '';
       selected = identity;
       properties();
       render();
@@ -653,7 +663,7 @@
       inspector.querySelector('[data-explicit-bends]')?.addEventListener('click', () =>
         mutate(() => {
           const w = doc.wires.find((v) => v.id === selected);
-          w.bends = M.route(doc, w).slice(1, -1);
+          w.bends = M.displayRoute(doc, w).slice(1, -1);
         })
       );
       inspector
@@ -664,7 +674,7 @@
       inspector.querySelector('[data-add-bend]')?.addEventListener('click', () =>
         mutate(() => {
           const w = doc.wires.find((w) => w.id === selected),
-            ps = M.route(doc, w),
+            ps = M.displayRoute(doc, w),
             longest = ps
               .slice(1)
               .map((p, i) => ({ i, length: Math.hypot(p.x - ps[i].x, p.y - ps[i].y) }))
@@ -936,13 +946,106 @@
       if (!Number.isFinite(event.clientX) && p) return { node: p.dataset.owner, port: p.dataset.port };
       return clamp(screenPoint(event));
     }
+    function applyTrace() {
+      const svg = canvas.querySelector('svg');
+      if (!svg) return;
+      const id = hoverWire || (doc.wires.some((w) => w.id === selected) ? selected : ''),
+        w = M.visibleWires(doc).find((w) => w.id === id),
+        signature = (w?.id || '') + ':' + version + ':' + wireView;
+      if (signature === traceSignature) return;
+      traceSignature = signature;
+      svg.querySelector('[data-connection-trace]')?.remove();
+      canvas.querySelector('.diagram-trace-info')?.remove();
+      svg.classList.toggle('is-tracing', !!w);
+      svg
+        .querySelectorAll('[data-wire-body]')
+        .forEach((el) => el.toggleAttribute('data-traced', el.dataset.wire === w?.id));
+      svg.querySelectorAll('[data-wire-selection]').forEach((el) => {
+        el.style.opacity = hoverWire && hoverWire !== selected ? '0' : '';
+        el.querySelector('[data-wire-highlight]').style.opacity = w ? '0' : '';
+      });
+      if (!w) return;
+      svg.insertAdjacentHTML('beforeend', M.traceSVG(doc, w.id, view.w / Math.max(1, canvas.clientWidth)));
+      const info = document.createElement('div');
+      info.className = 'diagram-trace-info';
+      info.setAttribute('role', 'status');
+      const text = document.createElement('span');
+      text.dataset.traceLabel = '';
+      text.textContent = M.connectionLabel(doc, w);
+      info.append(text);
+      if (selected === w.id) {
+        const clear = document.createElement('button');
+        clear.type = 'button';
+        clear.textContent = 'Clear';
+        clear.setAttribute('aria-label', 'Clear connection trace');
+        clear.onclick = () => {
+          draftWire = null;
+          reconnect = null;
+          autoWiring = false;
+          tool = 'select';
+          syncTools();
+          select('');
+        };
+        info.append(clear);
+      }
+      canvas.append(info);
+    }
     function portHint(event) {
       const svg = canvas.querySelector('svg');
       if (!svg) return;
+      if (event.target.closest('.diagram-trace-info')) return;
+      if (event.target.closest('.diagram-context-tools')) {
+        hoverWire = '';
+        applyTrace();
+        svg.querySelector('[data-port-hover]')?.remove();
+        canvas.querySelector('.diagram-port-hint')?.remove();
+        return;
+      }
       const near = nearbyPort(event);
+      if (
+        event.pointerType !== 'touch' &&
+        tool === 'select' &&
+        !draftWire &&
+        !reconnect &&
+        !pointers.size &&
+        !drag?.moved
+      ) {
+        let id = '';
+        if (!event.target.closest('[data-patch-label],.diagram-trace-info')) {
+          if (near)
+            id =
+              doc.wires.find((w) => [w.from, w.to].some((e) => e.node === near.node && e.port === near.port))
+                ?.id || '';
+          else if (!event.target.closest('[data-bundle]')) {
+            const p = screenPoint(event),
+              radius = (7 * view.w) / Math.max(1, canvas.clientWidth),
+              ids = [
+                ...new Set(
+                  document
+                    .elementsFromPoint(event.clientX, event.clientY)
+                    .map((el) => el.closest('[data-wire-body]')?.dataset.wire)
+                    .filter(Boolean)
+                )
+              ].slice(0, 32);
+            id =
+              ids
+                .map((id) => {
+                  if (!hoverRoutes.has(id)) {
+                    const w = doc.wires.find((w) => w.id === id);
+                    hoverRoutes.set(id, M.displayRoute(doc, w));
+                  }
+                  return { id, hit: M.wireTools.distanceToRoute(hoverRoutes.get(id), p) };
+                })
+                .filter((v) => v.hit?.distance <= radius)
+                .sort((a, b) => a.hit.distance - b.hit.distance)[0]?.id || '';
+          }
+        }
+        hoverWire = id;
+        applyTrace();
+      }
       svg.querySelector('[data-port-hover]')?.remove();
       canvas.querySelector('.diagram-port-hint')?.remove();
-      if (!near || drag?.moved || readOnly) return;
+      if (!near || drag?.moved || readOnly || hoverWire) return;
       const n = doc.nodes.find((n) => n.id === near.node),
         p = M.ports(n).find((p) => p.id === near.port),
         scale = view.w / Math.max(1, canvas.clientWidth),
@@ -1098,6 +1201,8 @@
       input.select();
     }
     canvas.addEventListener('pointerdown', (event) => {
+      if (event.target.closest('.diagram-trace-info')) return;
+      hoverWire = '';
       const patch = event.target.closest('[data-patch-label]');
       if (patch && event.button !== 1) {
         event.preventDefault();
@@ -1145,6 +1250,7 @@
         wireEnd = event.target.closest('[data-wire-end]')?.dataset.wireEnd,
         wireId = wire?.dataset.wire,
         bundle = event.target.closest('[data-bundle]')?.dataset.bundle;
+      if (bundle && near && near.distance <= (6 * view.w) / Math.max(1, canvas.clientWidth)) bundle = null;
       if (bundle) {
         bundle = M.wireTools.bundleAt(doc, p, (16 * view.w) / Math.max(1, canvas.clientWidth)) || bundle;
         const ids = bundle.split(',');
@@ -1545,6 +1651,8 @@
       insertWireBend(id, p);
     });
     canvas.addEventListener('pointerleave', () => {
+      hoverWire = '';
+      applyTrace();
       canvas.querySelector('[data-port-hover]')?.remove();
       canvas.querySelector('.diagram-port-hint')?.remove();
     });
@@ -1605,6 +1713,10 @@
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
+        if (!draftWire && !reconnect && doc.wires.some((w) => w.id === selected)) {
+          hoverWire = '';
+          select('');
+        }
         draftWire = null;
         reconnect = null;
         if (autoWiring) {
@@ -2037,6 +2149,12 @@
     $('[data-zoom-in]').onclick = () => zoom(0.8);
     $('[data-zoom-out]').onclick = () => zoom(1.25);
     $('[data-fit]').onclick = fit;
+    $('[data-wire-detail]').onclick = () => {
+      commitProperty();
+      wireView = wireView === 'clean' ? 'detailed' : 'clean';
+      $('[data-wire-detail]').setAttribute('aria-pressed', String(wireView === 'detailed'));
+      render();
+    };
     for (const part of ['palette', 'inspector'])
       $('[data-toggle-' + part + ']').onclick = () => {
         root.classList.toggle(part + '-collapsed');
@@ -2080,7 +2198,7 @@
       button.disabled = true;
       try {
         await M.prepare(snapshot);
-        if (!disposed) download(M.svg(snapshot), 'diagram.svg', 'image/svg+xml');
+        if (!disposed) download(M.svg(snapshot, { wireView }), 'diagram.svg', 'image/svg+xml');
       } catch (e) {
         if (!disposed) message(e.message);
       } finally {
@@ -2099,7 +2217,7 @@
       button.disabled = true;
       try {
         await M.prepare(snapshot);
-        const source = M.svg(snapshot).replace(
+        const source = M.svg(snapshot, { wireView }).replace(
           /width="[^"]+" height="[^"]+"/,
           `width="${width}" height="${height}"`
         );

@@ -1463,9 +1463,15 @@ mouse pans. On touch screens, drag empty space to pan and pinch to zoom.
 V selects, H pans, W wires, and Ctrl/Command Z undoes.
 
 Hardware snaps to matching motherboard sockets or free rack units. Automatic
-rack cables run along side rails. Shared paths form thin, tightly packed strands
-without a background block, including a fully wired 24-port panel. Tap a shared
-path again to select the next cable; its whole route comes forward for tracing.
+rack cables use short curved patch cords between adjacent front-facing devices.
+Crossings have small transparent gaps. Longer runs use the side rails; Clean view
+shows colored leads entering one thin shared route with a cable count. Detailed
+wiring shows every individual strand. The toggle keeps your diagram and camera
+unchanged, and SVG/PNG export follows the chosen view. Manual bends keep your path.
+Hover a connected port or cable to trace it; tap/select to keep the trace visible.
+Its whole route and endpoints stand out, other cables fade, and the source and
+destination appear above the canvas. Clear or Escape dismisses the trace. Tap a
+shared route again to select its next cable.
 New rack cables use six solid colors first, then all 28 two-color combinations
 (including white and black), then repeat. White/black are only automatic stripes.
 In wire Properties choose Solid color or Alternating stripes and set both colors;
