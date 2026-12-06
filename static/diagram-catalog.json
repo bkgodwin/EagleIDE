@@ -34,7 +34,9 @@
         "y": 45,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Basic shapes",
+    "accent": "#2670d4"
   },
   "decision": {
     "label": "Decision",
@@ -71,7 +73,9 @@
         "y": 45,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Basic shapes",
+    "accent": "#2670d4"
   },
   "terminator": {
     "label": "Start / End",
@@ -108,7 +112,9 @@
         "y": 45,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Basic shapes",
+    "accent": "#2670d4"
   },
   "data": {
     "label": "Input / Output",
@@ -145,7 +151,9 @@
         "y": 45,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Basic shapes",
+    "accent": "#2670d4"
   },
   "document": {
     "label": "Document",
@@ -182,7 +190,9 @@
         "y": 45,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Documents",
+    "accent": "#2670d4"
   },
   "subprocess": {
     "label": "Subprocess",
@@ -219,7 +229,9 @@
         "y": 45,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Documents",
+    "accent": "#2670d4"
   },
   "text": {
     "label": "Text / label",
@@ -227,99 +239,113 @@
     "w": 220,
     "h": 70,
     "shape": "text",
-    "ports": []
+    "ports": [],
+    "subcategory": "Labels",
+    "accent": "#64748b"
   },
   "program": {
-    "label": "Programming block",
+    "label": "print(\"Hello\")",
     "group": "Programming",
-    "w": 220,
-    "h": 100,
+    "w": 240,
+    "h": 74,
     "shape": "program",
     "ports": [
       {
         "id": "in",
         "label": "in",
-        "x": 110,
+        "x": 40,
         "y": 0,
         "media": "signal"
       },
       {
         "id": "out",
         "label": "out",
-        "x": 110,
-        "y": 100,
+        "x": 40,
+        "y": 74,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Input & output",
+    "accent": "#7357c7",
+    "block": "stack"
   },
   "loop": {
-    "label": "Loop",
+    "label": "for item in items:",
     "group": "Programming",
     "w": 220,
-    "h": 100,
-    "shape": "loop",
+    "h": 150,
+    "shape": "program",
     "ports": [
       {
         "id": "in",
         "label": "in",
-        "x": 110,
+        "x": 40,
         "y": 0,
         "media": "signal"
       },
       {
         "id": "out",
         "label": "out",
-        "x": 110,
-        "y": 100,
+        "x": 40,
+        "y": 150,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Control flow",
+    "accent": "#8c5e0c",
+    "block": "control"
   },
   "function": {
-    "label": "Function / call",
+    "label": "def greet(name):",
     "group": "Programming",
-    "w": 220,
-    "h": 100,
-    "shape": "function",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
     "ports": [
       {
         "id": "in",
         "label": "in",
-        "x": 110,
+        "x": 40,
         "y": 0,
         "media": "signal"
       },
       {
         "id": "out",
         "label": "out",
-        "x": 110,
-        "y": 100,
+        "x": 40,
+        "y": 74,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Functions",
+    "accent": "#ae4da5",
+    "block": "hat"
   },
   "variable": {
-    "label": "Variable",
+    "label": "score = 0",
     "group": "Programming",
-    "w": 220,
-    "h": 100,
-    "shape": "variable",
+    "w": 240,
+    "h": 74,
+    "shape": "program",
     "ports": [
       {
         "id": "in",
         "label": "in",
-        "x": 110,
+        "x": 40,
         "y": 0,
         "media": "signal"
       },
       {
         "id": "out",
         "label": "out",
-        "x": 110,
-        "y": 100,
+        "x": 40,
+        "y": 74,
         "media": "signal"
       }
-    ]
+    ],
+    "subcategory": "Variables & data",
+    "accent": "#a64b1a",
+    "block": "stack"
   },
   "blueprint": {
     "label": "Blueprint node",
@@ -327,20 +353,36 @@
     "w": 260,
     "h": 170,
     "shape": "blueprint",
-    "ports": []
+    "ports": [],
+    "subcategory": "Custom",
+    "accent": "#7655c4",
+    "inputs": [
+      "Execute"
+    ],
+    "outputs": [
+      "Then"
+    ],
+    "inputTypes": [
+      "exec"
+    ],
+    "outputTypes": [
+      "exec"
+    ]
   },
   "rack": {
     "label": "Equipment rack",
-    "group": "Rack",
+    "group": "Rack equipment",
     "w": 460,
     "h": 728,
     "shape": "rack",
     "ports": [],
-    "rackUnits": 16
+    "rackUnits": 16,
+    "subcategory": "Racks",
+    "accent": "#52647e"
   },
   "switch": {
     "label": "24-port switch",
-    "group": "Rack",
+    "group": "Rack equipment",
     "w": 372,
     "h": 40,
     "shape": "switch",
@@ -350,189 +392,225 @@
         "label": "ETH1",
         "x": 80,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH2",
         "label": "ETH2",
         "x": 91,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH3",
         "label": "ETH3",
         "x": 102,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH4",
         "label": "ETH4",
         "x": 113,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH5",
         "label": "ETH5",
         "x": 124,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH6",
         "label": "ETH6",
         "x": 135,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH7",
         "label": "ETH7",
         "x": 146,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH8",
         "label": "ETH8",
         "x": 157,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH9",
         "label": "ETH9",
         "x": 168,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH10",
         "label": "ETH10",
         "x": 179,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH11",
         "label": "ETH11",
         "x": 190,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH12",
         "label": "ETH12",
         "x": 201,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH13",
         "label": "ETH13",
         "x": 212,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH14",
         "label": "ETH14",
         "x": 223,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH15",
         "label": "ETH15",
         "x": 234,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH16",
         "label": "ETH16",
         "x": 245,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH17",
         "label": "ETH17",
         "x": 256,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH18",
         "label": "ETH18",
         "x": 267,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH19",
         "label": "ETH19",
         "x": 278,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH20",
         "label": "ETH20",
         "x": 289,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH21",
         "label": "ETH21",
         "x": 300,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH22",
         "label": "ETH22",
         "x": 311,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH23",
         "label": "ETH23",
         "x": 322,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH24",
         "label": "ETH24",
         "x": 333,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "POWER",
         "label": "POWER",
         "x": 350,
         "y": 30,
-        "media": "power"
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "SFP1",
         "label": "SFP1",
         "x": 350,
         "y": 12,
-        "media": "fiber"
+        "media": "fiber",
+        "face": "front"
+      },
+      {
+        "id": "CONSOLE",
+        "label": "Rear console USB",
+        "x": 92,
+        "y": 20,
+        "media": "usb",
+        "face": "rear"
       }
     ],
-    "rackSize": 1
+    "rackSize": 1,
+    "subcategory": "Switching & routing",
+    "accent": "#52647e"
   },
   "core_switch": {
     "label": "48-port switch",
-    "group": "Rack",
+    "group": "Rack equipment",
     "w": 372,
     "h": 40,
     "shape": "core_switch",
@@ -542,357 +620,417 @@
         "label": "ETH1",
         "x": 80,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH2",
         "label": "ETH2",
         "x": 91,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH3",
         "label": "ETH3",
         "x": 102,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH4",
         "label": "ETH4",
         "x": 113,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH5",
         "label": "ETH5",
         "x": 124,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH6",
         "label": "ETH6",
         "x": 135,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH7",
         "label": "ETH7",
         "x": 146,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH8",
         "label": "ETH8",
         "x": 157,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH9",
         "label": "ETH9",
         "x": 168,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH10",
         "label": "ETH10",
         "x": 179,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH11",
         "label": "ETH11",
         "x": 190,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH12",
         "label": "ETH12",
         "x": 201,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH13",
         "label": "ETH13",
         "x": 212,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH14",
         "label": "ETH14",
         "x": 223,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH15",
         "label": "ETH15",
         "x": 234,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH16",
         "label": "ETH16",
         "x": 245,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH17",
         "label": "ETH17",
         "x": 256,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH18",
         "label": "ETH18",
         "x": 267,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH19",
         "label": "ETH19",
         "x": 278,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH20",
         "label": "ETH20",
         "x": 289,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH21",
         "label": "ETH21",
         "x": 300,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH22",
         "label": "ETH22",
         "x": 311,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH23",
         "label": "ETH23",
         "x": 322,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH24",
         "label": "ETH24",
         "x": 333,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH25",
         "label": "ETH25",
         "x": 80,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH26",
         "label": "ETH26",
         "x": 91,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH27",
         "label": "ETH27",
         "x": 102,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH28",
         "label": "ETH28",
         "x": 113,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH29",
         "label": "ETH29",
         "x": 124,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH30",
         "label": "ETH30",
         "x": 135,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH31",
         "label": "ETH31",
         "x": 146,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH32",
         "label": "ETH32",
         "x": 157,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH33",
         "label": "ETH33",
         "x": 168,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH34",
         "label": "ETH34",
         "x": 179,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH35",
         "label": "ETH35",
         "x": 190,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH36",
         "label": "ETH36",
         "x": 201,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH37",
         "label": "ETH37",
         "x": 212,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH38",
         "label": "ETH38",
         "x": 223,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH39",
         "label": "ETH39",
         "x": 234,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH40",
         "label": "ETH40",
         "x": 245,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH41",
         "label": "ETH41",
         "x": 256,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH42",
         "label": "ETH42",
         "x": 267,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH43",
         "label": "ETH43",
         "x": 278,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH44",
         "label": "ETH44",
         "x": 289,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH45",
         "label": "ETH45",
         "x": 300,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH46",
         "label": "ETH46",
         "x": 311,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH47",
         "label": "ETH47",
         "x": 322,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH48",
         "label": "ETH48",
         "x": 333,
         "y": 29,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "POWER",
         "label": "POWER",
         "x": 350,
         "y": 30,
-        "media": "power"
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "SFP1",
         "label": "SFP1",
         "x": 350,
         "y": 12,
-        "media": "fiber"
+        "media": "fiber",
+        "face": "front"
+      },
+      {
+        "id": "CONSOLE",
+        "label": "Rear console USB",
+        "x": 92,
+        "y": 20,
+        "media": "usb",
+        "face": "rear"
       }
     ],
-    "rackSize": 1
+    "rackSize": 1,
+    "subcategory": "Switching & routing",
+    "accent": "#52647e"
   },
   "router": {
     "label": "Rack router",
-    "group": "Rack",
+    "group": "Rack equipment",
     "w": 372,
     "h": 40,
     "shape": "router",
@@ -902,77 +1040,97 @@
         "label": "ETH1",
         "x": 80,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH2",
         "label": "ETH2",
         "x": 91,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH3",
         "label": "ETH3",
         "x": 102,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH4",
         "label": "ETH4",
         "x": 113,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH5",
         "label": "ETH5",
         "x": 124,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH6",
         "label": "ETH6",
         "x": 135,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH7",
         "label": "ETH7",
         "x": 146,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH8",
         "label": "ETH8",
         "x": 157,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "POWER",
         "label": "POWER",
         "x": 350,
         "y": 30,
-        "media": "power"
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "SFP1",
         "label": "SFP1",
         "x": 350,
         "y": 12,
-        "media": "fiber"
+        "media": "fiber",
+        "face": "front"
+      },
+      {
+        "id": "CONSOLE",
+        "label": "Rear console USB",
+        "x": 92,
+        "y": 20,
+        "media": "usb",
+        "face": "rear"
       }
     ],
-    "rackSize": 1
+    "rackSize": 1,
+    "subcategory": "Switching & routing",
+    "accent": "#52647e"
   },
   "patch_panel": {
     "label": "Patch panel",
-    "group": "Rack",
+    "group": "Rack equipment",
     "w": 372,
     "h": 40,
     "shape": "patch_panel",
@@ -982,220 +1140,498 @@
         "label": "ETH1",
         "x": 80,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH2",
         "label": "ETH2",
         "x": 91,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH3",
         "label": "ETH3",
         "x": 102,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH4",
         "label": "ETH4",
         "x": 113,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH5",
         "label": "ETH5",
         "x": 124,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH6",
         "label": "ETH6",
         "x": 135,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH7",
         "label": "ETH7",
         "x": 146,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH8",
         "label": "ETH8",
         "x": 157,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH9",
         "label": "ETH9",
         "x": 168,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH10",
         "label": "ETH10",
         "x": 179,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH11",
         "label": "ETH11",
         "x": 190,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH12",
         "label": "ETH12",
         "x": 201,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH13",
         "label": "ETH13",
         "x": 212,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH14",
         "label": "ETH14",
         "x": 223,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH15",
         "label": "ETH15",
         "x": 234,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH16",
         "label": "ETH16",
         "x": 245,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH17",
         "label": "ETH17",
         "x": 256,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH18",
         "label": "ETH18",
         "x": 267,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH19",
         "label": "ETH19",
         "x": 278,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH20",
         "label": "ETH20",
         "x": 289,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH21",
         "label": "ETH21",
         "x": 300,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH22",
         "label": "ETH22",
         "x": 311,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH23",
         "label": "ETH23",
         "x": 322,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
       },
       {
         "id": "ETH24",
         "label": "ETH24",
         "x": 333,
         "y": 12,
-        "media": "ethernet"
+        "media": "ethernet",
+        "face": "front"
+      },
+      {
+        "id": "REAR1",
+        "label": "Rear IDC 1",
+        "x": 80,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR2",
+        "label": "Rear IDC 2",
+        "x": 91,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR3",
+        "label": "Rear IDC 3",
+        "x": 102,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR4",
+        "label": "Rear IDC 4",
+        "x": 113,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR5",
+        "label": "Rear IDC 5",
+        "x": 124,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR6",
+        "label": "Rear IDC 6",
+        "x": 135,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR7",
+        "label": "Rear IDC 7",
+        "x": 146,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR8",
+        "label": "Rear IDC 8",
+        "x": 157,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR9",
+        "label": "Rear IDC 9",
+        "x": 168,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR10",
+        "label": "Rear IDC 10",
+        "x": 179,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR11",
+        "label": "Rear IDC 11",
+        "x": 190,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR12",
+        "label": "Rear IDC 12",
+        "x": 201,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR13",
+        "label": "Rear IDC 13",
+        "x": 212,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR14",
+        "label": "Rear IDC 14",
+        "x": 223,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR15",
+        "label": "Rear IDC 15",
+        "x": 234,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR16",
+        "label": "Rear IDC 16",
+        "x": 245,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR17",
+        "label": "Rear IDC 17",
+        "x": 256,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR18",
+        "label": "Rear IDC 18",
+        "x": 267,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR19",
+        "label": "Rear IDC 19",
+        "x": 278,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR20",
+        "label": "Rear IDC 20",
+        "x": 289,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR21",
+        "label": "Rear IDC 21",
+        "x": 300,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR22",
+        "label": "Rear IDC 22",
+        "x": 311,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR23",
+        "label": "Rear IDC 23",
+        "x": 322,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "REAR24",
+        "label": "Rear IDC 24",
+        "x": 333,
+        "y": 18,
+        "media": "ethernet",
+        "face": "rear"
       }
     ],
-    "rackSize": 1
+    "rackSize": 1,
+    "subcategory": "Patching",
+    "accent": "#52647e"
   },
   "server": {
-    "label": "Rack server",
-    "group": "Rack",
+    "label": "PowerEdge-style server (2U)",
+    "group": "Rack equipment",
     "w": 372,
     "h": 80,
     "shape": "server",
     "ports": [
       {
         "id": "ETH1",
-        "label": "ETH1",
-        "x": 80,
-        "y": 12,
-        "media": "ethernet"
+        "label": "LAN 1",
+        "x": 113,
+        "y": 64,
+        "media": "ethernet",
+        "face": "rear"
       },
       {
         "id": "ETH2",
-        "label": "ETH2",
-        "x": 91,
-        "y": 12,
-        "media": "ethernet"
+        "label": "LAN 2",
+        "x": 129,
+        "y": 64,
+        "media": "ethernet",
+        "face": "rear"
       },
       {
         "id": "ETH3",
-        "label": "ETH3",
-        "x": 102,
-        "y": 12,
-        "media": "ethernet"
+        "label": "LAN 3",
+        "x": 145,
+        "y": 64,
+        "media": "ethernet",
+        "face": "rear"
       },
       {
         "id": "ETH4",
-        "label": "ETH4",
-        "x": 113,
-        "y": 12,
-        "media": "ethernet"
+        "label": "LAN 4",
+        "x": 161,
+        "y": 64,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "IDRAC",
+        "label": "iDRAC management",
+        "x": 29,
+        "y": 64,
+        "media": "ethernet",
+        "face": "rear"
+      },
+      {
+        "id": "USB1",
+        "label": "Rear USB 3.0",
+        "x": 88,
+        "y": 58,
+        "media": "usb",
+        "face": "rear"
+      },
+      {
+        "id": "USB2",
+        "label": "Rear USB 3.0",
+        "x": 88,
+        "y": 69,
+        "media": "usb",
+        "face": "rear"
+      },
+      {
+        "id": "VGA",
+        "label": "VGA",
+        "x": 64,
+        "y": 64,
+        "media": "video",
+        "face": "rear"
       },
       {
         "id": "POWER",
-        "label": "POWER",
-        "x": 350,
-        "y": 30,
-        "media": "power"
+        "label": "PSU 1 · AC",
+        "x": 234,
+        "y": 59,
+        "media": "power",
+        "face": "rear"
+      },
+      {
+        "id": "POWER2",
+        "label": "PSU 2 · AC",
+        "x": 302,
+        "y": 59,
+        "media": "power",
+        "face": "rear"
       }
     ],
-    "rackSize": 2
+    "rackSize": 2,
+    "subcategory": "Compute",
+    "accent": "#52647e",
+    "art": {
+      "src": "/static/diagram-hardware/server-front.webp?v=20261205-art",
+      "width": 2172,
+      "height": 724,
+      "box": [
+        5,
+        161,
+        2164,
+        403
+      ],
+      "view": "front",
+      "contain": true
+    }
   },
   "ups": {
     "label": "UPS",
-    "group": "Rack",
+    "group": "Rack equipment",
     "w": 372,
     "h": 120,
     "shape": "ups",
@@ -1203,23 +1639,27 @@
       {
         "id": "POWER1",
         "label": "POWER1",
-        "x": 80,
-        "y": 12,
-        "media": "power"
+        "x": 320,
+        "y": 105,
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "POWER2",
         "label": "POWER2",
-        "x": 91,
-        "y": 12,
-        "media": "power"
+        "x": 347,
+        "y": 105,
+        "media": "power",
+        "face": "rear"
       }
     ],
-    "rackSize": 3
+    "rackSize": 3,
+    "subcategory": "Power",
+    "accent": "#52647e"
   },
   "pdu": {
     "label": "Power distribution",
-    "group": "Rack",
+    "group": "Rack equipment",
     "w": 372,
     "h": 40,
     "shape": "pdu",
@@ -1227,61 +1667,71 @@
       {
         "id": "POWER1",
         "label": "POWER1",
-        "x": 80,
-        "y": 12,
-        "media": "power"
+        "x": 68,
+        "y": 20,
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "POWER2",
         "label": "POWER2",
-        "x": 91,
-        "y": 12,
-        "media": "power"
+        "x": 106,
+        "y": 20,
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "POWER3",
         "label": "POWER3",
-        "x": 102,
-        "y": 12,
-        "media": "power"
+        "x": 144,
+        "y": 20,
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "POWER4",
         "label": "POWER4",
-        "x": 113,
-        "y": 12,
-        "media": "power"
+        "x": 182,
+        "y": 20,
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "POWER5",
         "label": "POWER5",
-        "x": 124,
-        "y": 12,
-        "media": "power"
+        "x": 220,
+        "y": 20,
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "POWER6",
         "label": "POWER6",
-        "x": 135,
-        "y": 12,
-        "media": "power"
+        "x": 258,
+        "y": 20,
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "POWER7",
         "label": "POWER7",
-        "x": 146,
-        "y": 12,
-        "media": "power"
+        "x": 296,
+        "y": 20,
+        "media": "power",
+        "face": "rear"
       },
       {
         "id": "POWER8",
         "label": "POWER8",
-        "x": 157,
-        "y": 12,
-        "media": "power"
+        "x": 334,
+        "y": 20,
+        "media": "power",
+        "face": "rear"
       }
     ],
-    "rackSize": 1
+    "rackSize": 1,
+    "subcategory": "Power",
+    "accent": "#52647e"
   },
   "cloud": {
     "label": "Cloud / Internet",
@@ -1304,7 +1754,9 @@
         "y": 55,
         "media": "ethernet"
       }
-    ]
+    ],
+    "subcategory": "Connections",
+    "accent": "#0891b2"
   },
   "firewall": {
     "label": "Firewall",
@@ -1327,7 +1779,9 @@
         "y": 55,
         "media": "ethernet"
       }
-    ]
+    ],
+    "subcategory": "Security & services",
+    "accent": "#0891b2"
   },
   "access_point": {
     "label": "Wireless access point",
@@ -1350,7 +1804,9 @@
         "y": 55,
         "media": "ethernet"
       }
-    ]
+    ],
+    "subcategory": "Endpoints",
+    "accent": "#0891b2"
   },
   "computer": {
     "label": "Workstation",
@@ -1373,7 +1829,9 @@
         "y": 55,
         "media": "ethernet"
       }
-    ]
+    ],
+    "subcategory": "Endpoints",
+    "accent": "#0891b2"
   },
   "network_server": {
     "label": "Server / host",
@@ -1396,7 +1854,9 @@
         "y": 55,
         "media": "ethernet"
       }
-    ]
+    ],
+    "subcategory": "Endpoints",
+    "accent": "#0891b2"
   },
   "motherboard": {
     "label": "Full ATX motherboard",
@@ -1408,124 +1868,312 @@
       {
         "id": "ATX24",
         "label": "ATX24",
-        "x": 460,
-        "y": 220,
+        "x": 468,
+        "y": 196,
         "media": "power"
       },
       {
         "id": "CPU8",
         "label": "CPU8",
-        "x": 35,
-        "y": 25,
+        "x": 96,
+        "y": 14,
         "media": "power"
       },
       {
         "id": "SATA1",
         "label": "SATA1",
-        "x": 460,
-        "y": 395,
+        "x": 451,
+        "y": 438,
         "media": "sata"
       },
       {
         "id": "SATA2",
         "label": "SATA2",
-        "x": 460,
-        "y": 425,
+        "x": 474,
+        "y": 438,
         "media": "sata"
       },
       {
         "id": "FAN1",
         "label": "FAN1",
-        "x": 320,
-        "y": 45,
+        "x": 314,
+        "y": 15,
         "media": "power"
       },
       {
         "id": "FAN2",
         "label": "FAN2",
-        "x": 35,
-        "y": 570,
+        "x": 143,
+        "y": 594,
         "media": "power"
       },
       {
         "id": "USB",
         "label": "USB",
-        "x": 260,
-        "y": 580,
+        "x": 268,
+        "y": 594,
         "media": "usb"
+      },
+      {
+        "id": "IO_DP",
+        "label": "Rear DisplayPort",
+        "x": 25,
+        "y": 88,
+        "media": "video",
+        "direction": "left"
+      },
+      {
+        "id": "IO_HDMI",
+        "label": "Rear HDMI",
+        "x": 25,
+        "y": 133,
+        "media": "video",
+        "direction": "left"
+      },
+      {
+        "id": "IO_USB1",
+        "label": "Rear USB 2.0",
+        "x": 23,
+        "y": 169,
+        "media": "usb",
+        "direction": "left"
+      },
+      {
+        "id": "IO_USB2",
+        "label": "Rear USB 2.0",
+        "x": 23,
+        "y": 189,
+        "media": "usb",
+        "direction": "left"
+      },
+      {
+        "id": "IO_USBC",
+        "label": "Rear USB-C",
+        "x": 23,
+        "y": 263,
+        "media": "usb",
+        "direction": "left"
+      },
+      {
+        "id": "IO_LAN",
+        "label": "Rear Ethernet",
+        "x": 24,
+        "y": 300,
+        "media": "ethernet",
+        "direction": "left"
+      },
+      {
+        "id": "IO_USB3",
+        "label": "Rear USB 3.0",
+        "x": 23,
+        "y": 215,
+        "media": "usb",
+        "direction": "left"
+      },
+      {
+        "id": "IO_AUDIO1",
+        "label": "Line out",
+        "x": 18,
+        "y": 359,
+        "media": "audio",
+        "direction": "left"
+      },
+      {
+        "id": "IO_AUDIO2",
+        "label": "Microphone",
+        "x": 18,
+        "y": 335,
+        "media": "audio",
+        "direction": "left"
+      },
+      {
+        "id": "IO_AUDIO3",
+        "label": "Line in",
+        "x": 18,
+        "y": 383,
+        "media": "audio",
+        "direction": "left"
+      },
+      {
+        "id": "IO_USB4",
+        "label": "Rear USB 3.0",
+        "x": 23,
+        "y": 235,
+        "media": "usb",
+        "direction": "left"
+      },
+      {
+        "id": "SATA3",
+        "label": "SATA 3",
+        "x": 451,
+        "y": 479,
+        "media": "sata",
+        "direction": "right"
+      },
+      {
+        "id": "SATA4",
+        "label": "SATA 4",
+        "x": 474,
+        "y": 479,
+        "media": "sata",
+        "direction": "right"
+      },
+      {
+        "id": "SATA5",
+        "label": "SATA 5",
+        "x": 451,
+        "y": 521,
+        "media": "sata",
+        "direction": "right"
+      },
+      {
+        "id": "SATA6",
+        "label": "SATA 6",
+        "x": 474,
+        "y": 521,
+        "media": "sata",
+        "direction": "right"
       }
     ],
     "mounts": [
       {
         "id": "cpu",
-        "x": 195,
-        "y": 135,
+        "x": 188,
+        "y": 157,
         "kind": "cpu"
       },
       {
         "id": "ram1",
-        "x": 350,
-        "y": 100,
+        "x": 354,
+        "y": 55,
         "kind": "ram"
       },
       {
         "id": "ram2",
-        "x": 385,
-        "y": 100,
+        "x": 381,
+        "y": 55,
         "kind": "ram"
       },
       {
         "id": "pcie",
-        "x": 70,
-        "y": 425,
+        "x": 20,
+        "y": 319,
         "kind": "gpu"
       },
       {
         "id": "m2",
-        "x": 170,
-        "y": 335,
+        "x": 160,
+        "y": 342,
         "kind": "m2"
+      },
+      {
+        "id": "ram3",
+        "kind": "ram",
+        "x": 328,
+        "y": 55
+      },
+      {
+        "id": "ram4",
+        "kind": "ram",
+        "x": 409,
+        "y": 55
       }
-    ]
+    ],
+    "subcategory": "Mainboard & processor",
+    "accent": "#15846c",
+    "art": {
+      "src": "/static/diagram-hardware/motherboard.webp?v=20261205-art",
+      "width": 1122,
+      "height": 1402,
+      "box": [
+        14,
+        12,
+        1097,
+        1375
+      ]
+    }
   },
   "cpu": {
     "label": "CPU",
     "group": "Computer hardware",
-    "w": 100,
-    "h": 100,
+    "w": 86,
+    "h": 86,
     "shape": "cpu",
-    "ports": []
+    "ports": [],
+    "subcategory": "Mainboard & processor",
+    "accent": "#15846c"
   },
   "ram": {
     "label": "RAM module",
     "group": "Computer hardware",
-    "w": 24,
-    "h": 210,
+    "w": 16,
+    "h": 270,
     "shape": "ram",
-    "ports": []
+    "ports": [],
+    "subcategory": "Memory & expansion",
+    "accent": "#15846c"
   },
   "gpu": {
     "label": "Graphics card / GPU",
     "group": "Computer hardware",
-    "w": 280,
-    "h": 80,
+    "w": 300,
+    "h": 102,
     "shape": "gpu",
     "ports": [
       {
         "id": "PCIe8",
         "label": "PCIe8",
-        "x": 240,
-        "y": 0,
-        "media": "power"
+        "x": 285,
+        "y": 6.3,
+        "media": "power",
+        "direction": "up"
       },
       {
         "id": "VIDEO",
-        "label": "VIDEO",
-        "x": 0,
-        "y": 40,
-        "media": "video"
+        "label": "HDMI",
+        "x": 19.5,
+        "y": 21.6,
+        "media": "video",
+        "direction": "left"
+      },
+      {
+        "id": "DP1",
+        "label": "DisplayPort 1",
+        "x": 19.5,
+        "y": 41.1,
+        "media": "video",
+        "direction": "left"
+      },
+      {
+        "id": "DP2",
+        "label": "DisplayPort 2",
+        "x": 19.5,
+        "y": 59.6,
+        "media": "video",
+        "direction": "left"
+      },
+      {
+        "id": "DP3",
+        "label": "DisplayPort 3",
+        "x": 19.5,
+        "y": 78.5,
+        "media": "video",
+        "direction": "left"
       }
-    ]
+    ],
+    "subcategory": "Memory & expansion",
+    "accent": "#15846c",
+    "art": {
+      "src": "/static/diagram-hardware/gpu.webp?v=20261205-art",
+      "width": 2172,
+      "height": 724,
+      "box": [
+        35,
+        10,
+        2107,
+        712
+      ]
+    }
   },
   "hdd": {
     "label": "Hard drive",
@@ -1548,7 +2196,9 @@
         "y": 180,
         "media": "power"
       }
-    ]
+    ],
+    "subcategory": "Storage",
+    "accent": "#15846c"
   },
   "ssd": {
     "label": "2.5 inch SSD",
@@ -1571,7 +2221,9 @@
         "y": 150,
         "media": "power"
       }
-    ]
+    ],
+    "subcategory": "Storage",
+    "accent": "#15846c"
   },
   "m2": {
     "label": "M.2 SSD",
@@ -1579,44 +2231,101 @@
     "w": 120,
     "h": 32,
     "shape": "m2",
-    "ports": []
+    "ports": [],
+    "subcategory": "Storage",
+    "accent": "#15846c"
   },
   "psu": {
     "label": "Power supply / PSU",
     "group": "Computer hardware",
-    "w": 210,
-    "h": 120,
+    "w": 260,
+    "h": 145,
     "shape": "psu",
     "ports": [
       {
         "id": "ATX24",
-        "label": "ATX24",
-        "x": 210,
-        "y": 20,
-        "media": "power"
+        "label": "ATX motherboard · 24 pin",
+        "x": 88,
+        "y": 47,
+        "media": "power",
+        "direction": "down",
+        "contacts": 24,
+        "columns": 12
       },
       {
         "id": "CPU8",
-        "label": "CPU8",
-        "x": 210,
-        "y": 45,
-        "media": "power"
+        "label": "CPU · 8 pin",
+        "x": 208,
+        "y": 47,
+        "media": "power",
+        "direction": "down",
+        "contacts": 8,
+        "columns": 4
       },
       {
         "id": "PCIe8",
-        "label": "PCIe8",
-        "x": 210,
-        "y": 70,
-        "media": "power"
+        "label": "PCIe · 8 pin",
+        "x": 49,
+        "y": 105,
+        "media": "power",
+        "direction": "down",
+        "contacts": 8,
+        "columns": 4
+      },
+      {
+        "id": "PCIe8_2",
+        "label": "PCIe 2 · 8 pin",
+        "x": 95,
+        "y": 105,
+        "media": "power",
+        "direction": "down",
+        "contacts": 8,
+        "columns": 4
       },
       {
         "id": "SATA",
-        "label": "SATA",
-        "x": 210,
-        "y": 100,
-        "media": "power"
+        "label": "SATA / peripheral",
+        "x": 157,
+        "y": 105,
+        "media": "power",
+        "direction": "down",
+        "contacts": 6,
+        "columns": 3
+      },
+      {
+        "id": "SATA2",
+        "label": "SATA / peripheral 2",
+        "x": 193,
+        "y": 105,
+        "media": "power",
+        "direction": "down",
+        "contacts": 6,
+        "columns": 3
+      },
+      {
+        "id": "SATA3",
+        "label": "SATA / peripheral 3",
+        "x": 229,
+        "y": 105,
+        "media": "power",
+        "direction": "down",
+        "contacts": 6,
+        "columns": 3
       }
-    ]
+    ],
+    "subcategory": "Power & cooling",
+    "accent": "#15846c",
+    "art": {
+      "src": "/static/diagram-hardware/psu-panel.webp?v=20261205-art",
+      "width": 1656,
+      "height": 950,
+      "box": [
+        21,
+        25,
+        1614,
+        898
+      ]
+    }
   },
   "fan": {
     "label": "Cooling fan",
@@ -1632,6 +2341,1583 @@
         "y": 50,
         "media": "power"
       }
+    ],
+    "subcategory": "Power & cooling",
+    "accent": "#15846c"
+  },
+  "py_input": {
+    "label": "name = input(\"Name?\")",
+    "group": "Programming",
+    "subcategory": "Input & output",
+    "accent": "#7357c7",
+    "shape": "program",
+    "block": "stack",
+    "w": 240,
+    "h": 74,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 74,
+        "media": "signal"
+      }
     ]
+  },
+  "py_if": {
+    "label": "if condition:",
+    "group": "Programming",
+    "subcategory": "Control flow",
+    "accent": "#8c5e0c",
+    "shape": "program",
+    "block": "control",
+    "w": 240,
+    "h": 150,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 150,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_while": {
+    "label": "while condition:",
+    "group": "Programming",
+    "subcategory": "Control flow",
+    "accent": "#8c5e0c",
+    "shape": "program",
+    "block": "control",
+    "w": 240,
+    "h": 150,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 150,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_else": {
+    "label": "else:",
+    "group": "Programming",
+    "subcategory": "Control flow",
+    "accent": "#8c5e0c",
+    "shape": "program",
+    "block": "control",
+    "w": 240,
+    "h": 150,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 150,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_break": {
+    "label": "break",
+    "group": "Programming",
+    "subcategory": "Control flow",
+    "accent": "#8c5e0c",
+    "shape": "program",
+    "block": "stack",
+    "w": 240,
+    "h": 74,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 74,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_return": {
+    "label": "return result",
+    "group": "Programming",
+    "subcategory": "Functions",
+    "accent": "#ae4da5",
+    "shape": "program",
+    "block": "stack",
+    "w": 240,
+    "h": 74,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 74,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_call": {
+    "label": "greet(name)",
+    "group": "Programming",
+    "subcategory": "Functions",
+    "accent": "#ae4da5",
+    "shape": "program",
+    "block": "stack",
+    "w": 240,
+    "h": 74,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 74,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_list": {
+    "label": "items = [1, 2, 3]",
+    "group": "Programming",
+    "subcategory": "Variables & data",
+    "accent": "#a64b1a",
+    "shape": "program",
+    "block": "stack",
+    "w": 240,
+    "h": 74,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 74,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_change": {
+    "label": "score += 1",
+    "group": "Programming",
+    "subcategory": "Variables & data",
+    "accent": "#a64b1a",
+    "shape": "program",
+    "block": "stack",
+    "w": 240,
+    "h": 74,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 74,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_math": {
+    "label": "a + b",
+    "group": "Programming",
+    "subcategory": "Operators",
+    "accent": "#287843",
+    "shape": "program",
+    "block": "reporter",
+    "w": 180,
+    "h": 56,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 56,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_compare": {
+    "label": "a == b",
+    "group": "Programming",
+    "subcategory": "Operators",
+    "accent": "#287843",
+    "shape": "program",
+    "block": "boolean",
+    "w": 180,
+    "h": 56,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 56,
+        "media": "signal"
+      }
+    ]
+  },
+  "py_logic": {
+    "label": "condition and other",
+    "group": "Programming",
+    "subcategory": "Operators",
+    "accent": "#287843",
+    "shape": "program",
+    "block": "boolean",
+    "w": 250,
+    "h": 56,
+    "ports": [
+      {
+        "id": "in",
+        "label": "previous",
+        "x": 40,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "next",
+        "x": 40,
+        "y": 56,
+        "media": "signal"
+      }
+    ]
+  },
+  "ue_begin_play": {
+    "label": "Event BeginPlay",
+    "group": "Blueprint",
+    "subcategory": "Events & flow",
+    "accent": "#933d42",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [],
+    "outputs": [
+      "Then"
+    ],
+    "inputTypes": [],
+    "outputTypes": [
+      "exec"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/events-in-unreal-engine"
+  },
+  "ue_tick": {
+    "label": "Event Tick",
+    "group": "Blueprint",
+    "subcategory": "Events & flow",
+    "accent": "#933d42",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [],
+    "outputs": [
+      "Then",
+      "Delta Seconds"
+    ],
+    "inputTypes": [],
+    "outputTypes": [
+      "exec",
+      "float"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/events-in-unreal-engine"
+  },
+  "ue_branch": {
+    "label": "Branch",
+    "group": "Blueprint",
+    "subcategory": "Events & flow",
+    "accent": "#626b79",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Execute",
+      "Condition"
+    ],
+    "outputs": [
+      "True",
+      "False"
+    ],
+    "inputTypes": [
+      "exec",
+      "bool"
+    ],
+    "outputTypes": [
+      "exec",
+      "exec"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/flow-control-in-unreal-engine"
+  },
+  "ue_sequence": {
+    "label": "Sequence",
+    "group": "Blueprint",
+    "subcategory": "Events & flow",
+    "accent": "#626b79",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Execute"
+    ],
+    "outputs": [
+      "Then 0",
+      "Then 1"
+    ],
+    "inputTypes": [
+      "exec"
+    ],
+    "outputTypes": [
+      "exec",
+      "exec"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/flow-control-in-unreal-engine"
+  },
+  "ue_delay": {
+    "label": "Delay",
+    "group": "Blueprint",
+    "subcategory": "Events & flow",
+    "accent": "#37688f",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Execute",
+      "Duration"
+    ],
+    "outputs": [
+      "Completed"
+    ],
+    "inputTypes": [
+      "exec",
+      "float"
+    ],
+    "outputTypes": [
+      "exec"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/flow-control-in-unreal-engine"
+  },
+  "ue_player": {
+    "label": "Get Player Character",
+    "group": "Blueprint",
+    "subcategory": "Player & input",
+    "accent": "#397755",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Player Index"
+    ],
+    "outputs": [
+      "Return Value"
+    ],
+    "inputTypes": [
+      "int"
+    ],
+    "outputTypes": [
+      "object"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/unreal-engine/BlueprintAPI/Game/GetPlayerCharacter?lang=en-US"
+  },
+  "ue_controller": {
+    "label": "Get Player Controller",
+    "group": "Blueprint",
+    "subcategory": "Player & input",
+    "accent": "#397755",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Player Index"
+    ],
+    "outputs": [
+      "Return Value"
+    ],
+    "inputTypes": [
+      "int"
+    ],
+    "outputTypes": [
+      "object"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/enhanced-input-in-unreal-engine"
+  },
+  "ue_input": {
+    "label": "Enhanced Input Action",
+    "group": "Blueprint",
+    "subcategory": "Player & input",
+    "accent": "#933d42",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [],
+    "outputs": [
+      "Triggered",
+      "Started",
+      "Ongoing",
+      "Canceled",
+      "Completed",
+      "Action Value",
+      "Elapsed Seconds",
+      "Triggered Seconds",
+      "Input Action"
+    ],
+    "inputTypes": [],
+    "outputTypes": [
+      "exec",
+      "exec",
+      "exec",
+      "exec",
+      "exec",
+      "data",
+      "float",
+      "float",
+      "object"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/enhanced-input-in-unreal-engine"
+  },
+  "ue_move": {
+    "label": "Add Movement Input",
+    "group": "Blueprint",
+    "subcategory": "Movement",
+    "accent": "#37688f",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Execute",
+      "Target",
+      "World Direction",
+      "Scale Value",
+      "Force"
+    ],
+    "outputs": [
+      "Then"
+    ],
+    "inputTypes": [
+      "exec",
+      "object",
+      "vector",
+      "float",
+      "bool"
+    ],
+    "outputTypes": [
+      "exec"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/unreal-engine/coder-03-configure-character-movement-with-cplusplus-in-unreal-engine?lang=en-US"
+  },
+  "ue_jump": {
+    "label": "Jump",
+    "group": "Blueprint",
+    "subcategory": "Movement",
+    "accent": "#37688f",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Execute",
+      "Target"
+    ],
+    "outputs": [
+      "Then"
+    ],
+    "inputTypes": [
+      "exec",
+      "object"
+    ],
+    "outputTypes": [
+      "exec"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/BlueprintAPI/Character/Jump"
+  },
+  "ue_stop_jump": {
+    "label": "Stop Jumping",
+    "group": "Blueprint",
+    "subcategory": "Movement",
+    "accent": "#37688f",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Execute",
+      "Target"
+    ],
+    "outputs": [
+      "Then"
+    ],
+    "inputTypes": [
+      "exec",
+      "object"
+    ],
+    "outputTypes": [
+      "exec"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/unreal-engine/coder-03-configure-character-movement-with-cplusplus-in-unreal-engine?lang=en-US"
+  },
+  "ue_launch": {
+    "label": "Launch Character",
+    "group": "Blueprint",
+    "subcategory": "Movement",
+    "accent": "#37688f",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Execute",
+      "Target",
+      "Launch Velocity",
+      "XYOverride",
+      "ZOverride"
+    ],
+    "outputs": [
+      "Then"
+    ],
+    "inputTypes": [
+      "exec",
+      "object",
+      "vector",
+      "bool",
+      "bool"
+    ],
+    "outputTypes": [
+      "exec"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/unreal-engine/coder-03-configure-character-movement-with-cplusplus-in-unreal-engine?lang=en-US"
+  },
+  "ue_overlap": {
+    "label": "On Component Begin Overlap",
+    "group": "Blueprint",
+    "subcategory": "Collision & traces",
+    "accent": "#933d42",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [],
+    "outputs": [
+      "Then",
+      "Overlapped Component",
+      "Other Actor",
+      "Other Comp",
+      "Other Body Index",
+      "From Sweep",
+      "Sweep Result"
+    ],
+    "inputTypes": [],
+    "outputTypes": [
+      "exec",
+      "object",
+      "object",
+      "object",
+      "int",
+      "bool",
+      "data"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-input-on-an-actor-in-unreal-engine"
+  },
+  "ue_end_overlap": {
+    "label": "On Component End Overlap",
+    "group": "Blueprint",
+    "subcategory": "Collision & traces",
+    "accent": "#933d42",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [],
+    "outputs": [
+      "Then",
+      "Overlapped Component",
+      "Other Actor",
+      "Other Comp",
+      "Other Body Index"
+    ],
+    "inputTypes": [],
+    "outputTypes": [
+      "exec",
+      "object",
+      "object",
+      "object",
+      "int"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/traces-in-unreal-engine---overview"
+  },
+  "ue_trace": {
+    "label": "Line Trace By Channel",
+    "group": "Blueprint",
+    "subcategory": "Collision & traces",
+    "accent": "#37688f",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Execute",
+      "Start",
+      "End",
+      "Trace Channel",
+      "Trace Complex",
+      "Actors to Ignore",
+      "Draw Debug Type",
+      "Ignore Self"
+    ],
+    "outputs": [
+      "Then",
+      "Out Hit",
+      "Return Value"
+    ],
+    "inputTypes": [
+      "exec",
+      "vector",
+      "vector",
+      "data",
+      "bool",
+      "object",
+      "data",
+      "bool"
+    ],
+    "outputTypes": [
+      "exec",
+      "data",
+      "bool"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/traces-in-unreal-engine---overview"
+  },
+  "ue_location": {
+    "label": "Get Actor Location",
+    "group": "Blueprint",
+    "subcategory": "Transforms & math",
+    "accent": "#397755",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Target"
+    ],
+    "outputs": [
+      "Return Value"
+    ],
+    "inputTypes": [
+      "object"
+    ],
+    "outputTypes": [
+      "vector"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/BlueprintAPI/Transformation/GetActorLocation"
+  },
+  "ue_vector": {
+    "label": "Make Vector",
+    "group": "Blueprint",
+    "subcategory": "Transforms & math",
+    "accent": "#397755",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "X",
+      "Y",
+      "Z"
+    ],
+    "outputs": [
+      "Return Value"
+    ],
+    "inputTypes": [
+      "float",
+      "float",
+      "float"
+    ],
+    "outputTypes": [
+      "vector"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/BlueprintAPI/Transformation/GetActorLocation"
+  },
+  "ue_print": {
+    "label": "Print String",
+    "group": "Blueprint",
+    "subcategory": "Debug & utilities",
+    "accent": "#37688f",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Execute",
+      "In String",
+      "Print to Screen",
+      "Print to Log",
+      "Text Color",
+      "Duration"
+    ],
+    "outputs": [
+      "Then"
+    ],
+    "inputTypes": [
+      "exec",
+      "string",
+      "bool",
+      "bool",
+      "data",
+      "float"
+    ],
+    "outputTypes": [
+      "exec"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/BlueprintAPI/Development/PrintString"
+  },
+  "ue_texture": {
+    "label": "TextureSample",
+    "group": "Blueprint",
+    "subcategory": "Materials / textures",
+    "accent": "#466e6d",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "UVs"
+    ],
+    "outputs": [
+      "RGB",
+      "R",
+      "G",
+      "B",
+      "A",
+      "RGBA"
+    ],
+    "inputTypes": [
+      "vector"
+    ],
+    "outputTypes": [
+      "vector",
+      "float",
+      "float",
+      "float",
+      "float",
+      "data"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-material-expressions-reference"
+  },
+  "ue_texcoord": {
+    "label": "TextureCoordinate",
+    "group": "Blueprint",
+    "subcategory": "Materials / textures",
+    "accent": "#466e6d",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [],
+    "outputs": [
+      "UV"
+    ],
+    "inputTypes": [],
+    "outputTypes": [
+      "vector"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-material-expressions-reference"
+  },
+  "ue_scalar": {
+    "label": "ScalarParameter",
+    "group": "Blueprint",
+    "subcategory": "Materials / parameters",
+    "accent": "#466e6d",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [],
+    "outputs": [
+      "Value"
+    ],
+    "inputTypes": [],
+    "outputTypes": [
+      "float"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-material-expressions-reference"
+  },
+  "ue_vector_param": {
+    "label": "VectorParameter",
+    "group": "Blueprint",
+    "subcategory": "Materials / parameters",
+    "accent": "#466e6d",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [],
+    "outputs": [
+      "RGB",
+      "R",
+      "G",
+      "B",
+      "A"
+    ],
+    "inputTypes": [],
+    "outputTypes": [
+      "vector",
+      "float",
+      "float",
+      "float",
+      "float"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-material-expressions-reference"
+  },
+  "ue_multiply": {
+    "label": "Multiply",
+    "group": "Blueprint",
+    "subcategory": "Materials / math",
+    "accent": "#466e6d",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "A",
+      "B"
+    ],
+    "outputs": [
+      "Result"
+    ],
+    "inputTypes": [
+      "data",
+      "data"
+    ],
+    "outputTypes": [
+      "data"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-material-expressions-reference"
+  },
+  "ue_lerp": {
+    "label": "LinearInterpolate",
+    "group": "Blueprint",
+    "subcategory": "Materials / math",
+    "accent": "#466e6d",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "A",
+      "B",
+      "Alpha"
+    ],
+    "outputs": [
+      "Result"
+    ],
+    "inputTypes": [
+      "data",
+      "data",
+      "float"
+    ],
+    "outputTypes": [
+      "data"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-material-expressions-reference"
+  },
+  "ue_material": {
+    "label": "Material Output",
+    "group": "Blueprint",
+    "subcategory": "Materials / output",
+    "accent": "#466e6d",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Base Color",
+      "Metallic",
+      "Specular",
+      "Roughness",
+      "Anisotropy",
+      "Emissive Color",
+      "Normal",
+      "Tangent",
+      "World Position Offset",
+      "Ambient Occlusion"
+    ],
+    "outputs": [],
+    "inputTypes": [
+      "vector",
+      "float",
+      "float",
+      "float",
+      "float",
+      "vector",
+      "vector",
+      "vector",
+      "vector",
+      "float"
+    ],
+    "outputTypes": [],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-material-expressions-reference"
+  },
+  "ue_land_coords": {
+    "label": "LandscapeLayerCoords",
+    "group": "Blueprint",
+    "subcategory": "Landscape",
+    "accent": "#787044",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [],
+    "outputs": [
+      "UV"
+    ],
+    "inputTypes": [],
+    "outputTypes": [
+      "vector"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/landscape-material-expressions-in-unreal-engine"
+  },
+  "ue_land_blend": {
+    "label": "LandscapeLayerBlend",
+    "group": "Blueprint",
+    "subcategory": "Landscape",
+    "accent": "#787044",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Layer Grass",
+      "Layer Rock"
+    ],
+    "outputs": [
+      "Result"
+    ],
+    "inputTypes": [
+      "data",
+      "data"
+    ],
+    "outputTypes": [
+      "data"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/landscape-material-expressions-in-unreal-engine"
+  },
+  "ue_land_switch": {
+    "label": "LandscapeLayerSwitch",
+    "group": "Blueprint",
+    "subcategory": "Landscape",
+    "accent": "#787044",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Layer Used",
+      "Layer Not Used"
+    ],
+    "outputs": [
+      "Output"
+    ],
+    "inputTypes": [
+      "data",
+      "data"
+    ],
+    "outputTypes": [
+      "data"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/landscape-material-expressions-in-unreal-engine"
+  },
+  "ue_land_weight": {
+    "label": "LandscapeLayerWeight",
+    "group": "Blueprint",
+    "subcategory": "Landscape",
+    "accent": "#787044",
+    "shape": "blueprint",
+    "w": 320,
+    "h": 170,
+    "ports": [],
+    "inputs": [
+      "Base",
+      "Layer"
+    ],
+    "outputs": [
+      "Output"
+    ],
+    "inputTypes": [
+      "data",
+      "data"
+    ],
+    "outputTypes": [
+      "data"
+    ],
+    "reference": "https://dev.epicgames.com/documentation/en-us/unreal-engine/landscape-material-expressions-in-unreal-engine"
+  },
+  "network_switch": {
+    "label": "Switch (logical)",
+    "group": "Networking",
+    "subcategory": "Routing & switching",
+    "shape": "network_logic",
+    "icon": "switch",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_router": {
+    "label": "Router (logical)",
+    "group": "Networking",
+    "subcategory": "Routing & switching",
+    "shape": "network_logic",
+    "icon": "router",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_l3_switch": {
+    "label": "Layer 3 switch",
+    "group": "Networking",
+    "subcategory": "Routing & switching",
+    "shape": "network_logic",
+    "icon": "l3",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_bridge": {
+    "label": "Bridge",
+    "group": "Networking",
+    "subcategory": "Routing & switching",
+    "shape": "network_logic",
+    "icon": "bridge",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_hub": {
+    "label": "Hub",
+    "group": "Networking",
+    "subcategory": "Routing & switching",
+    "shape": "network_logic",
+    "icon": "hub",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_vpn": {
+    "label": "VPN gateway",
+    "group": "Networking",
+    "subcategory": "Security & services",
+    "shape": "network_logic",
+    "icon": "vpn",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_balancer": {
+    "label": "Load balancer",
+    "group": "Networking",
+    "subcategory": "Security & services",
+    "shape": "network_logic",
+    "icon": "balance",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_dns": {
+    "label": "DNS server",
+    "group": "Networking",
+    "subcategory": "Security & services",
+    "shape": "network_logic",
+    "icon": "dns",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_subnet": {
+    "label": "Subnet",
+    "group": "Networking",
+    "subcategory": "Network groups",
+    "shape": "network_logic",
+    "icon": "subnet",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_vlan": {
+    "label": "VLAN",
+    "group": "Networking",
+    "subcategory": "Network groups",
+    "shape": "network_logic",
+    "icon": "vlan",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_storage": {
+    "label": "Network storage / NAS",
+    "group": "Networking",
+    "subcategory": "Endpoints",
+    "shape": "network_logic",
+    "icon": "storage",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "network_printer": {
+    "label": "Network printer",
+    "group": "Networking",
+    "subcategory": "Endpoints",
+    "shape": "network_logic",
+    "icon": "printer",
+    "w": 160,
+    "h": 110,
+    "accent": "#138caa",
+    "ports": [
+      {
+        "id": "in",
+        "label": "North",
+        "x": 80,
+        "y": 0,
+        "media": "signal"
+      },
+      {
+        "id": "out",
+        "label": "South",
+        "x": 80,
+        "y": 110,
+        "media": "signal"
+      },
+      {
+        "id": "left",
+        "label": "West",
+        "x": 0,
+        "y": 55,
+        "media": "signal"
+      },
+      {
+        "id": "right",
+        "label": "East",
+        "x": 160,
+        "y": 55,
+        "media": "signal"
+      }
+    ]
+  },
+  "fence": {
+    "label": "Fence / group",
+    "group": "Text",
+    "subcategory": "Grouping",
+    "shape": "fence",
+    "w": 480,
+    "h": 320,
+    "accent": "#487eaa",
+    "ports": []
   }
 }

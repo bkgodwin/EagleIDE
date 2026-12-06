@@ -17,7 +17,7 @@ from flask import jsonify, request
 CATALOG = json.loads((Path(__file__).parent / 'static' / 'diagram-catalog.json').read_text(encoding='utf-8'))
 MAX_BYTES = 192_000
 MAX_NODES, MAX_WIRES = 150, 240
-ENDS = {'none', 'dot', 'arrow', 'square', 'rj45', 'fiber', 'usb', 'sata', 'power'}
+ENDS = {'none', 'dot', 'arrow', 'square', 'rj45', 'fiber', 'usb', 'sata', 'power', 'atx', 'fan', 'hdmi'}
 
 
 def empty():
@@ -50,8 +50,8 @@ def color(value):
 
 def ports(node):
     kind = CATALOG[node['kind']]
-    if node['kind'] == 'blueprint':
-        return [{'id': side + str(i), 'x': 0 if side == 'in' else 260, 'y': 55 + i * 26,
+    if CATALOG[node['kind']].get('shape') == 'blueprint':
+        return [{'id': side + str(i), 'x': 0 if side == 'in' else kind['w'], 'y': 55 + i * 26,
                  'label': label, 'media': 'signal'}
                 for side, key in [('in', 'inputs'), ('out', 'outputs')] for i, label in enumerate(node[key])]
     return kind['ports']
@@ -59,10 +59,12 @@ def ports(node):
 
 def size(node):
     spec = CATALOG[node['kind']]
+    if node['kind'] == 'fence':
+        return node.get('fenceWidth', 480), node.get('fenceHeight', 320)
     if node['kind'] == 'rack':
         return 460, node['rackUnits'] * 40 + 88
-    if node['kind'] == 'blueprint':
-        return 260, max(100, 65 + max(len(node['inputs']), len(node['outputs'])) * 26)
+    if CATALOG[node['kind']].get('shape') == 'blueprint':
+        return spec['w'], max(100, 65 + max(len(node['inputs']), len(node['outputs'])) * 26)
     return spec['w'], spec['h']
 
 
@@ -80,8 +82,18 @@ def validate(raw):
         node = {'id': identifier(source.get('id')), 'kind': source['kind'],
                 'x': number(source.get('x'), 0, 6000), 'y': number(source.get('y'), 0, 4000),
                 'label': text(source.get('label', ''), 500), 'color': color(source.get('color', '#2563eb')),
-                'textColor': color(source.get('textColor', '#edf4fb' if source['kind'] in ('rack', 'blueprint', 'firewall', 'network_server') else '#15334a')),
-                'fontSize': number(source.get('fontSize', 16), 10, 36)}
+                'textColor': color(source.get('textColor', '#edf4fb' if CATALOG[source['kind']].get('shape') in ('blueprint', 'program') or source['kind'] in ('rack', 'firewall', 'network_server') else '#15334a')),
+                'fontSize': number(source.get('fontSize', 16), 10, 96)}
+        if node['kind'] == 'rack' or CATALOG[node['kind']].get('rackSize'):
+            node['view'] = source.get('view', 'rear' if node['kind'] in ('server', 'ups', 'pdu') else 'front')
+            if node['view'] not in ('front', 'rear'):
+                raise ValueError('Choose the equipment front or back view')
+        if node['kind'] == 'fence':
+            node['fenceWidth'] = number(source.get('fenceWidth', 480), 120, 3000)
+            node['fenceHeight'] = number(source.get('fenceHeight', 320), 80, 2000)
+        for key, limit in [('labelOffsetX', 2000), ('labelOffsetY', 2000), ('labelRotation', 180)]:
+            if key in source:
+                node[key] = number(source[key], -limit, limit)
         if node['id'] in by_id:
             raise ValueError('Duplicate diagram element')
         if node['kind'] == 'rack':
@@ -89,9 +101,9 @@ def validate(raw):
             if type(units) is not int or units not in (12, 16, 24, 42):
                 raise ValueError('Choose a 12, 16, 24 or 42 U rack')
             node['rackUnits'] = units
-        if node['kind'] == 'blueprint':
+        if CATALOG[node['kind']].get('shape') == 'blueprint':
             for key in ('inputs', 'outputs'):
-                values = source.get(key, ['Execute'] if key == 'inputs' else ['Then'])
+                values = source.get(key, CATALOG[node['kind']].get(key, ['Execute'] if key == 'inputs' else ['Then']))
                 if not isinstance(values, list) or len(values) > 16:
                     raise ValueError('Blueprints support up to 16 inputs and outputs per side')
                 node[key] = [text(v, 60) for v in values]
@@ -164,6 +176,12 @@ def validate(raw):
             raise ValueError('Invalid wire route')
         if wire['width'] not in range(1, 9):
             raise ValueError('Choose a line weight from 1 to 8')
+        for key, low, high in [
+            ('fontSize', 10, 96), ('labelOffsetX', -2000, 2000),
+            ('labelOffsetY', -2000, 2000), ('labelRotation', -180, 180)
+        ]:
+            if key in source:
+                wire[key] = number(source[key], low, high)
         result['wires'].append(wire)
     if len(json.dumps(result, ensure_ascii=False).encode('utf-8')) > MAX_BYTES:
         raise ValueError('Diagram exceeds the 192 KB limit')

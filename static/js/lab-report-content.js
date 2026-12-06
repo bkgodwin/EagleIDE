@@ -163,7 +163,7 @@
     const observedDiagrams=new WeakSet();
     let diagramEditor=null;
     async function drawDiagram(figure){
-      try{await window.LabDiagramModel.ready();if(closed||original!==identity()||!root.contains(figure))return;const json=figure.dataset.diagramJson;if(renderedDiagrams.get(figure)===json)return;figure.innerHTML=window.LabDiagramModel.svg(JSON.parse(json));renderedDiagrams.set(figure,json);delete figure.dataset.diagramError;}
+      try{await window.LabDiagramModel.ready();if(closed||original!==identity()||!root.contains(figure))return;const json=figure.dataset.diagramJson;if(renderedDiagrams.get(figure)===json)return;const value=JSON.parse(json),failed=await window.LabDiagramModel.prepare(value);if(closed||original!==identity()||!root.contains(figure)||figure.dataset.diagramJson!==json)return;figure.innerHTML=window.LabDiagramModel.svg(value);if(failed){figure.dataset.diagramError='true';}else{renderedDiagrams.set(figure,json);delete figure.dataset.diagramError;}}
       catch(e){if(!closed){figure.textContent=e.message;figure.dataset.diagramError='true';}}
     }
     const diagramObserver=!eager&&!livePreview&&typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){diagramObserver.unobserve(entry.target);drawDiagram(entry.target);}},{rootMargin:'120px'}):null;
