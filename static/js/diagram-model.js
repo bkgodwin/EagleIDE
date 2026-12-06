@@ -37,7 +37,7 @@
   const ready = () =>
     catalog
       ? Promise.resolve(catalog)
-      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-blocks', {
+      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-workspace', {
           signal: AbortSignal.timeout(15000)
         })
           .then((r) => {
@@ -250,6 +250,13 @@
     )
       throw Error('Invalid or oversized diagram');
     if (new TextEncoder().encode(JSON.stringify(doc)).length > 192000) throw Error('Diagram exceeds 192 KB');
+    if (
+      doc.pythonDraft !== undefined &&
+      (typeof doc.pythonDraft !== 'string' ||
+        doc.pythonDraft.length > 64000 ||
+        /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(doc.pythonDraft))
+    )
+      throw Error('Invalid Python draft');
     const seen = new Set();
     for (const n of doc.nodes) {
       if (
@@ -317,7 +324,12 @@
         )
       )
         throw Error('Invalid Blueprint pins');
-      if (n.kind === 'rack' && ![12, 16, 24, 42].includes(n.rackUnits)) throw Error('Invalid rack size');
+      if (n.kind === 'rack') {
+        if (!Number.isInteger(n.rackUnits) || n.rackUnits < 1 || n.rackUnits > 60)
+          throw Error('Choose a rack height from 1 to 60 U');
+        for (const key of ['rackTop', 'rackBottom'])
+          if (n[key] !== undefined && typeof n[key] !== 'boolean') throw Error('Invalid rack support');
+      }
     }
     for (const n of doc.nodes) if (isProgram(n)) P.migrate(n, catalog);
     P.validate(doc, catalog);
@@ -696,7 +708,24 @@
     if (catalog[k].group === 'Computer hardware')
       return components.render(n, catalog[k], { rect, circle, line, label, screw });
     if (k === 'rack') {
-      out += rect(0, 0, w, h, dark, '#738594', 9) + rect(29, 33, 402, h - 66, '#101b28', '#0b1420', 2);
+      out +=
+        rect(0, 28, 29, h - 56, dark, '#738594', 5) +
+        rect(431, 28, 29, h - 56, dark, '#738594', 5) +
+        rect(29, 36, 402, h - 72, '#101b28', '#0b1420', 2);
+      if (n.rackTop !== false)
+        out +=
+          '<g data-rack-support="top">' +
+          rect(0, 0, w, 36, dark, '#738594', 8) +
+          screw(10, 10) +
+          screw(450, 10) +
+          '</g>';
+      if (n.rackBottom !== false)
+        out +=
+          '<g data-rack-support="bottom">' +
+          rect(0, h - 36, w, 36, dark, '#738594', 8) +
+          screw(10, h - 10) +
+          screw(450, h - 10) +
+          '</g>';
       out += rect(29, 36, 15, h - 72, silver, '#607180', 1) + rect(416, 36, 15, h - 72, silver, '#607180', 1);
       for (let i = 0; i < n.rackUnits; i++) {
         const y = 44 + i * 40;
@@ -709,20 +738,11 @@
             rect(420, y + dy - 2, 7, 4, '#162330', '#566675', 0.4);
         out += line(44, y, 416, y, '#4b5e70', 0.5);
       }
-      out += Array.from({ length: 22 }, (_, i) =>
-        rect(57 + i * 16, h - 25, 9, 3, '#101b28', '#101b28', 1)
-      ).join('');
-      return (
-        out +
-        [
-          [10, 10],
-          [450, 10],
-          [10, h - 10],
-          [450, h - 10]
-        ]
-          .map(([x, y]) => screw(x, y))
-          .join('')
-      );
+      if (n.rackBottom !== false)
+        out += Array.from({ length: 22 }, (_, i) =>
+          rect(57 + i * 16, h - 25, 9, 3, '#101b28', '#101b28', 1)
+        ).join('');
+      return out;
     }
     if (catalog[k].rackSize) {
       out +=
@@ -1454,10 +1474,13 @@
   }
   function programArtwork(n) {
     const g = P.size(n) || size(n);
-    let out = rect(0, 0, g.w, g.h, n.color, '#55768d', 8) + rect(0, 0, g.w, 38, n.color, '#55768d', 8);
+    let out =
+      rect(0, 0, g.w, g.h, '#c6d9e5', '#6b8da3', 12) +
+      rect(0, 0, g.w, 38, n.color, '#6b8da3', 10) +
+      rect(0, 38, 5, g.h - 50, n.color, 'none', 2);
     if (g.body)
       out +=
-        rect(g.body.x, g.body.y, g.body.w, g.body.h, '#f0f7fc', '#9ab7ca', 5) +
+        rect(g.body.x, g.body.y, g.body.w, g.body.h, '#aebfcd', '#8aa2b4', 9) +
         label(g.body.x + 12, g.body.y + g.body.h - 10, 'Drop statements here', '#111', 10);
     for (const row of g.rows || []) {
       out += label(12, row.y + 24, row.field.label, '#111', 11);
@@ -1472,7 +1495,7 @@
             .flatMap((line) => line.match(new RegExp('.{1,' + columns + '}', 'gu')) || ['']),
           count = Math.max(1, Math.floor((row.h - 14) / 16));
         out +=
-          rect(96, row.y + 4, g.w - 108, row.h - 10, '#ffffff', '#aac3d3', 4) +
+          rect(96, row.y + 4, g.w - 108, row.h - 10, '#d8e5ed', '#a0b7c6', 7) +
           `<g data-program-value=""><title>${esc(value)}</title>${lines
             .slice(0, count)
             .map((line, i) =>

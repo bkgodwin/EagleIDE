@@ -1,6 +1,8 @@
 import copy
 import tempfile
 import types
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -114,6 +116,52 @@ class DiagramTests(unittest.TestCase):
 
 
 class PersonalDiagramTests(unittest.TestCase):
+    def test_parser_admission_is_bounded_and_released(self):
+        entered=[threading.Event(),threading.Event()];release=threading.Event();lock=threading.Lock();count=0
+        def parse(*args):
+            nonlocal count
+            with lock:index=count;count+=1
+            entered[index].set()
+            release.wait(3)
+            return {'valid':True,'nodes':[],'source':''}
+        def request_parse():
+            with self.app.test_client() as client:
+                return client.post('/api/lab-diagrams/python/parse',headers=self.headers,json={'source':'print(1)'}).status_code
+        with patch('lab_diagrams.parse_program',side_effect=parse),ThreadPoolExecutor(max_workers=2) as pool:
+            jobs=[pool.submit(request_parse) for _ in range(2)]
+            try:
+                self.assertTrue(all(event.wait(2) for event in entered))
+                self.assertEqual(request_parse(),429)
+            finally:release.set()
+            self.assertEqual([job.result() for job in jobs],[200,200])
+        self.assertEqual(request_parse(),200)
+
+    def test_parse_is_private_rate_bounded_and_does_not_execute_source(self):
+        url='/api/lab-diagrams/python/parse'
+        self.assertEqual(self.client.post(url,json={'source':'print(1)'}).status_code,401)
+        target=Path(self.temp.name)/'parse-must-not-write'
+        code=f'open({str(target)!r}, "w").write("not executed")'
+        parsed=self.client.post(url,headers=self.headers,json={'source':code})
+        self.assertEqual(parsed.status_code,200,parsed.json)
+        self.assertTrue(parsed.json['data']['valid']);self.assertFalse(target.exists())
+        self.assertEqual(parsed.headers['Cache-Control'],'private, no-store')
+        self.assertTrue(any(n['kind']=='py_call' for n in parsed.json['data']['nodes']))
+        for _ in range(29):self.assertEqual(self.client.post(url,headers=self.headers,json={'source':'print(1)'}).status_code,200)
+        self.assertEqual(self.client.post(url,headers=self.headers,json={'source':'print(1)'}).status_code,429)
+        self.assertEqual(self.client.post(url,headers={'X-User-Token':'other'},json={'source':'print(1)'}).status_code,200)
+
+    def test_source_drafts_and_adjustable_rack_supports_roundtrip_with_existing_quotas(self):
+        rack=node('rack',rackUnits=27,rackTop=False,rackBottom=True)
+        document=dict(version=1,nodes=[rack],wires=[],pythonDraft='if True:\n')
+        saved=validate(document)
+        self.assertEqual(saved['pythonDraft'],document['pythonDraft'])
+        self.assertFalse(saved['nodes'][0]['rackTop']);self.assertEqual(saved['nodes'][0]['rackUnits'],27)
+        for key,value in [('rackUnits',61),('rackUnits',1.5),('rackTop','yes'),('rackBottom',0)]:
+            bad=copy.deepcopy(document);bad['nodes'][0][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):validate(bad)
+        document['pythonDraft']='x'*64001
+        with self.assertRaises(ValueError):validate(document)
+
     def test_python_syntax_preview_is_authenticated_bounded_and_never_executes(self):
         url='/api/lab-diagrams/python/check'
         self.assertEqual(self.client.post(url,json={'source':'print(1)'}).status_code,401)

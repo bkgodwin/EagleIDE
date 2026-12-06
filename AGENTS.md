@@ -358,8 +358,8 @@ the initial bootstrap supplies a class if account restoration has not yet done s
 Reject report opens after their class, server workspace or account changes.
 
 Lab diagrams are validated version 1 JSON documents, never uploaded SVG/HTML.
-Python block source is generated as text and runs only after an explicit handoff
-to the existing IDE and its normal restricted runner.
+Python block source is generated as text and runs through the existing restricted
+runner, either in the diagram shell or after an explicit handoff to the IDE.
 `static/diagram-catalog.json` defines symbol sizes, physical ports, rack heights
 and motherboard sockets for both Python validation and browser geometry. Catalog
 `shape: blueprint` entries share editable dynamic pins and sizes, including the
@@ -406,18 +406,50 @@ are bounded strings (96 fields, 2048 characters each), at most 16 arguments and 
 nesting levels; existing diagram byte/node/wire limits still apply. Reject cycles,
 foreign parents, duplicate expression slots and expressions in name-only fields.
 `diagram_python.py` mirrors these bounds and validates syntax with AST/compile;
-`POST /api/lab-diagrams/python/check` requires a current student/teacher token,
-never runs code, and returns no stored account data. Load the pure program and
+`POST /api/lab-diagrams/python/check` and `/python/parse` require a current
+student/teacher token, never run code, and return no stored account data. Both
+share two global parser slots, a bounded per-account rate window and transport,
+source/AST limits. `diagram_python_import.py` maps valid ASTs to structured blocks
+with advanced source fallbacks. Token-based indentation conversion preserves string
+contents. Syntax/limit failures must retain the last valid graph and typed draft. Load the pure program and
 routing modules before `diagram-model.js`; load `diagram-program-ui.js` before
-the editor. New inline controls live in `features/diagram-program.css`.
+the editor; load `diagram-code-workspace.js` before the program UI. New inline
+controls live in `features/diagram-program.css`.
 
 `diagram-program-ui.js` supplies direct parameter boxes, nested expression choice,
-argument/advanced options, buffered undoable edits and a live source viewer. Body
-containers grow with their children; a move carries descendants. Compiler output
+argument/advanced options, follow-up suggestions and buffered undoable edits. Body
+containers grow with their children; a move carries descendants. Dragging floats
+blocks without attaching them until release, with body/parameter target previews.
+Coalesce pointer rendering with animation frames; autosave must use the committed
+pre-drag document, never a floating preview. Adding blocks, expressions or follow-ups
+must not reframe the camera. Only explicit navigation changes the viewport. Compiler output
 orders module imports, classes, functions, then procedural statements. Method
 parameters automatically include self/cls where appropriate. Common blocks supply
 Python punctuation; advanced statement/expression/custom-suite blocks cover syntax
-outside the structured palette. Retain explicitly customized legacy block source.
+outside the structured palette. Generated indentation uses tabs. Retain explicitly
+customized legacy block source. Rack heights accept integral 1–60 U values;
+`rackTop`/`rackBottom` independently hide the horizontal supports (absent means on).
+Resizing preserves bottom-numbered equipment slots and rejects truncation.
+
+`diagram-code-workspace.js` owns an editable CodeMirror instance using the account's
+IDE syntax palette plus a bounded text-only Shell. `pythonDraft` is additive bounded
+source data in the version 1 document. Keep invalid/in-progress text and the last
+valid graph, reject stale/aborted parses, and preserve non-code elements/wires when
+merging parsed blocks. Separate draft-commit and parse timers so autosave cannot
+cancel source-to-block synchronization. Keep a local over-quota draft visible and
+block closing until it fits; do not silently replace it with older source.
+Valid parsed source is cached only in this editor/account instance. Typed code
+retains its formatting until a block edit regenerates it. IDE exports normalize
+indentation tokens to tabs without changing multiline string contents.
+
+Diagram and notebook runs share `runInlineCode` admission in app-core.js, the existing
+Socket.IO connection and runner limits. Track `activeRunSource` independently as
+`diagram` or `notebook`, so neither view can send input to or stop the other's run.
+Diagram output is batched to animation frames and capped at 128000 characters;
+decode split input markers/CRLF and let the worker echo stdin exactly once.
+Stop the owned run on diagram disposal, release observers/listeners/timers, and
+recheck account identity across parse/export awaits. No new execution route,
+execution socket or server-side eval/exec is used for diagram parsing.
 
 Open in IDE saves a diagram-named Home .py file through the existing file APIs and
 `EagleIDE.getContext().createDiagramPython`; reuse identical source or choose a
@@ -425,7 +457,8 @@ numbered copy rather than overwrite a different file. Preserve current IDE work,
 normal quotas/path/auth policy, and account guards across every await. Hide and
 restore report/console layers while keeping their PVE iframe mounted; never use
 the normal navigation button that disconnects the server. Return to blocks saves
-IDE edits and restores the diagram; IDE edits do not reverse-compile into blocks.
+IDE edits and restores the diagram; full IDE edits stay in the file, while typing
+in the diagram source pane updates blocks when valid.
 The teacher Eagle Lab class rule `diagram_code_only` limits the palette and hides
 unneeded diagram tools, without deleting non-code elements from existing work.
 Class members read it through the protected diagram-settings route; only the
@@ -485,9 +518,13 @@ existing EAGLE_LAB_PYTHON/PLAYWRIGHT_MODULE/BROWSER/SCREENSHOT_DIR settings. Set
 EAGLE_LAB_TEST_ENGINE=webkit for simulated iPad input; physical iPads remain a
 separate deployment check. `tests/diagram_python_browser_checks.mjs` uses the same
 fixture/settings to verify class focus, inline/nested parameters, expanding bodies,
-live Python, Home file collision preservation, real Python execution, and returning
+editable Python/OOP, stale/invalid draft protection, Run/Stop/stdin, native snapping,
+adjustable rack supports, Home file collision preservation, and returning
 to blocks with the same server iframe. `tests/test_lab_diagrams.py` additionally
-checks structured graph bounds and authenticated syntax-only checking.
+checks structured graph/draft bounds, authenticated parsing and request admission.
+`tests/test_diagram_python.py` roundtrips representative Python ASTs through the
+browser compiler and checks tab/string preservation; `diagram_workspace.test.js`
+covers snapping, follow-ups and every stdin marker/CRLF split.
 `tests/lab_diagram_refinement_browser_checks.mjs` uses the same isolated fixture
 and environment settings to verify the palette, native Chromium touch grip drag,
 automatic wiring, zoom/middle-button pan, large signed placements, PNG alpha/bounds,

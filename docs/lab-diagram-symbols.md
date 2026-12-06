@@ -30,13 +30,20 @@ beside a value. Moving a container carries its descendants; pull a child away to
 detach it. Basic is the default palette; Advanced adds OOP, built-ins, exceptions,
 imports, decorators, and custom Python statement/expression/body blocks.
 
-Show Python and Code viewer display the generated source live. Open in IDE checks
-syntax without execution, saves a diagram-named Home `.py` file through ordinary
+Show Python and Code viewer contain an editable source pane with the account's IDE
+syntax colors and a bounded Shell. Valid typed Python updates blocks; incomplete
+or invalid text stays saved with the last valid graph. Run/Stop and stdin use the
+existing IDE execution connection and restrictions. Follow-up buttons insert related
+blocks beside or inside their parent, as appropriate. The expression chooser is
+grouped and color coded. Adding blocks leaves the camera in place; dragging shows a
+snap preview and attaches on release.
+
+Open in IDE checks syntax without execution, saves a diagram-named Home `.py` file through ordinary
 workspace APIs, and opens the existing IDE. Different existing contents receive
 a numbered copy. Only the normal IDE runner executes Python. Return to blocks
 restores the same report/server connection; IDE edits stay in the Python file.
 Module output orders imports, classes, functions, then procedural statements.
-Common block punctuation and indentation are generated. Values still use quoted
+Common block punctuation and tab indentation are generated. Values still use quoted
 strings, `True`/`False`, numbers, bracketed lists and typed variable names. Rare
 syntax can be entered in Advanced custom blocks. The class owner can enable
 Python-only diagrams in Eagle Lab settings; existing non-code elements are retained.
@@ -60,6 +67,9 @@ panel with exactly two rows of twelve ATX24 contacts. The motherboard socket and
 component mounts use the shared catalog coordinates. There are no raster assets
 or image-loading dependencies.
 
+Rack height is adjustable from 1 to 60 U. Properties can independently hide the
+top and bottom horizontal supports. Existing equipment remains in its numbered
+bottom U slot and cannot be truncated when shortening the rack.
 Rack equipment has front/back views, with power connections only on the back.
 The rack-wide selector switches mounted equipment together. Wires persist when
 their ports are on the hidden side. The server has eight horizontal front drive
