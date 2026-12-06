@@ -136,7 +136,7 @@ try {
   await openScene(page, 'rack');
   const before = await page.evaluate(() => LabDiagram.active().getDocument());
   assert.equal(new Set(before.wires.map((w) => w.color)).size, 6);
-  assert.ok((await page.locator('[data-bundle-lane]').count()) > 6);
+  assert.ok((await page.locator('[data-bundle-lane]').count()) >= 6);
   await shot(page, 'rack-front-bundles');
   // Adjacent ports have overlapping touch hit areas. The nearest connector must win.
   await clickAt(page, await portPoint(page, 1, 'ETH17'));

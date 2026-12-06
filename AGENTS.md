@@ -170,6 +170,7 @@ Required runtime components:
 |       |-- lab-report-editor.js Teacher report sections, image attachments, and live preview
 |       |-- diagram-components.js Native vector PC components and calibrated connector layouts
 |       |-- diagram-rack.js       Shared rack/equipment chassis, EIA mount alignment and physical jack artwork
+|       |-- diagram-cables.js     Solid/striped cable identities and bounded self-contained SVG strokes
 |       |-- diagram-model.js     Shared safe SVG artwork, ports, rack/socket geometry, and physical snapping
 |       |-- diagram-editor.js    Lazy fullscreen diagram canvas, personal menu, autosave and device recovery
 |       |-- lab-manual.js        Local searchable Linux/PVE/networking/hosting reference
@@ -379,11 +380,23 @@ along their physical orientation; endpoint angles skip duplicate route points.
 Routes turn outside connected plugs, including facing-away sockets, with rounded
 cable bends. `diagram-routing.js` sends mounted cables through shared exterior
 rack side rails, avoids intervening symbols on ordinary automatic routes, and
-splits partially overlapping collinear paths into thicker counted bundles. Manual
-bends remain authoritative. Bundles use separated per-cable color lanes and a
-count badge; short breakout segments retain their individual wire strokes. New
-rack cables alternate colors unless Properties overrides the color. Preserve
-legacy colors and validate the optional boolean `wire.autoColor` in both runtimes.
+splits partially overlapping collinear paths into compact counted bundles. Manual
+bends remain authoritative. `bundleLayout()` offsets every strand, packs it closely,
+and caps bundle width at 12 drawing units; never paint a background jacket or drop
+members. Source routes/bends are unchanged. Selecting a cable highlights its full
+route above other wires. Resolve overlapping bundle hit areas by geometric distance.
+Limit display expansion to 1024 shared partitions, 128 relevant partitions/points
+per wire and 16000 display points; highly fragmented paths retain their original
+geometry instead of expanding the SVG. Upper switch rows exit upward, lower rows
+downward, using catalog `direction` values.
+Load `diagram-cables.js` before the model in both lazy paths. New rack cables cycle
+through six solids, then all 28 unordered pairs from those colors plus white and
+black, then repeat. White/black are absent from automatic solids. Preserve saved
+styles and manual overrides. Optional `wire.pattern` (solid/striped), `color2` (hex)
+and `autoColor` (boolean) are validated in both runtimes. Widths are .5, .75, 1, 1.5
+and integers 2-8; new wires default to 1. Every wire has a slight black outline.
+Stripe dash overlays follow the path; dashed/dotted stripes use render-scoped,
+explicitly bounded user-space masks so exports and horizontal/vertical paths work.
 Bundle taps/keyboard activation cycle individual wires. Drag a segment along its
 perpendicular to move its route while keeping endpoints fixed; automatic collinear
 waypoints are simplified for editing, while explicit manual bends are preserved.
@@ -407,6 +420,15 @@ face; the back has numbered IDC terminations with mirrored physical X positions.
 Do not put oversized bank cutouts behind patch jacks. Keep stable ETH/REAR port IDs.
 Power stays on the back, including UPS/PDU inputs and outputs; distinguish IEC
 inlet pins from output receptacles. The server retains two redundant PSU bays.
+Patch-panel `portLabels` is a bounded optional map of keys "1"-"24" to 32-character
+single-line strings. Reject it on other nodes. It labels both ETHn and mirrored
+REARn without changing endpoint IDs. Draw label controls above port hit circles;
+click/tap/Enter opens the glass label editor, with save/cancel/default-number
+controls. Read-only views cannot edit; Save/Done commits a pending label before
+normal autosave. Escape cancels. Keep all label/server-name text escaped in SVG.
+Connected Ethernet/SFP LEDs are derived from document wires, never live networking.
+The server's ordinary `label` also appears on its front asset plate; truncate only
+the drawing, retaining the complete stored name and SVG title.
 Removing either rack brace opens the backplate; rails and every U guide remain.
 `diagram-components.js` draws all nine PC components as native SVG
 in the same illustrative style as rack equipment. Load it before `diagram-model.js`;
@@ -558,6 +580,12 @@ checks structured graph/draft bounds, authenticated parsing and request admissio
 `tests/test_diagram_python.py` roundtrips representative Python ASTs through the
 browser compiler and checks tab/string preservation; `diagram_workspace.test.js`
 covers snapping, follow-ups and every stdin marker/CRLF split.
+`tests/diagram_cables.test.js` covers the complete style cycle, all 24 strands,
+compact bounds, expansion fallback, stripe masks, labels and escaped server names.
+`tests/diagram_cables_browser_checks.mjs` uses the EAGLE_LAB_* fixture options for a
+fully connected adjacent 24-port panel/switch, native label editing, front/back
+mirroring, manual striped colors/weights, LEDs, server names, real save parity,
+SVG/PNG export and tablet themes in Chromium and WebKit.
 `tests/diagram_rack.test.js` checks rack ratios, screw/rail alignment, port bounds,
 eight-jack banks, even keystone spacing and the common front/rear chassis family.
 `tests/diagram_rack_browser_checks.mjs` uses the existing EAGLE_LAB_* fixture options

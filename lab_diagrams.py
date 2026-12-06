@@ -93,6 +93,18 @@ def validate(raw):
             node['view'] = source.get('view', 'rear' if node['kind'] in ('server', 'ups', 'pdu') else 'front')
             if node['view'] not in ('front', 'rear'):
                 raise ValueError('Choose the equipment front or back view')
+        if 'portLabels' in source:
+            labels = source['portLabels']
+            if node['kind'] != 'patch_panel' or not isinstance(labels, dict) or len(labels) > 24:
+                raise ValueError('Invalid patch panel labels')
+            node['portLabels'] = {}
+            for key, value in labels.items():
+                if not isinstance(key, str) or not re.fullmatch(r'([1-9]|1[0-9]|2[0-4])', key):
+                    raise ValueError('Invalid patch panel port')
+                value = text(value, 32)
+                if any(ord(c) < 32 for c in value):
+                    raise ValueError('Port labels must be a single line')
+                node['portLabels'][key] = value
         if node['kind'] == 'fence':
             node['fenceWidth'] = number(source.get('fenceWidth', 480), 120, 3000)
             node['fenceHeight'] = number(source.get('fenceHeight', 320), 80, 2000)
@@ -189,16 +201,22 @@ def validate(raw):
             raise ValueError('Invalid wire style')
         wire = {'id': wid, 'from': endpoint(source.get('from')), 'to': endpoint(source.get('to')),
                 'bends': [{'x': number(p.get('x'), -COORD_LIMIT, COORD_LIMIT), 'y': number(p.get('y'), -COORD_LIMIT, COORD_LIMIT)} for p in bends if isinstance(p, dict)],
-                'color': color(source.get('color', '#2563eb')), 'width': number(source.get('width', 2), 1, 8),
+                'color': color(source.get('color', '#2563eb')), 'width': number(source.get('width', 2), .5, 8),
                 'dash': dash, 'start': start, 'end': end, 'label': text(source.get('label', ''), 200)}
+        if 'pattern' in source:
+            if source['pattern'] not in ('solid', 'striped'):
+                raise ValueError('Invalid cable pattern')
+            wire['pattern'] = source['pattern']
+        if 'color2' in source:
+            wire['color2'] = color(source['color2'])
         if 'autoColor' in source:
             if type(source['autoColor']) is not bool:
                 raise ValueError('Invalid cable color mode')
             wire['autoColor'] = source['autoColor']
         if len(wire['bends']) != len(bends) or wire['from'] == wire['to']:
             raise ValueError('Invalid wire route')
-        if wire['width'] not in range(1, 9):
-            raise ValueError('Choose a line weight from 1 to 8')
+        if wire['width'] not in (.5, .75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8):
+            raise ValueError('Choose a supported line weight from 0.5 to 8')
         for key, low, high in [
             ('fontSize', 10, 96), ('labelOffsetX', -2000, 2000),
             ('labelOffsetY', -2000, 2000), ('labelRotation', -180, 180)

@@ -11,7 +11,9 @@
   const Routing =
     root.LabDiagramRouting ||
     (typeof module === 'object' && module.exports ? require('./diagram-routing.js') : null);
-  const cableColors = ['#2563eb', '#c07016', '#008779', '#9647bd', '#c24464', '#4f7f2c'];
+  const Cables =
+    root.LabDiagramCables ||
+    (typeof module === 'object' && module.exports ? require('./diagram-cables.js') : null);
   const Rack =
     root.LabDiagramRack ||
     (typeof module === 'object' && module.exports ? require('./diagram-rack.js') : null);
@@ -41,7 +43,7 @@
   const ready = () =>
     catalog
       ? Promise.resolve(catalog)
-      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-rack-proportions', {
+      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-cable-patterns', {
           signal: AbortSignal.timeout(15000)
         })
           .then((r) => {
@@ -151,7 +153,12 @@
                   : 'data'
           }))
         )
-      : catalog[n.kind].ports;
+      : n.kind === 'patch_panel'
+        ? catalog[n.kind].ports.map((p) => {
+            const value = n.portLabels?.[p.id.replace(/\D/g, '')];
+            return value ? { ...p, label: p.label + ' / ' + value } : p;
+          })
+        : catalog[n.kind].ports;
   }
   function make(kind, x = 100, y = 100) {
     if (!catalog[kind]) throw Error('Unknown symbol');
@@ -342,6 +349,23 @@
         )
       )
         throw Error('Invalid Blueprint pins');
+      if (n.portLabels !== undefined) {
+        if (
+          n.kind !== 'patch_panel' ||
+          !n.portLabels ||
+          typeof n.portLabels !== 'object' ||
+          Array.isArray(n.portLabels) ||
+          Object.keys(n.portLabels).length > 24 ||
+          Object.entries(n.portLabels).some(
+            ([k, v]) =>
+              !/^([1-9]|1[0-9]|2[0-4])$/.test(k) ||
+              typeof v !== 'string' ||
+              v.length > 32 ||
+              /[\x00-\x1f]/.test(v)
+          )
+        )
+          throw Error('Invalid patch panel labels');
+      }
       if (n.kind === 'rack') {
         if (!Number.isInteger(n.rackUnits) || n.rackUnits < 1 || n.rackUnits > 60)
           throw Error('Choose a rack height from 1 to 60 U');
@@ -358,7 +382,7 @@
         !/^[\w-]{1,64}$/.test(w.id) ||
         !Array.isArray(w.bends) ||
         w.bends.length > 32 ||
-        ![1, 2, 3, 4, 5, 6, 7, 8].includes(Number(w.width)) ||
+        ![0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8].includes(Number(w.width)) ||
         !/^#[\da-f]{6}$/i.test(w.color) ||
         !['solid', 'dashed', 'dotted'].includes(w.dash) ||
         ![w.start, w.end].every((e) =>
@@ -381,6 +405,10 @@
         w.label.length > 200
       )
         throw Error('Invalid wire');
+      if (w.pattern !== undefined && !['solid', 'striped'].includes(w.pattern))
+        throw Error('Invalid cable pattern');
+      if (w.color2 !== undefined && !/^#[\da-f]{6}$/i.test(w.color2))
+        throw Error('Invalid secondary cable color');
       if (w.autoColor !== undefined && typeof w.autoColor !== 'boolean')
         throw Error('Invalid cable color mode');
       seen.add(w.id);
@@ -581,6 +609,13 @@
     }
     return seen;
   }
+  const rackCable = (doc, w) =>
+    [w.from, w.to].some((e) => e.node && catalog[doc.nodes.find((n) => n.id === e.node)?.kind]?.rackSize);
+  function automaticCable(doc, w) {
+    const list = doc.wires.filter((v) => rackCable(doc, v)),
+      index = list.indexOf(w);
+    return Cables.automatic(index < 0 ? list.length : index);
+  }
   function connect(doc, from, to, style = {}) {
     if (doc.wires.length >= 240) throw Error('This diagram already has 240 wires');
     if (JSON.stringify(from) === JSON.stringify(to)) throw Error('Choose a different endpoint');
@@ -601,7 +636,7 @@
       to: clone(to),
       bends: [],
       color: '#2563eb',
-      width: 2,
+      width: 1,
       dash: 'solid',
       start: 'none',
       end: 'arrow',
@@ -613,7 +648,7 @@
     );
     if (rackCable && (style.autoColor === true || style.color === undefined)) {
       w.autoColor = true;
-      w.color = cableColors[doc.wires.length % cableColors.length];
+      Object.assign(w, automaticCable(doc, w));
     } else if (style.autoColor === true) delete w.autoColor;
     for (const ep of [from, to])
       if (ep.node) {
@@ -726,7 +761,7 @@
     circle(x, y, r, '#c3cbd1', '#566471') + line(x - r * 0.6, y, x + r * 0.6, y, '#43505d', 0.8);
   function hardware(n, scope) {
     if (n.kind === 'rack' || catalog[n.kind].rackSize)
-      return Rack.render(n, catalog, { rect, circle, line, label, screw }, scope);
+      return Rack.render(n, catalog, { rect, circle, line, label, screw, esc }, scope);
     if (catalog[n.kind].group === 'Computer hardware')
       return components.render(n, catalog[n.kind], { rect, circle, line, label, screw });
     return null;
@@ -886,9 +921,9 @@
     }
     return out;
   }
-  function connector(p, n, scope) {
+  function connector(p, n, scope, connected = false) {
     if (catalog[n.kind].rackSize) {
-      const art = Rack.connector(n, p, { rect, circle, line, label });
+      const art = Rack.connector(n, p, { rect, circle, line, label }, connected);
       if (art !== null) return art;
     }
     const x = p.x,
@@ -1093,7 +1128,7 @@
       top: y - font
     };
   }
-  function nodeSVG(n, interactive, scope, unitsPerPixel = 1) {
+  function nodeSVG(n, interactive, scope, unitsPerPixel = 1, connected = new Set()) {
     const s = size(n),
       spec = catalog[n.kind],
       bp = isBlueprint(n),
@@ -1111,9 +1146,11 @@
       .filter((p) => portVisible(n, p) && !n.program)
       .map(
         (p) =>
-          `<g data-port="${esc(p.id)}" data-owner="${esc(n.id)}" ${interactive ? 'tabindex="-1" role="button" aria-label="' + esc((n.label || n.kind) + ' · ' + p.label) + '"' : ''}><title>${esc(p.label)} · ${esc(p.media)}${p.face ? ' · ' + p.face : ''}</title>${connector(p, n, scope)}${bp ? `<text x="${p.x ? s.w - 12 : 12}" y="${p.y + 4}" text-anchor="${p.x ? 'end' : 'start'}" fill="#dbe5ed" font-size="11" font-family="Arial,sans-serif" pointer-events="none">${esc(p.label)}</text>` : ''}${interactive ? `<circle data-port-hit="" cx="${p.x}" cy="${p.y}" r="${12 * unitsPerPixel}" fill="transparent" stroke="transparent"/>` : ''}</g>`
+          `<g data-port="${esc(p.id)}" data-owner="${esc(n.id)}" ${interactive ? 'tabindex="-1" role="button" aria-label="' + esc((n.label || n.kind) + ' · ' + p.label) + '"' : ''}><title>${esc(p.label)} · ${esc(p.media)}${p.face ? ' · ' + p.face : ''}</title>${connector(p, n, scope, connected.has(p.id))}${bp ? `<text x="${p.x ? s.w - 12 : 12}" y="${p.y + 4}" text-anchor="${p.x ? 'end' : 'start'}" fill="#dbe5ed" font-size="11" font-family="Arial,sans-serif" pointer-events="none">${esc(p.label)}</text>` : ''}${interactive ? `<circle data-port-hit="" cx="${p.x}" cy="${p.y}" r="${12 * unitsPerPixel}" fill="transparent" stroke="transparent"/>` : ''}</g>`
       )
-      .join('')}</g>`;
+      .join(
+        ''
+      )}${n.kind === 'patch_panel' ? Rack.labels(n, catalog, { rect, label, esc }, interactive) : ''}</g>`;
   }
   function ending(kind, p, angle, color, width = 2) {
     if (kind === 'none') return '';
@@ -1295,8 +1332,8 @@
       width: textWidth(w.label, font)
     };
   }
-  function wireSVG(doc, w, interactive, scope, unitsPerPixel = 1, endsOnly = false) {
-    const ps = route(doc, w),
+  function wireSVG(doc, w, interactive, scope, unitsPerPixel = 1, endsOnly = false, layout) {
+    const ps = layout?.routes.get(w.id) || route(doc, w),
       a = ps[0],
       b = ps.at(-1),
       angles = wireAngles(ps);
@@ -1311,23 +1348,17 @@
         ? seatedPlug(p, port, n, w.color, scope)
         : ending(marker, p, side === 'from' ? angles.start : angles.end, w.color, w.width);
       return interactive && endsOnly
-        ? `<g data-wire-end="${side}" tabindex="0" role="button" aria-label="Reconnect ${side === 'from' ? 'start' : 'end'}"><title>Tap to reconnect this line end</title>${art}<circle data-wire-end-dot="" cx="${p.x}" cy="${p.y}" r="${5 * unitsPerPixel}" fill="#f8fcff" stroke="#186ba7" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle data-wire-end-hit="" cx="${p.x}" cy="${p.y}" r="${16 * unitsPerPixel}" fill="transparent" stroke="transparent"/></g>`
+        ? `<g data-wire-end="${side}" tabindex="0" role="button" aria-label="Reconnect ${side === 'from' ? 'start' : 'end'}"><title>Tap to reconnect this line end</title><circle data-wire-end-dot="" cx="${p.x}" cy="${p.y}" r="${5 * unitsPerPixel}" fill="#f8fcff" stroke="#186ba7" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle data-wire-end-hit="" cx="${p.x}" cy="${p.y}" r="${16 * unitsPerPixel}" fill="transparent" stroke="transparent"/></g>`
         : `<g pointer-events="none">${art}</g>`;
     };
-    if (endsOnly) return `<g data-wire="${esc(w.id)}">${endMarkup('from')}${endMarkup('to')}</g>`;
+    if (endsOnly)
+      return `<g data-wire="${esc(w.id)}"><g pointer-events="none" data-wire-highlight="">${Cables.stroke(w, ps, roundedPath(ps), scope + 'highlight-' + w.id, Math.max(1.4, Math.min(3, w.width)))}</g>${endMarkup('from')}${endMarkup('to')}</g>`;
     const l = wireLabelLayout(doc, w),
       caption = w.label
         ? `<g ${interactive ? 'data-wire-label="' + esc(w.id) + '"' : ''} transform="rotate(${w.labelRotation || 0} ${l.x} ${l.y})">${interactive ? rect(l.x - 4, l.y - l.font - 3, Math.max(16, l.width + 8), l.font + 12, 'transparent', 'none') : ''}<text x="${l.x}" y="${l.y}" fill="${w.color}" font-size="${l.font}" stroke="#fff" stroke-width="2" paint-order="stroke" font-family="Arial,sans-serif">${esc(w.label)}</text></g>`
         : '';
-    const physical = [w.from, w.to].some(
-        (e) =>
-          e.node &&
-          ports(doc.nodes.find((n) => n.id === e.node)).find((p) => p.id === e.port).media !== 'signal'
-      ),
-      jacket = physical
-        ? `<path d="${roundedPath(ps)}" fill="none" stroke="#173445" stroke-opacity=".55" stroke-width="${w.width + 1.4}" stroke-linejoin="round" stroke-linecap="round" ${w.dash !== 'solid' ? 'stroke-dasharray="' + (w.dash === 'dotted' ? '2 5' : '10 6') + '"' : ''}/>`
-        : '';
-    return `<g data-wire="${esc(w.id)}" ${interactive ? 'tabindex="0" role="button" aria-label="' + esc(w.label || 'Wire') + '"' : ''}>${jacket}<path d="${roundedPath(ps)}" fill="none" stroke="${w.color}" stroke-width="${w.width}" stroke-linejoin="round" stroke-linecap="round" ${w.dash !== 'solid' ? 'stroke-dasharray="' + (w.dash === 'dotted' ? '2 5' : '10 6') + '"' : ''}/>${
+    const width = Math.min(w.width, layout?.widths.get(w.id) || w.width);
+    return `<g data-wire="${esc(w.id)}" ${layout?.widths.has(w.id) ? 'data-bundle-lane="' + w.id + '"' : ''} ${interactive ? 'tabindex="0" role="button" aria-label="' + esc(w.label || 'Wire') + '"' : ''}><g pointer-events="none">${Cables.stroke(w, ps, roundedPath(ps), scope + 'stripe-' + w.id, width)}</g>${
       interactive
         ? ps
             .slice(1)
@@ -1401,34 +1432,21 @@
     }
     return out;
   }
-  function bundleSVG(doc, interactive) {
-    const wires = visibleWires(doc),
-      routes = new Map(wires.map((w) => [w.id, route(doc, w)]));
-    return Routing.bundles(wires, routes)
-      .map((segment) => {
-        const members = segment.ids.map((id) => wires.find((w) => w.id === id)),
-          count = members.length,
-          width = Math.min(56, 8 + count * 4 + Math.max(...members.map((w) => w.width))),
-          length = Math.hypot(segment.b.x - segment.a.x, segment.b.y - segment.a.y),
-          nx = -(segment.b.y - segment.a.y) / length,
-          ny = (segment.b.x - segment.a.x) / length,
-          x = (segment.a.x + segment.b.x) / 2,
-          y = (segment.a.y + segment.b.y) / 2,
-          displayed = members.slice(0, 10),
-          gap = (width - 7) / Math.max(1, displayed.length);
-        if (length < 36) return '';
-        const lead = Math.min(9, length / 8),
-          ux = (segment.b.x - segment.a.x) / length,
-          uy = (segment.b.y - segment.a.y) / length;
-        const lanes = displayed
-          .map((w, i) => {
-            const offset = (i - (displayed.length - 1) / 2) * gap,
-              a = { x: segment.a.x + ux * lead + nx * offset, y: segment.a.y + uy * lead + ny * offset },
-              b = { x: segment.b.x - ux * lead + nx * offset, y: segment.b.y - uy * lead + ny * offset };
-            return `<path data-bundle-lane="${w.id}" d="M${segment.a.x} ${segment.a.y}L${a.x} ${a.y}L${b.x} ${b.y}L${segment.b.x} ${segment.b.y}" fill="none" stroke="${w.color}" stroke-width="${Math.max(2, Math.min(gap - 1, w.width + 1))}" stroke-linecap="round"/>`;
-          })
-          .join('');
-        return `<g data-bundle="${segment.ids.join(',')}" ${interactive ? 'data-wire="' + segment.ids[0] + '" role="button" tabindex="0"' : ''}><title>${count} cables share this path. Tap to cycle cables; drag to move the selected cable.</title><path data-bundle-jacket="" d="M${segment.a.x} ${segment.a.y}L${segment.b.x} ${segment.b.y}" fill="none" stroke="#274452" stroke-width="${width}" stroke-linecap="butt"/>${lanes}${length > 70 ? rect(x - 12, y - 10, 24, 20, '#f6fbff', '#52798f', 8) + label(x, y + 4, count, '#111', 12, 'middle') : ''}</g>`;
+  function bundleSVG(layout, interactive) {
+    const longest = new Map();
+    for (const g of layout.groups) {
+      const key = g.ids.join(','),
+        length = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y),
+        score = length * (Math.abs(g.b.y - g.a.y) > 1 ? 2 : 1);
+      if (score > (longest.get(key)?.score || 0)) longest.set(key, { g, score });
+    }
+    return layout.groups
+      .map((g) => {
+        const length = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y);
+        if (length < 20) return '';
+        const count = g.ids.length,
+          caption = length > 70 && longest.get(g.ids.join(','))?.g === g;
+        return `<g data-bundle="${g.ids.join(',')}" data-bundle-width="${g.width}" ${interactive ? 'data-wire="' + g.ids[0] + '" role="button" tabindex="0"' : ''}><title>${count} cables. Tap to cycle cables; the selected cable is highlighted.</title>${interactive ? `<path d="M${g.a.x} ${g.a.y}L${g.b.x} ${g.b.y}" fill="none" stroke="transparent" stroke-width="${Math.max(16, g.width + 4)}" vector-effect="non-scaling-stroke"/>` : ''}${caption ? label((g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2 + 3, count, '#111', 9, 'middle') : ''}</g>`;
       })
       .join('');
   }
@@ -1450,6 +1468,17 @@
   }
   const editingRoute = (doc, w) => (w.bends.length ? route(doc, w) : Routing.editingPoints(route(doc, w)));
   const wireTools = {
+    bundleAt: (doc, p, radius) => {
+      const wires = visibleWires(doc),
+        routes = new Map(wires.map((w) => [w.id, route(doc, w)]));
+      const hit = Routing.bundles(wires, routes)
+        .map((g) => ({ g, hit: Routing.closestSegment([g.a, g.b], p) }))
+        .filter((v) => v.hit && v.hit.distance <= radius)
+        .sort((a, b) => a.hit.distance - b.hit.distance)[0];
+      return hit?.g.ids
+        .sort((a, b) => wires.findIndex((w) => w.id === a) - wires.findIndex((w) => w.id === b))
+        .join(',');
+    },
     route: editingRoute,
     closestSegment: (doc, w, p) => Routing.closestSegment(editingRoute(doc, w), p),
     moveSegment: (doc, w, index, dx, dy, points = editingRoute(doc, w)) => {
@@ -1458,7 +1487,8 @@
     insertBend: (doc, w, p) => {
       w.bends = Routing.insertBend(route(doc, w), p);
     },
-    autoColor: (doc, w) => cableColors[Math.max(0, doc.wires.indexOf(w)) % cableColors.length]
+    autoColor: (doc, w) => automaticCable(doc, w).color,
+    autoStyle: automaticCable
   };
   function programDepth(n, doc) {
     let depth = 0;
@@ -1489,6 +1519,11 @@
       throw Error('Invalid diagram viewport');
     const scope = 'diagram-render-' + ++renderSerial + '-';
     const step = 20 * Math.max(1, 2 ** Math.ceil(Math.log2(gw / 1400)));
+    const wires = visibleWires(doc),
+      routes = new Map(wires.map((w) => [w.id, route(doc, w)])),
+      layout = Routing.bundleLayout(wires, routes),
+      connected = new Map(doc.nodes.map((n) => [n.id, new Set()]));
+    for (const w of doc.wires) for (const e of [w.from, w.to]) if (e.node) connected.get(e.node)?.add(e.port);
     return readableText(
       `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h}" viewBox="${vb}" role="img" aria-label="Diagram" class="lab-diagram-svg">${grid ? `<defs><pattern id="${scope}grid" width="${step}" height="${step}" patternUnits="userSpaceOnUse"><circle cx="${step / 2}" cy="${step / 2}" r="${step / 20}" fill="#88afc9"/></pattern></defs><rect data-diagram-grid x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="url(#${scope}grid)"/>` : ''}${[
         ...doc.nodes
@@ -1508,10 +1543,10 @@
           const b = bounds({ nodes: [n], wires: [] });
           return b.x + b.w >= gx && b.y + b.h >= gy && b.x <= gx + gw && b.y <= gy + gh;
         })
-        .map((n) => nodeSVG(n, interactive, scope, unitsPerPixel))
-        .join('')}${visibleWires(doc)
-        .map((w) => wireSVG(doc, w, interactive, scope, unitsPerPixel))
-        .join('')}${bundleSVG(doc, interactive)}${
+        .map((n) => nodeSVG(n, interactive, scope, unitsPerPixel, connected.get(n.id)))
+        .join('')}${wires
+        .map((w) => wireSVG(doc, w, interactive, scope, unitsPerPixel, false, layout))
+        .join('')}${bundleSVG(layout, interactive)}${
         interactive && doc.wires.some((w) => w.id === selectedWire)
           ? wireSVG(
               doc,
@@ -1519,7 +1554,8 @@
               true,
               scope,
               unitsPerPixel,
-              true
+              true,
+              layout
             )
           : ''
       }</svg>`

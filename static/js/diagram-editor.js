@@ -126,7 +126,9 @@
       programReading = true;
     let propertyTimer,
       propertyJob = null;
+    let patchEditor = null;
     function commitProperty() {
+      if (patchEditor) commitPatchLabel();
       programUI?.commit();
       clearTimeout(propertyTimer);
       const job = propertyJob;
@@ -137,7 +139,9 @@
       readOnly = !!options.readOnly;
     const style = {
       color: '#2563eb',
-      width: 2,
+      width: 1,
+      pattern: 'solid',
+      color2: '#ffffff',
       dash: 'solid',
       start: 'none',
       end: 'arrow',
@@ -574,7 +578,7 @@
                   );
               } else if (key === 'autoColor') {
                 n.autoColor = value;
-                if (value) n.color = M.wireTools.autoColor(doc, n);
+                if (value) Object.assign(n, M.wireTools.autoStyle(doc, n));
               } else if (key === 'rackUnits') {
                 if (
                   doc.nodes.some(
@@ -599,10 +603,10 @@
                 ].includes(key)
                   ? Number(value)
                   : value;
-              if (key === 'color' && doc.wires.includes(n)) n.autoColor = false;
+              if (['color', 'color2', 'pattern'].includes(key) && doc.wires.includes(n)) n.autoColor = false;
             } else {
               style[key] = key === 'width' ? Number(value) : value;
-              if (key === 'color') style.autoColor = false;
+              if (['color', 'color2', 'pattern'].includes(key)) style.autoColor = false;
             }
           });
           if (refresh) properties();
@@ -748,6 +752,15 @@
         (!n
           ? `<label class="diagram-property-check"><input type="checkbox" data-property="autoColor" ${item.autoColor ? 'checked' : ''}>${w ? 'Automatic cable color' : 'Alternate rack cable colors'}</label>`
           : '');
+      if (!n)
+        inspector.innerHTML +=
+          label(
+            'Cable pattern',
+            `<select data-property="pattern">${['solid', 'striped'].map((v) => `<option value="${v}" ${v === (item.pattern || 'solid') ? 'selected' : ''}>${v === 'solid' ? 'Solid color' : 'Alternating stripes'}</option>`).join('')}</select>`
+          ) +
+          (item.pattern === 'striped'
+            ? label('Second color', prop('color2', item.color2 || '#ffffff', 'color'))
+            : '');
       if (n) {
         if (n.kind === 'rack' || M.catalog()[n.kind].rackSize)
           inspector.innerHTML += `<div class="diagram-view-choice" role="group" aria-label="Equipment view"><button type="button" data-equipment-view="front" aria-pressed="${n.view === 'front'}">Front</button><button type="button" data-equipment-view="rear" aria-pressed="${n.view === 'rear'}">Back</button></div><p>${n.kind === 'rack' ? 'Switch all mounted equipment. ' : ''}Back shows power and rear I/O. Both views share the same wiring.</p>`;
@@ -818,7 +831,7 @@
         inspector.innerHTML +=
           label(
             'Line weight',
-            `<select data-property="width">${[1, 2, 3, 4, 5, 6, 7, 8].map((v) => `<option ${v === item.width ? 'selected' : ''}>${v}</option>`).join('')}</select>`
+            `<select data-property="width">${[0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8].map((v) => `<option ${v === item.width ? 'selected' : ''}>${v}</option>`).join('')}</select>`
           ) +
           label(
             'Line type',
@@ -1025,7 +1038,72 @@
       lastBendTime = performance.now();
       properties();
     }
+    function closePatchLabel() {
+      patchEditor?.el.remove();
+      patchEditor = null;
+    }
+    function commitPatchLabel() {
+      const edit = patchEditor;
+      if (!edit) return;
+      const value = edit.input.value.trim();
+      closePatchLabel();
+      mutate(() => {
+        const n = doc.nodes.find((n) => n.id === edit.owner);
+        n.portLabels ||= {};
+        if (value) n.portLabels[edit.number] = value;
+        else delete n.portLabels[edit.number];
+        if (!Object.keys(n.portLabels).length) delete n.portLabels;
+      });
+    }
+    function editPatchLabel(target) {
+      if (readOnly) return;
+      commitProperty();
+      const owner = target.dataset.owner,
+        number = target.dataset.patchLabel,
+        box = target.getBoundingClientRect(),
+        frame = root.getBoundingClientRect(),
+        n = doc.nodes.find((n) => n.id === owner);
+      tool = 'select';
+      draftWire = null;
+      reconnect = null;
+      autoWiring = false;
+      syncTools();
+      select(owner);
+      const el = document.createElement('form');
+      el.className = 'diagram-port-editor';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-label', 'Edit patch port label');
+      el.style.left = Math.max(8, Math.min(frame.width - 280, box.left - frame.left)) + 'px';
+      el.style.top = Math.max(8, Math.min(frame.height - 180, box.bottom - frame.top + 6)) + 'px';
+      el.innerHTML = `<label>Patch port ${number}<input data-patch-value maxlength="32" aria-label="Port ${number} label" placeholder="${number}"></label><small>Shown on the front and back.</small><div><button type="submit">Save</button><button type="button" data-patch-cancel>Cancel</button><button type="button" data-patch-clear>Use number</button></div>`;
+      const input = el.querySelector('input');
+      input.value = n.portLabels?.[number] || '';
+      patchEditor = { el, input, owner, number };
+      root.append(el);
+      el.onsubmit = (e) => {
+        e.preventDefault();
+        commitPatchLabel();
+        canvas.focus({ preventScroll: true });
+      };
+      el.querySelector('[data-patch-cancel]').onclick = () => {
+        closePatchLabel();
+        canvas.focus({ preventScroll: true });
+      };
+      el.querySelector('[data-patch-clear]').onclick = () => {
+        input.value = '';
+        commitPatchLabel();
+        canvas.focus({ preventScroll: true });
+      };
+      input.focus({ preventScroll: true });
+      input.select();
+    }
     canvas.addEventListener('pointerdown', (event) => {
+      const patch = event.target.closest('[data-patch-label]');
+      if (patch && event.button !== 1) {
+        event.preventDefault();
+        editPatchLabel(patch);
+        return;
+      }
       if (event.target.closest('.diagram-context-tools')) return;
       commitProperty();
       if (event.pointerType === 'mouse' && ![0, 1].includes(event.button)) return;
@@ -1068,6 +1146,7 @@
         wireId = wire?.dataset.wire,
         bundle = event.target.closest('[data-bundle]')?.dataset.bundle;
       if (bundle) {
+        bundle = M.wireTools.bundleAt(doc, p, (16 * view.w) / Math.max(1, canvas.clientWidth)) || bundle;
         const ids = bundle.split(',');
         wireId = ids.includes(selected) ? selected : ids[0];
       }
@@ -1450,7 +1529,7 @@
         readOnly ||
         performance.now() - lastBendTime < 400 ||
         tool !== 'select' ||
-        event.target.closest('[data-port],[data-wire-end],[data-wire-label],[data-bend]')
+        event.target.closest('[data-port],[data-wire-end],[data-wire-label],[data-bend],[data-patch-label]')
       )
         return;
       const owner = event.target.closest('[data-wire]'),
@@ -1495,6 +1574,20 @@
     }
     function key(event) {
       if (disposed) return;
+      if (event.target.closest('.diagram-port-editor')) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          closePatchLabel();
+          canvas.focus({ preventScroll: true });
+        }
+        return;
+      }
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('[data-patch-label]')) {
+        event.preventDefault();
+        editPatchLabel(event.target.closest('[data-patch-label]'));
+        return;
+      }
       if (event.target.closest('.diagram-expression-picker,.diagram-python-view')) return;
       if (event.key === 'Tab') {
         const els = [...root.querySelectorAll('button,input,textarea,select,[tabindex="0"]')].filter(

@@ -73,10 +73,11 @@ test('rack cables alternate colors; explicit and legacy colors survive normaliza
   });
   const svg = M.svg(d);
   assert.ok((svg.match(/data-bundle-lane=/g) || []).length >= 5);
-  const widths = [...svg.matchAll(/data-bundle-jacket=""[^>]*stroke-width="([\d.]+)"/g)].map((m) =>
+  const widths = [...svg.matchAll(/data-bundle-width="([\d.]+)"/g)].map((m) =>
     Number(m[1])
   );
-  assert.ok(widths.some((w) => w >= 30));
+  assert.ok(widths.length && widths.every((w) => w <= 12));
+  assert.doesNotMatch(svg,/data-bundle-jacket/);
   assert.match(svg, /stroke="#ff6633"/);
 });
 
