@@ -357,15 +357,17 @@ Report/folder reads run in parallel with server probes once the class is known;
 the initial bootstrap supplies a class if account restoration has not yet done so.
 Reject report opens after their class, server workspace or account changes.
 
-Lab diagrams are data-only version 1 documents, never uploaded SVG/HTML or executable
-code. `static/diagram-catalog.json` defines symbol sizes, physical ports, rack heights
+Lab diagrams are validated version 1 JSON documents, never uploaded SVG/HTML.
+Python block source is generated as text and runs only after an explicit handoff
+to the existing IDE and its normal restricted runner.
+`static/diagram-catalog.json` defines symbol sizes, physical ports, rack heights
 and motherboard sockets for both Python validation and browser geometry. Catalog
 `shape: blueprint` entries share editable dynamic pins and sizes, including the
 generic node and UE5 presets; never special-case only the `blueprint` kind.
 The nested palette is collapsed initially, with search-expanded categories,
-compact color-coded rows and a touch drag grip. Python-style blocks have stack/body
-position snapping; moving the first block carries its geometrically joined stack.
-These remain diagrams, not executable Python or Unreal assets. Epic documentation
+compact color-coded rows and a touch drag grip. Python blocks appear first with
+Basic (default) and Advanced filters; UE5 nodes remain teaching diagrams rather
+than importable Unreal assets. Epic documentation
 references are recorded on the UE5 catalog entries and in `docs/lab-diagram-symbols.md`.
 Physical rack placement uses numbered bottom U slots, occupancy
 checks and front-port patching, matching Infra Sim's physical workflow without its
@@ -374,7 +376,11 @@ connector accepts one wire. Preserve media-independent flow pin branching, bound
 wire bends and independently styled endpoints. Automatic routes approach ports
 along their physical orientation; endpoint angles skip duplicate route points.
 Routes turn outside connected plugs, including facing-away sockets, with rounded
-cable bends. `diagram-components.js` draws all nine PC components as native SVG
+cable bends. `diagram-routing.js` sends mounted cables through shared exterior
+rack side rails, avoids intervening symbols on ordinary automatic routes, and
+splits partially overlapping collinear paths into thicker counted bundles. Manual
+bends remain authoritative. Bundle taps/keyboard activation cycle individual wires.
+`diagram-components.js` draws all nine PC components as native SVG
 in the same illustrative style as rack equipment. Load it before `diagram-model.js`;
 there are no hardware raster assets or image fetches. Socket artwork must match
 catalog port and mounting coordinates. The head-on PSU ATX24 bank has exactly two
@@ -393,6 +399,38 @@ replace the manually opened state. Python templates cover 3.12 built-ins and
 common language/value/container constructs. `template` provides empty arguments
 and blank slots, never example variable names, prompts or values. Existing saved
 labels are preserved. Reference links distinguish Python docs from Epic docs.
+`diagram-program.js` owns structured program graphs, expanding container/parameter
+layout, legacy-label migration and deterministic source generation. Keep
+`program.parent`/`slot` separate from physical node `parent`/`slot`. Program values
+are bounded strings (96 fields, 2048 characters each), at most 16 arguments and 24
+nesting levels; existing diagram byte/node/wire limits still apply. Reject cycles,
+foreign parents, duplicate expression slots and expressions in name-only fields.
+`diagram_python.py` mirrors these bounds and validates syntax with AST/compile;
+`POST /api/lab-diagrams/python/check` requires a current student/teacher token,
+never runs code, and returns no stored account data. Load the pure program and
+routing modules before `diagram-model.js`; load `diagram-program-ui.js` before
+the editor. New inline controls live in `features/diagram-program.css`.
+
+`diagram-program-ui.js` supplies direct parameter boxes, nested expression choice,
+argument/advanced options, buffered undoable edits and a live source viewer. Body
+containers grow with their children; a move carries descendants. Compiler output
+orders module imports, classes, functions, then procedural statements. Method
+parameters automatically include self/cls where appropriate. Common blocks supply
+Python punctuation; advanced statement/expression/custom-suite blocks cover syntax
+outside the structured palette. Retain explicitly customized legacy block source.
+
+Open in IDE saves a diagram-named Home .py file through the existing file APIs and
+`EagleIDE.getContext().createDiagramPython`; reuse identical source or choose a
+numbered copy rather than overwrite a different file. Preserve current IDE work,
+normal quotas/path/auth policy, and account guards across every await. Hide and
+restore report/console layers while keeping their PVE iframe mounted; never use
+the normal navigation button that disconnects the server. Return to blocks saves
+IDE edits and restores the diagram; IDE edits do not reverse-compile into blocks.
+The teacher Eagle Lab class rule `diagram_code_only` limits the palette and hides
+unneeded diagram tools, without deleting non-code elements from existing work.
+Class members read it through the protected diagram-settings route; only the
+existing class-owner settings route changes it. Omitted values preserve the rule.
+
 The viewport grid fills any pan position without a finite drawing rectangle.
 Interactive rendering omits offscreen symbols; exports always include all content.
 Transparent PNG export uses the shared grid-free SVG and content bounds, capped
@@ -438,14 +476,18 @@ Save a copy. Account deletion and confirmed deleted-account cleanup remove perso
 diagrams while retained assignment evidence follows existing submission rules.
 Session-scoped device recovery lasts seven days; queued writes recheck account
 identity before admission. Back up personal diagrams with the private lab directory.
-Run `node --test tests/diagram_model.test.js` and
+Run `node --test tests/diagram_model.test.js tests/diagram_program.test.js` and
 `python -m unittest tests.test_lab_diagrams -v`. The isolated
 `tests/diagram_components.test.js` checks native artwork, connector layouts, label
 halos, blank Python templates and signed world coordinates. The isolated
 `tests/lab_diagrams_browser_checks.mjs` starts its own `--lab` fixture and uses the
 existing EAGLE_LAB_PYTHON/PLAYWRIGHT_MODULE/BROWSER/SCREENSHOT_DIR settings. Set
 EAGLE_LAB_TEST_ENGINE=webkit for simulated iPad input; physical iPads remain a
-separate deployment check.
+separate deployment check. `tests/diagram_python_browser_checks.mjs` uses the same
+fixture/settings to verify class focus, inline/nested parameters, expanding bodies,
+live Python, Home file collision preservation, real Python execution, and returning
+to blocks with the same server iframe. `tests/test_lab_diagrams.py` additionally
+checks structured graph bounds and authenticated syntax-only checking.
 `tests/lab_diagram_refinement_browser_checks.mjs` uses the same isolated fixture
 and environment settings to verify the palette, native Chromium touch grip drag,
 automatic wiring, zoom/middle-button pan, large signed placements, PNG alpha/bounds,

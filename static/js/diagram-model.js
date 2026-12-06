@@ -5,6 +5,12 @@
   const components =
     root.LabDiagramComponents ||
     (typeof module === 'object' && module.exports ? require('./diagram-components.js') : null);
+  const P =
+    root.LabDiagramProgram ||
+    (typeof module === 'object' && module.exports ? require('./diagram-program.js') : null);
+  const Routing =
+    root.LabDiagramRouting ||
+    (typeof module === 'object' && module.exports ? require('./diagram-routing.js') : null);
   let catalog,
     pending,
     renderSerial = 0;
@@ -31,7 +37,7 @@
   const ready = () =>
     catalog
       ? Promise.resolve(catalog)
-      : (pending ||= fetch('/static/diagram-catalog.json?v=20261205-vectors', {
+      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-blocks', {
           signal: AbortSignal.timeout(15000)
         })
           .then((r) => {
@@ -83,6 +89,7 @@
     return width;
   }
   function size(n) {
+    if (P.size(n)) return P.size(n);
     const c = catalog[n.kind];
     return {
       w:
@@ -140,6 +147,7 @@
       fontSize: isBlueprint({ kind }) || isProgram({ kind }) ? 14 : 16
     };
     n.textColor = '#111111';
+    if (isProgram(n)) P.init(n, catalog);
     if (kind === 'rack') n.rackUnits = 16;
     if (kind === 'rack' || catalog[kind].rackSize) n.view = 'front';
     if (kind === 'fence') {
@@ -311,6 +319,9 @@
         throw Error('Invalid Blueprint pins');
       if (n.kind === 'rack' && ![12, 16, 24, 42].includes(n.rackUnits)) throw Error('Invalid rack size');
     }
+    for (const n of doc.nodes) if (isProgram(n)) P.migrate(n, catalog);
+    P.validate(doc, catalog);
+    P.layout(doc, catalog);
     for (const w of doc.wires) {
       if (
         seen.has(w.id) ||
@@ -470,6 +481,30 @@
     };
   }
   function move(doc, n, x, y) {
+    if (isProgram(n) && n.program) {
+      P.layout(doc, catalog);
+      const snapshot = clone(doc),
+        nested = [n, ...P.descendants(doc, n)],
+        maxX = Math.max(...nested.map((v) => v.x - n.x)),
+        maxY = Math.max(...nested.map((v) => v.y - n.y));
+      try {
+        P.drop(
+          doc,
+          n,
+          Math.max(-COORD_LIMIT, Math.min(COORD_LIMIT - maxX, x)),
+          Math.max(-COORD_LIMIT, Math.min(COORD_LIMIT - maxY, y)),
+          catalog
+        );
+        if (doc.nodes.some((v) => Math.abs(v.x) > COORD_LIMIT || Math.abs(v.y) > COORD_LIMIT))
+          throw Error('Move the container away from the drawing edge first.');
+      } catch (error) {
+        doc.nodes = snapshot.nodes;
+        doc.wires = snapshot.wires;
+        P.layout(doc, catalog);
+        throw error;
+      }
+      return;
+    }
     const following = isProgram(n) ? programFollowers(doc, n) : new Set();
     const previousParent = n.parent;
     const children = [...doc.nodes.filter((v) => v.parent === n.id), ...following];
@@ -550,7 +585,12 @@
     return w;
   }
   function remove(doc, identity) {
-    const doomed = new Set([identity, ...doc.nodes.filter((n) => n.parent === identity).map((n) => n.id)]);
+    const original = doc.nodes.find((n) => n.id === identity);
+    const doomed = new Set([
+      identity,
+      ...doc.nodes.filter((n) => n.parent === identity).map((n) => n.id),
+      ...(original ? [...P.descendants(doc, original)].map((n) => n.id) : [])
+    ]);
     doc.nodes = doc.nodes.filter((n) => !doomed.has(n.id));
     doc.wires = doc.wires.filter(
       (w) => w.id !== identity && !doomed.has(w.from.node) && !doomed.has(w.to.node)
@@ -627,7 +667,12 @@
     }
     const ps = [a, ...(w.bends.length ? w.bends : auto), b];
     // Duplicate points give atan2(0, 0), making vertical arrowheads point right.
-    return ps.filter((p, i) => !i || p.x !== ps[i - 1].x || p.y !== ps[i - 1].y);
+    return Routing.route(
+      doc,
+      w,
+      { point, ports, size, catalog: () => catalog },
+      ps.filter((p, i) => !i || p.x !== ps[i - 1].x || p.y !== ps[i - 1].y)
+    );
   }
   const rect = (x, y, w, h, fill, stroke = '#64748b', rx = 3) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" stroke="${stroke}"/>`;
@@ -876,6 +921,7 @@
         line(0, 35, w, 35, '#0e1b27', 2) +
         label(w - 11, 23, 'ƒ', '#ffffff', 17, 'end')
       );
+    if (isProgram(n) && n.program) return programArtwork(n);
     if (isProgram(n)) {
       const b = catalog[k].block;
       const d =
@@ -1134,7 +1180,9 @@
       fence = n.kind === 'fence',
       text = n.kind === 'text';
     const external = spec.group === 'Computer hardware' || spec.shape === 'network_logic' || spec.rackSize;
-    const lines = n.label.split('\n').slice(0, bp ? 1 : 8);
+    const lines = (n.program ? catalog[n.kind].code?.name || catalog[n.kind].label : n.label)
+      .split('\n')
+      .slice(0, bp || n.program ? 1 : 8);
     const font =
       bp || program
         ? Math.min(
@@ -1142,13 +1190,13 @@
             ((s.w - 32) * n.fontSize) / Math.max(1, textWidth(lines[0], n.fontSize, program))
           )
         : n.fontSize;
-    const x = fence ? 26 : text ? 10 : bp ? 12 : s.w / 2,
-      anchor = bp || fence || text ? 'start' : 'middle';
+    const x = fence ? 26 : text ? 10 : bp || n.program ? 12 : s.w / 2,
+      anchor = bp || fence || text || n.program ? 'start' : 'middle';
     const y = fence
       ? 8
       : text
         ? font + 10
-        : bp || n.kind === 'rack'
+        : bp || n.kind === 'rack' || n.program
           ? 23
           : external
             ? s.h + 20
@@ -1178,13 +1226,13 @@
       l = labelLayout(n);
     const transform = `translate(${n.labelOffsetX || 0} ${n.labelOffsetY || 0}) rotate(${n.labelRotation || 0} ${l.x} ${l.y})`;
     const title =
-      rackGear && n.parent
+      (rackGear && n.parent) || n.kind === 'cpu'
         ? ''
         : `<g ${interactive ? 'data-label-owner="' + esc(n.id) + '"' : ''} transform="${transform}">${n.kind === 'fence' ? rect(12, -14, Math.min(s.w - 24, Math.max(80, l.width + 24)), 30, '#f0f7fc', n.color, 6) : ''}${interactive ? rect(l.left - 4, l.top - 3, Math.max(16, l.width + 8), l.height + 6, 'transparent', 'none', 2) : ''}<text x="${l.x}" y="${l.y}" text-anchor="${l.anchor}" fill="${n.textColor}" font-size="${l.font}" font-family="${program ? 'monospace' : 'Arial,sans-serif'}" paint-order="stroke fill" stroke="${bp || program || n.kind === 'rack' ? 'none' : '#f0f7fc'}" stroke-width="2" ${interactive ? '' : 'pointer-events="none"'}>${l.lines.map((line, i) => `<tspan x="${l.x}" dy="${i ? l.font * 1.25 : 0}">${esc(line)}</tspan>`).join('')}</text></g>`;
     return `<g data-node="${esc(n.id)}" transform="translate(${n.x} ${n.y})" ${interactive ? 'tabindex="0" role="button" aria-label="' + esc(n.label || spec.label) + '"' : ''}>${n.kind === 'text' && interactive ? rect(0, 0, s.w, s.h, 'transparent', 'none', 2) : ''}${artwork(n, scope)}${title}${ports(
       n
     )
-      .filter((p) => portVisible(n, p))
+      .filter((p) => portVisible(n, p) && !n.program)
       .map(
         (p) =>
           `<g data-port="${esc(p.id)}" data-owner="${esc(n.id)}" ${interactive ? 'tabindex="-1" role="button" aria-label="' + esc((n.label || n.kind) + ' · ' + p.label) + '"' : ''}><title>${esc(p.label)} · ${esc(p.media)}${p.face ? ' · ' + p.face : ''}</title>${connector(p, n, scope)}${bp ? `<text x="${p.x ? s.w - 12 : 12}" y="${p.y + 4}" text-anchor="${p.x ? 'end' : 'start'}" fill="#dbe5ed" font-size="11" font-family="Arial,sans-serif" pointer-events="none">${esc(p.label)}</text>` : ''}${interactive ? circle(p.x, p.y, p.media === 'ethernet' && rackGear ? 5.3 : 11, 'transparent', 'transparent') : ''}</g>`
@@ -1404,6 +1452,70 @@
         : '';
     return `<g data-wire="${esc(w.id)}" ${interactive ? 'tabindex="0" role="button" aria-label="' + esc(w.label || 'Wire') + '"' : ''}>${jacket}<path d="${roundedPath(ps)}" fill="none" stroke="${w.color}" stroke-width="${w.width}" stroke-linejoin="round" stroke-linecap="round" ${w.dash !== 'solid' ? 'stroke-dasharray="' + (w.dash === 'dotted' ? '2 5' : '10 6') + '"' : ''}/>${interactive ? `<path d="${roundedPath(ps)}" fill="none" stroke="transparent" stroke-width="18"/>` : ''}${endMarkup('from')}${endMarkup('to')}${caption}</g>`;
   }
+  function programArtwork(n) {
+    const g = P.size(n) || size(n);
+    let out = rect(0, 0, g.w, g.h, n.color, '#55768d', 8) + rect(0, 0, g.w, 38, n.color, '#55768d', 8);
+    if (g.body)
+      out +=
+        rect(g.body.x, g.body.y, g.body.w, g.body.h, '#f0f7fc', '#9ab7ca', 5) +
+        label(g.body.x + 12, g.body.y + g.body.h - 10, 'Drop statements here', '#111', 10);
+    for (const row of g.rows || []) {
+      out += label(12, row.y + 24, row.field.label, '#111', 11);
+      if (!row.child) {
+        const value =
+            (n.program.source !== undefined && row.field.key === 'source'
+              ? n.program.source
+              : n.program.values[row.field.key]) || '…',
+          columns = Math.max(8, Math.floor((g.w - 126) / 7)),
+          lines = value
+            .split('\n')
+            .flatMap((line) => line.match(new RegExp('.{1,' + columns + '}', 'gu')) || ['']),
+          count = Math.max(1, Math.floor((row.h - 14) / 16));
+        out +=
+          rect(96, row.y + 4, g.w - 108, row.h - 10, '#ffffff', '#aac3d3', 4) +
+          `<g data-program-value=""><title>${esc(value)}</title>${lines
+            .slice(0, count)
+            .map((line, i) =>
+              label(
+                103,
+                row.y + 22 + i * 16,
+                i === count - 1 && lines.length > count ? line.slice(0, -1) + '…' : line,
+                '#111',
+                12
+              )
+            )
+            .join('')}</g>`;
+      }
+    }
+    return out;
+  }
+  function bundleSVG(doc, interactive) {
+    const wires = visibleWires(doc),
+      routes = new Map(wires.map((w) => [w.id, route(doc, w)]));
+    return Routing.bundles(wires, routes)
+      .map((segment) => {
+        const chosen = wires.find((w) => w.id === segment.ids[0]),
+          count = segment.ids.length,
+          width = Math.min(
+            18,
+            Math.max(...wires.filter((w) => segment.ids.includes(w.id)).map((w) => w.width)) +
+              2 * Math.log2(count) +
+              2
+          );
+        const x = (segment.a.x + segment.b.x) / 2,
+          y = (segment.a.y + segment.b.y) / 2;
+        return `<g data-bundle="${segment.ids.join(',')}" ${interactive ? 'data-wire="' + segment.ids[0] + '" role="button" tabindex="0"' : ''}><title>${count} cables share this path. Select a cable to edit it.</title><path d="M${segment.a.x} ${segment.a.y}L${segment.b.x} ${segment.b.y}" stroke="${chosen.color}" stroke-width="${width}" stroke-linecap="round"/>${Math.hypot(segment.b.x - segment.a.x, segment.b.y - segment.a.y) > 70 ? rect(x - 10, y - 9, 20, 18, '#fff', '#6b91aa', 8) + label(x, y + 4, count, '#111', 11, 'middle') : ''}</g>`;
+      })
+      .join('');
+  }
+  function programDepth(n, doc) {
+    let depth = 0;
+    while (n?.program?.parent && depth < 25) {
+      depth++;
+      n = doc.nodes.find((v) => v.id === n.program.parent);
+    }
+    return depth;
+  }
   function readableText(markup) {
     return markup.replace(/<text\b[^>]*>/g, (tag) => {
       const font = Number(tag.match(/font-size="([\d.]+)"/)?.[1]) || 14;
@@ -1430,6 +1542,7 @@
           (a, b) =>
             Number(b.kind === 'fence') - Number(a.kind === 'fence') ||
             Number(!!a.parent) - Number(!!b.parent) ||
+            programDepth(a, doc) - programDepth(b, doc) ||
             (a.parent && b.parent
               ? ({ m2: 0, cpu: 1, ram: 1, gpu: 2 }[a.kind] || 0) -
                 ({ m2: 0, cpu: 1, ram: 1, gpu: 2 }[b.kind] || 0)
@@ -1443,7 +1556,7 @@
         .map((n) => nodeSVG(n, interactive, scope))
         .join('')}${visibleWires(doc)
         .map((w) => wireSVG(doc, w, interactive, scope))
-        .join('')}</svg>`
+        .join('')}${bundleSVG(doc, interactive)}</svg>`
     );
   }
   const api = {

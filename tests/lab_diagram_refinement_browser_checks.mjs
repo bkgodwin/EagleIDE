@@ -170,6 +170,12 @@ async function openDocument(page, kind = 'empty') {
         { node: b.id, port: 'ETH1' },
         { start: 'rj45', end: 'rj45', color: '#248da0', width: 3 }
       );
+      M.connect(
+        d,
+        { node: a.id, port: 'ETH2' },
+        { node: b.id, port: 'ETH2' },
+        { color: '#248da0', width: 3 }
+      );
       for (const [i, end] of [
         'arrow',
         'rj45',
@@ -222,6 +228,16 @@ async function openDocument(page, kind = 'empty') {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 async function png(page, name) {
+  assert.equal(
+    await page.evaluate(
+      () =>
+        new DOMParser()
+          .parseFromString(LabDiagramModel.svg(LabDiagram.active().getDocument()), 'image/svg+xml')
+          .querySelector('parsererror')?.textContent || ''
+    ),
+    '',
+    name
+  );
   const before = await page.evaluate(() => LabDiagram.active().getDocument());
   const size = await page.evaluate(() => {
     const b = LabDiagramModel.bounds(LabDiagram.active().getDocument()),
@@ -230,7 +246,11 @@ async function png(page, name) {
   });
   const pending = page.waitForEvent('download');
   await page.locator('[data-export-png]').click();
-  const download = await pending,
+  const download = await pending.catch(async (error) => {
+      throw Error(
+        name + ': ' + (await page.locator('[data-diagram-status]').textContent()) + '\n' + error.message
+      );
+    }),
     path = join(output || tmpdir(), name + (touch ? '-webkit' : '') + '.png');
   await download.saveAs(path);
   const result = await page.evaluate(
@@ -337,6 +357,8 @@ try {
   await page.waitForFunction(() =>
     [...document.querySelectorAll('[data-symbol-category="Programming"] details')].every((el) => el.open)
   );
+  assert.ok((await programming.locator('[data-add]:visible').count()) < 60);
+  await programming.locator('[data-program-level=advanced]').click();
   assert.ok((await programming.locator('[data-add]:visible').count()) > 100);
   await page.locator('[data-diagram-done]').click();
   await openDocument(page);
@@ -555,6 +577,23 @@ try {
   await viewChoice.locator('[data-equipment-view=rear]').click();
   assert.equal(await page.locator(`[data-node="${serverId}"] [data-port=POWER2]`).count(), 1);
   assert.deepEqual((await page.evaluate(() => LabDiagram.active().getDocument())).wires, hardwareState.wires);
+  const bundle = page.locator('[data-bundle]').first();
+  assert.equal((await bundle.getAttribute('data-bundle')).split(',').length, 2);
+  await bundle.click();
+  await page.locator('[data-property=label]').fill('Cable A');
+  await page.locator('[data-property=label]').dispatchEvent('change');
+  await bundle.click();
+  await page.locator('[data-property=label]').fill('Cable B');
+  await page.locator('[data-property=label]').dispatchEvent('change');
+  assert.equal(
+    await page.evaluate(
+      () =>
+        LabDiagram.active()
+          .getDocument()
+          .wires.filter((w) => ['Cable A', 'Cable B'].includes(w.label)).length
+    ),
+    2
+  );
   await shot(page, 'server-back-selected');
   await page.locator('[data-toggle-palette]').click();
   await page.locator('[data-toggle-inspector]').click();

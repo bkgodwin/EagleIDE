@@ -1462,9 +1462,32 @@ position and connector selectors. The mouse wheel zooms at the cursor; middle
 mouse pans. On touch screens, drag empty space to pan and pinch to zoom.
 V selects, H pans, W wires, and Ctrl/Command Z undoes.
 
-Hardware snaps to matching motherboard sockets or free rack units. Python-style
-blocks snap into stacks and loop bodies. Python built-ins and common language
-constructs start with empty argument slots, without sample variables or values.
+Hardware snaps to matching motherboard sockets or free rack units. Automatic
+rack cables run along side rails. Shared paths thicken and show a cable count;
+tap the shared path again to select the next cable. Ordinary automatic wiring
+routes around other symbols. Manual bends keep your chosen path.
+
+Python blocks are first in the symbol menu. Basic starts with procedural coding
+and functions; Advanced adds built-ins, classes/OOP, exceptions and other language
+features. Start with Program, then click blocks to add them to the selected body,
+or drag blocks into a body/parameter. Loops, conditions, functions and classes
+grow as you add blocks. Drag a block away to detach it with its children.
+
+Fill parameter boxes directly on the canvas. Use the function button beside a
+value to nest input(), int() or another expression. Argument + / - controls add
+or remove values; More offers keyword arguments, parameter defaults, type hints
+and decorators. Common blocks supply parentheses, colons and indentation. Type
+quotes for strings, True/False for booleans, numeric values normally, brackets
+and commas for lists, and a variable's name to use it. Advanced expression,
+statement and custom body blocks let you write less common Python syntax.
+
+Show Python or Code viewer displays the program as it changes. Open in IDE saves
+a .py file named after the diagram in Home and opens it ready to run. Imports
+come first, then classes, functions and procedural code. Existing files with
+different contents are preserved by creating a numbered copy. Return to blocks
+restores your diagram and the same server session; text changes in the IDE stay
+in its file and do not change the blocks. Teachers can enable Focus diagrams on
+Python blocks in the per-class Eagle Lab settings to simplify the menu/toolbar.
 UE5 presets include editable common
 Blueprint, material and landscape nodes with links to Epic's references.
 Select rack equipment and use Front/Back on the canvas or in Properties. Selecting

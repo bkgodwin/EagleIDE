@@ -346,6 +346,7 @@
     });
     state.teacherDrafts.set(state.teacherClassId, {
       enabled:$('eagleLabTeacherEnabled').checked,
+      diagram_code_only:$('eagleLabTeacherCodeOnly').checked,
       show_credentials:$('eagleLabTeacherCredentials').checked,
       server_ids:serverOptions.filter(input => input.checked).map(input => input.dataset.teacherServer),
       teacher_server_id:teacherServer,
@@ -375,6 +376,7 @@
   }
   function renderTeacher(){
     const data=state.teacherData||{},draft=state.teacherDrafts.get(state.teacherClassId),rule=draft||data.rule||{};
+    $('eagleLabTeacherCodeOnly').checked=!!rule.diagram_code_only;
     $('eagleLabTeacherEnabled').checked=!!rule.enabled;$('eagleLabTeacherCredentials').checked=!!rule.show_credentials;
     $('eagleLabTeacherServers').innerHTML=(data.servers||[]).map(server=>`<label class="eagle-lab-teacher-server"><input type="checkbox" data-teacher-server="${esc(server.id)}" ${(rule.server_ids||[]).includes(server.id)?'checked':''}><span class="eagle-lab-teacher-server-icon" aria-hidden="true">▤</span><span><strong>${esc(server.hostname)}</strong><small>${esc(server.ip)}:${Number(server.port)||8006}</small></span><span class="eagle-lab-state ${esc(server.status||'checking')}">${esc(server.status||'checking')}</span></label>`).join('')||'<p>No servers have been enrolled by the administrator.</p>';
     const reserved = $('eagleLabTeacherReserved');
@@ -404,7 +406,7 @@
   async function saveTeacher(){
     if(state.teacherSaving||!state.teacherClassId||state.teacherClassId!==$('eagleLabTeacherClassSelect').value)return;
     captureTeacherDraft();const classId=state.teacherClassId,draft=state.teacherDrafts.get(classId),original=sessionKey();
-    const payload = {enabled:draft.enabled, show_credentials:draft.show_credentials,
+    const payload = {enabled:draft.enabled, show_credentials:draft.show_credentials, diagram_code_only:draft.diagram_code_only,
       server_ids:draft.server_ids, teacher_server_id:draft.teacher_server_id,
       student_hours:draft.limitHours ? draft.hours : null};
     state.teacherSaving=true;$('eagleLabTeacherSaveBtn').disabled=true;$('eagleLabTeacherStatus').textContent='Saving class access…';
@@ -654,5 +656,5 @@
     [$('wikiViewBtn'),$('ideViewBtn'),$('networkViewBtn')].forEach(button=>button?.addEventListener('click',()=>state.report?.save?.()));window.addEventListener('eagle-context-updated',()=>{refreshAvailability();const ctx=context(),scope=JSON.stringify([sessionKey(),ctx.currentStudentClassId,ctx.currentTeacherClassId]);if(document.body.classList.contains('eagle-lab-mode')&&state.contextScope!==scope){state.contextScope=scope;state.classId=populateClassSelect($('eagleLabClassSelect'),preferredClassId());loadLab();}});window.addEventListener('pagehide',()=>state.report?.save?.());
   }
   function initialize(){if(state.initialized)return;state.initialized=true;state.uiSession=sessionKey();attach();refreshAvailability();}
-  window.EagleLab={show,applyConfig,refreshAvailability,openTeacherPanel,openReportById,loadAdmin,getState:()=>state};initialize();
+  window.EagleLab={diagramContext:()=>({classId:state.classId,codeOnly:!!state.bootstrap?.diagram_code_only}),show,applyConfig,refreshAvailability,openTeacherPanel,openReportById,loadAdmin,getState:()=>state};initialize();
 })();
