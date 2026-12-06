@@ -12,7 +12,7 @@
       const port = api.ports(n).find((p) => p.id === e.port),
         right = port.media === 'power' || p.x > rack.x + api.size(rack).w * 0.68;
       const x = rack.x + (right ? api.size(rack).w + 28 : -28),
-        y = n.y + api.size(n).h + 7;
+        y = port.direction === 'up' ? n.y - 3 : n.y + api.size(n).h + 3;
       return { n, p, rack, rail: { x, y }, lead: [p, { x: p.x, y }, { x, y }] };
     });
     const [a, b] = ends;
@@ -144,6 +144,88 @@
     }
     return segments;
   }
+  // Offset every strand rather than painting a wide jacket over overlapping wires.
+  function bundleLayout(wires, routes) {
+    const order = new Map(wires.map((w, i) => [w.id, i])),
+      groups = bundles(wires, routes),
+      byWire = new Map(),
+      widths = new Map();
+    // Highly fragmented hand-drawn paths keep their original geometry instead of expanding the SVG without bound.
+    const originalLayout = () => ({ groups: [], routes, widths: new Map() });
+    if (groups.length > 1024) return originalLayout();
+    let totalPoints = 0;
+    for (const group of groups) {
+      group.ids.sort((a, b) => order.get(a) - order.get(b));
+      group.pitch = Math.min(1.15, 12 / group.ids.length);
+      group.width = group.pitch * group.ids.length;
+      for (const id of group.ids) {
+        if (!byWire.has(id)) byWire.set(id, []);
+        byWire.get(id).push(group);
+        widths.set(id, Math.min(widths.get(id) || Infinity, Math.max(0.025, group.pitch * 0.72)));
+      }
+    }
+    const display = new Map();
+    for (const w of wires) {
+      const original = routes.get(w.id),
+        relevant = byWire.get(w.id) || [],
+        out = [];
+      if (!relevant.length) {
+        totalPoints += original.length;
+        display.set(w.id, original);
+        continue;
+      }
+      if (relevant.length > 128) return originalLayout();
+      for (let i = 0; i < original.length - 1; i++) {
+        const a = original[i],
+          b = original[i + 1],
+          dx = b.x - a.x,
+          dy = b.y - a.y,
+          len = Math.hypot(dx, dy);
+        if (len < 0.001) continue;
+        const ux = dx / len,
+          uy = dy / len,
+          shared = relevant
+            .filter(
+              (g) =>
+                Math.abs((g.a.x - a.x) * uy - (g.a.y - a.y) * ux) < 0.01 &&
+                Math.abs((g.b.x - a.x) * uy - (g.b.y - a.y) * ux) < 0.01
+            )
+            .map((g) => {
+              const ta = ((g.a.x - a.x) * ux + (g.a.y - a.y) * uy) / len,
+                tb = ((g.b.x - a.x) * ux + (g.b.y - a.y) * uy) / len;
+              return { g, start: Math.max(0, Math.min(ta, tb)), end: Math.min(1, Math.max(ta, tb)) };
+            })
+            .filter((g) => g.end - g.start > 0.00001),
+          cuts = [...new Set([0, 1, ...shared.flatMap((g) => [g.start, g.end])])].sort((a, b) => a - b);
+        for (let j = 0; j < cuts.length - 1; j++) {
+          let start = cuts[j],
+            end = cuts[j + 1];
+          const group = shared.find((v) => (start + end) / 2 >= v.start && (start + end) / 2 <= v.end)?.g;
+          // Group normals have a canonical orientation; reversed wires use the same physical lane.
+          const length = group && Math.hypot(group.b.x - group.a.x, group.b.y - group.a.y),
+            offset = group ? (group.ids.indexOf(w.id) - (group.ids.length - 1) / 2) * group.pitch : 0,
+            ox = group ? (-(group.b.y - group.a.y) / length) * offset : 0,
+            oy = group ? ((group.b.x - group.a.x) / length) * offset : 0;
+          if (i === 0 && j === 0) {
+            out.push(a);
+            if (group) start = Math.min(end / 3, 4 / len);
+          }
+          const final = i === original.length - 2 && j === cuts.length - 2;
+          if (final && group) end = Math.max(start, (len - 4) / len);
+          out.push(
+            { x: a.x + dx * start + ox, y: a.y + dy * start + oy },
+            { x: a.x + dx * end + ox, y: a.y + dy * end + oy }
+          );
+          if (final) out.push(b);
+          if (out.length > 128) return originalLayout();
+        }
+      }
+      totalPoints += out.length;
+      if (totalPoints > 16000) return originalLayout();
+      display.set(w.id, clean(out));
+    }
+    return { groups, routes: display, widths };
+  }
   function editingPoints(points) {
     const out = [];
     for (const p of clean(points)) {
@@ -222,6 +304,14 @@
     next.splice(segment.index + 1, 0, segment.point);
     return checkedBends(next);
   }
-  root.LabDiagramRouting = { route, bundles, editingPoints, closestSegment, moveSegment, insertBend };
+  root.LabDiagramRouting = {
+    route,
+    bundles,
+    bundleLayout,
+    editingPoints,
+    closestSegment,
+    moveSegment,
+    insertBend
+  };
   if (typeof module === 'object' && module.exports) module.exports = root.LabDiagramRouting;
 })(typeof window === 'object' ? window : globalThis);

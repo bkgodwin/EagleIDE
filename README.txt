@@ -1463,10 +1463,14 @@ mouse pans. On touch screens, drag empty space to pan and pinch to zoom.
 V selects, H pans, W wires, and Ctrl/Command Z undoes.
 
 Hardware snaps to matching motherboard sockets or free rack units. Automatic
-rack cables run along side rails. Shared paths thicken and show a cable count;
-tap the shared path again to select the next cable. Bundles show separated colored
-cables, and new rack cables alternate colors. Pick a color in wire Properties to
-override it, or enable Alternate rack cable colors to restore the automatic color.
+rack cables run along side rails. Shared paths form thin, tightly packed strands
+without a background block, including a fully wired 24-port panel. Tap a shared
+path again to select the next cable; its whole route comes forward for tracing.
+New rack cables use six solid colors first, then all 28 two-color combinations
+(including white and black), then repeat. White/black are only automatic stripes.
+In wire Properties choose Solid color or Alternating stripes and set both colors;
+manual choices stay saved. Automatic cable color restores the generated style.
+Wires have a slight black border to keep pale colors visible; weights start at 0.5.
 Drag a wire segment across its direction to shift that portion of the route;
 connected endpoints stay fixed. Double click (or double tap) a wire to add a bend.
 Properties also has Add bend; select a bend and use arrow keys to nudge it.
@@ -1515,12 +1519,16 @@ Select rack equipment and use Front/Back on the canvas or in Properties. Selecti
 the rack switches all mounted equipment. Power is on the back; the server has two
 separate redundant power inputs and rear network/management I/O. Both views keep
 the same wiring. Patch-panel rear numbering mirrors the front layout and uses IDC
-terminal artwork. The patch panel has individual keystone jacks spaced evenly
-across the face. Switches use banks of eight and four separate SFP uplinks.
+terminal artwork. Click or tap a patch port's label to rename it; Enter works when
+its label is focused. Save commits the name to both front and back. Cancel discards
+an edit; Use number restores the original port number. Labels autosave with the
+diagram and keep the same cable connections. The patch panel has individual
+keystone jacks spaced evenly across the face. Switches use banks of eight and four separate SFP uplinks.
 Rack equipment shares matching chassis/ears, status indicators and teal accents.
 The 19-inch panels, 1.75-inch U spacing and mounting holes use matching proportions;
 equipment screws align with the rack rails. Existing mounted gear keeps its U slot
-and connections when it adopts the corrected geometry.
+and connections when it adopts the corrected geometry. Connected switch/router
+ports show green link lights. A server's custom name appears on its front plate.
 Rack Properties accepts a height from 1 to 60 U and separate Draw
 top support / Draw bottom support options. Removing either opens the backplate
 while keeping the U guide lines. Shortening a rack cannot discard mounted

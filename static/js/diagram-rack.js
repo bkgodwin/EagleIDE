@@ -10,7 +10,7 @@
     metal: '#d6e1e7'
   };
   function render(n, catalog, a, scope) {
-    const { rect: R, circle: C, line: L, label: T, screw: S } = a,
+    const { rect: R, circle: C, line: L, label: T, screw: S, esc } = a,
       g = catalog.rack,
       spec = catalog[n.kind],
       w = spec.w,
@@ -117,11 +117,6 @@
     const k = n.kind;
     if (k === 'patch_panel') {
       // Individual keystone apertures are the jack housings themselves: no oversized bank cutouts.
-      for (const p of ps) {
-        const number = Number(p.id.replace(/\D/g, ''));
-        out +=
-          R(p.x - 5.5, 4, 11, 6.2, '#edf0e9', '#8c9eaa', 0.5) + T(p.x, 8.9, number, '#111', 4.8, 'middle');
-      }
       if (rear)
         out += L(22, 30, 350, 30, '#5d7e8c', 1.1) + T(24, h - 1.2, 'T568B / IDC TERMINATIONS', '#111', 3.4);
       else out += T(24, h - 1.2, 'CAT 6 / 24 PORT KEYSTONE PATCH PANEL', '#111', 3.4);
@@ -167,8 +162,8 @@
         for (let row = 0; row < 2; row++)
           for (let col = 0; col < 4; col++) {
             const x = 25 + col * 80,
-              y = 5 + row * 30,
-              bh = 27;
+              y = 5 + row * 28,
+              bh = 24;
             out +=
               `<g data-drive-carrier="">` +
               R(x, y, 77, bh, '#3b586b', '#7390a3', 1) +
@@ -184,7 +179,9 @@
           C(20, 12, 2.4, '#a6c3d4', '#476e88') +
           L(20, 9.5, 20, 12, '#30566e', 0.8) +
           C(352, 13, 1.4, '#70b69a', '#507a69');
-        out += T(186, h - 1.3, 'EAGLE', '#111', 3.6, 'middle');
+        const name = n.label.replace(/\s+/g, ' ').trim() || 'Server',
+          shown = name.length > 60 ? name.slice(0, 59) + '…' : name;
+        out += `<g data-server-name=""><title>${esc(name)}</title>${R(66, 58.5, 240, 8, '#e5edf1', '#7895a7', 1)}${T(186, 64.7, shown, '#111', Math.min(6.4, 360 / Math.max(1, shown.length)), 'middle')}</g>`;
       } else {
         for (const x of [25, 123])
           for (const y of [6, 18])
@@ -251,7 +248,21 @@
     }
     return out + '</g>';
   }
-  function connector(n, p, a) {
+  function labels(n, catalog, a, interactive = false) {
+    const { rect: R, label: T, esc } = a,
+      face = n.view === 'rear' ? 'rear' : 'front';
+    return catalog.patch_panel.ports
+      .filter((p) => p.face === face)
+      .map((p) => {
+        const number = Number(p.id.replace(/\D/g, '')),
+          value = n.portLabels?.[number] || String(number),
+          shown = value.length > 7 ? value.slice(0, 6) + '…' : value,
+          font = Math.max(2.6, Math.min(4.8, (10 / Math.max(1, shown.length)) * 1.6));
+        return `<g data-patch-label="${number}" data-owner="${n.id}" ${interactive ? 'tabindex="0" role="button" aria-label="Edit patch port ' + number + ' label"' : ''}><title>Port ${number}: ${esc(value)}</title>${R(p.x - 5.5, 4, 11, 6.2, '#edf0e9', '#8c9eaa', 0.5)}${T(p.x, 8.9, shown, '#111', font, 'middle')}</g>`;
+      })
+      .join('');
+  }
+  function connector(n, p, a, connected = false) {
     const { rect: R, line: L, circle: C } = a,
       { x, y } = p;
     if (
@@ -265,7 +276,8 @@
       s += `<path data-rack-jack="rj45" d="M${x - 4.1} ${y - 3.7}H${x + 4.1}V${y + 2}H${x + 2.2}V${y + 3.7}H${x - 2.2}V${y + 2}H${x - 4.1}Z" fill="#152c3b" stroke="#4d6c81" stroke-width=".45"/>`;
       for (let i = 0; i < 8; i++)
         s += L(x - 3 + i * 0.85, y - 2.9, x - 3 + i * 0.85, y - 1.1, '#c6b880', 0.45);
-      if (!patch) s += C(x + 3.8, y - 3, 0.65, '#74bd9a', 'none');
+      if (!patch)
+        s += `<g data-link-light="${connected ? 'on' : 'off'}"><title>${connected ? 'Cable connected' : 'No cable'}</title>${connected ? C(x + 3.8, y - 3, 1.5, '#46ff8155', 'none') : ''}${C(x + 3.8, y - 3, 0.8, connected ? '#4dff88' : '#465b61', '#28444f')}</g>`;
       return s;
     }
     if (n.kind === 'patch_panel' && p.face === 'rear') {
@@ -286,7 +298,8 @@
       return (
         R(x - 5.5, y - 4.7, 11, 9.4, '#a8bdc8', '#526e83', 0.6) +
         R(x - 4.2, y - 3.5, 8.4, 6.7, '#172e3c', '#66899b', 0.4) +
-        L(x - 3.1, y + 3.4, x + 3.1, y + 3.4, '#82a2b5', 0.8)
+        L(x - 3.1, y + 3.4, x + 3.1, y + 3.4, '#82a2b5', 0.8) +
+        `<g data-link-light="${connected ? 'on' : 'off'}">${C(x + 4, y + 3.7, 0.75, connected ? '#4dff88' : '#465b61', '#28444f')}</g>`
       );
     if (p.media === 'power') {
       const outlet = (n.kind === 'pdu' || n.kind === 'ups') && p.id !== 'INPUT';
@@ -312,6 +325,6 @@
     }
     return null;
   }
-  root.LabDiagramRack = { render, connector };
+  root.LabDiagramRack = { render, connector, labels };
   if (typeof module === 'object' && module.exports) module.exports = root.LabDiagramRack;
 })(typeof window === 'object' ? window : globalThis);

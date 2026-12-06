@@ -633,3 +633,47 @@ body .lab-diagram-library button.btn {
     stroke-width: 30px;
   }
 }
+
+.diagram-canvas [data-patch-label] {
+  cursor: text;
+}
+.diagram-canvas [data-patch-label]:hover rect,
+.diagram-canvas [data-patch-label]:focus rect {
+  stroke: #ef8a2c;
+  stroke-width: 1.1;
+}
+.diagram-port-editor {
+  position: absolute;
+  z-index: 12;
+  width: 270px;
+  max-width: calc(100% - 16px);
+  padding: 14px;
+  border: 1px solid var(--lab-line);
+  border-radius: 12px;
+  background: var(--lab-glass);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 8px 30px #102e4840;
+  color: var(--text);
+}
+.diagram-port-editor label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+}
+.diagram-port-editor input {
+  min-height: 42px;
+  width: 100%;
+}
+.diagram-port-editor small {
+  display: block;
+  margin: 8px 0;
+  color: var(--muted-text);
+}
+.diagram-port-editor > div {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.diagram-port-editor button {
+  min-height: 38px;
+}

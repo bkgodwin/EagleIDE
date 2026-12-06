@@ -494,7 +494,8 @@
         "x": 100,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH2",
@@ -502,7 +503,8 @@
         "x": 100,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH3",
@@ -510,7 +512,8 @@
         "x": 114,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH4",
@@ -518,7 +521,8 @@
         "x": 114,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH5",
@@ -526,7 +530,8 @@
         "x": 128,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH6",
@@ -534,7 +539,8 @@
         "x": 128,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH7",
@@ -542,7 +548,8 @@
         "x": 142,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH8",
@@ -550,7 +557,8 @@
         "x": 142,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH9",
@@ -558,7 +566,8 @@
         "x": 166,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH10",
@@ -566,7 +575,8 @@
         "x": 166,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH11",
@@ -574,7 +584,8 @@
         "x": 180,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH12",
@@ -582,7 +593,8 @@
         "x": 180,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH13",
@@ -590,7 +602,8 @@
         "x": 194,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH14",
@@ -598,7 +611,8 @@
         "x": 194,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH15",
@@ -606,7 +620,8 @@
         "x": 208,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH16",
@@ -614,7 +629,8 @@
         "x": 208,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH17",
@@ -622,7 +638,8 @@
         "x": 232,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH18",
@@ -630,7 +647,8 @@
         "x": 232,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH19",
@@ -638,7 +656,8 @@
         "x": 246,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH20",
@@ -646,7 +665,8 @@
         "x": 246,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH21",
@@ -654,7 +674,8 @@
         "x": 260,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH22",
@@ -662,7 +683,8 @@
         "x": 260,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH23",
@@ -670,7 +692,8 @@
         "x": 274,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH24",
@@ -678,7 +701,8 @@
         "x": 274,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "POWER",
@@ -694,7 +718,8 @@
         "x": 318,
         "y": 10.5,
         "media": "fiber",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "CONSOLE",
@@ -710,7 +735,8 @@
         "x": 318,
         "y": 22.9,
         "media": "fiber",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "SFP3",
@@ -718,7 +744,8 @@
         "x": 332,
         "y": 10.5,
         "media": "fiber",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "SFP4",
@@ -726,7 +753,8 @@
         "x": 332,
         "y": 22.9,
         "media": "fiber",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       }
     ],
     "rackSize": 1,
@@ -746,7 +774,8 @@
         "x": 53.0,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH2",
@@ -754,7 +783,8 @@
         "x": 53.0,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH3",
@@ -762,7 +792,8 @@
         "x": 63.8,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH4",
@@ -770,7 +801,8 @@
         "x": 63.8,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH5",
@@ -778,7 +810,8 @@
         "x": 74.6,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH6",
@@ -786,7 +819,8 @@
         "x": 74.6,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH7",
@@ -794,7 +828,8 @@
         "x": 85.4,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH8",
@@ -802,7 +837,8 @@
         "x": 85.4,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH9",
@@ -810,7 +846,8 @@
         "x": 99.0,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH10",
@@ -818,7 +855,8 @@
         "x": 99.0,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH11",
@@ -826,7 +864,8 @@
         "x": 109.8,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH12",
@@ -834,7 +873,8 @@
         "x": 109.8,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH13",
@@ -842,7 +882,8 @@
         "x": 120.6,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH14",
@@ -850,7 +891,8 @@
         "x": 120.6,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH15",
@@ -858,7 +900,8 @@
         "x": 131.4,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH16",
@@ -866,7 +909,8 @@
         "x": 131.4,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH17",
@@ -874,7 +918,8 @@
         "x": 145.0,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH18",
@@ -882,7 +927,8 @@
         "x": 145.0,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH19",
@@ -890,7 +936,8 @@
         "x": 155.8,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH20",
@@ -898,7 +945,8 @@
         "x": 155.8,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH21",
@@ -906,7 +954,8 @@
         "x": 166.6,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH22",
@@ -914,7 +963,8 @@
         "x": 166.6,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH23",
@@ -922,7 +972,8 @@
         "x": 177.4,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH24",
@@ -930,7 +981,8 @@
         "x": 177.4,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH25",
@@ -938,7 +990,8 @@
         "x": 191.0,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH26",
@@ -946,7 +999,8 @@
         "x": 191.0,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH27",
@@ -954,7 +1008,8 @@
         "x": 201.8,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH28",
@@ -962,7 +1017,8 @@
         "x": 201.8,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH29",
@@ -970,7 +1026,8 @@
         "x": 212.6,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH30",
@@ -978,7 +1035,8 @@
         "x": 212.6,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH31",
@@ -986,7 +1044,8 @@
         "x": 223.4,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH32",
@@ -994,7 +1053,8 @@
         "x": 223.4,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH33",
@@ -1002,7 +1062,8 @@
         "x": 237.0,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH34",
@@ -1010,7 +1071,8 @@
         "x": 237.0,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH35",
@@ -1018,7 +1080,8 @@
         "x": 247.8,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH36",
@@ -1026,7 +1089,8 @@
         "x": 247.8,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH37",
@@ -1034,7 +1098,8 @@
         "x": 258.6,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH38",
@@ -1042,7 +1107,8 @@
         "x": 258.6,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH39",
@@ -1050,7 +1116,8 @@
         "x": 269.4,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH40",
@@ -1058,7 +1125,8 @@
         "x": 269.4,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH41",
@@ -1066,7 +1134,8 @@
         "x": 283.0,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH42",
@@ -1074,7 +1143,8 @@
         "x": 283.0,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH43",
@@ -1082,7 +1152,8 @@
         "x": 293.8,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH44",
@@ -1090,7 +1161,8 @@
         "x": 293.8,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH45",
@@ -1098,7 +1170,8 @@
         "x": 304.6,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH46",
@@ -1106,7 +1179,8 @@
         "x": 304.6,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "ETH47",
@@ -1114,7 +1188,8 @@
         "x": 315.4,
         "y": 10.5,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "ETH48",
@@ -1122,7 +1197,8 @@
         "x": 315.4,
         "y": 22.9,
         "media": "ethernet",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "POWER",
@@ -1138,7 +1214,8 @@
         "x": 333,
         "y": 10.5,
         "media": "fiber",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "CONSOLE",
@@ -1154,7 +1231,8 @@
         "x": 333,
         "y": 22.9,
         "media": "fiber",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       },
       {
         "id": "SFP3",
@@ -1162,7 +1240,8 @@
         "x": 347,
         "y": 10.5,
         "media": "fiber",
-        "face": "front"
+        "face": "front",
+        "direction": "up"
       },
       {
         "id": "SFP4",
@@ -1170,7 +1249,8 @@
         "x": 347,
         "y": 22.9,
         "media": "fiber",
-        "face": "front"
+        "face": "front",
+        "direction": "down"
       }
     ],
     "rackSize": 1,

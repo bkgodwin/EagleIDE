@@ -16,6 +16,27 @@ def node(kind, identity='n1', **extra):
 
 
 class DiagramTests(unittest.TestCase):
+    def test_striped_cables_and_patch_labels_are_bounded_and_persisted(self):
+        panel=node('patch_panel', portLabels={'1':'Office A','24':'<Lab>'})
+        wire=dict(id='w', **{'from': {'x':0,'y':0}, 'to': {'x':500,'y':0}}, color='#ffffff', color2='#000000', pattern='striped', width=.5)
+        document=dict(version=1,nodes=[panel],wires=[wire])
+        with tempfile.TemporaryDirectory() as root:
+            store=DiagramStore(Path(root))
+            store.save('synthetic@example.test','a'*32,'Patch leads',document,0)
+            saved=store.get('synthetic@example.test','a'*32)['document']
+            self.assertEqual(saved['nodes'][0]['portLabels'],panel['portLabels'])
+            self.assertEqual(saved['wires'][0]['color2'],'#000000')
+            self.assertEqual(saved['wires'][0]['pattern'],'striped')
+            self.assertEqual(saved['wires'][0]['width'],.5)
+        for labels in ([],None,{'25':'invalid'},{'01':'invalid'},{'1':'x'*33},{'1':'two\nlines'}):
+            bad=copy.deepcopy(document);bad['nodes'][0]['portLabels']=labels
+            with self.subTest(labels=labels),self.assertRaises(ValueError):validate(bad)
+        bad=copy.deepcopy(document);bad['nodes'][0]['kind']='server'
+        with self.assertRaises(ValueError):validate(bad)
+        for key,value in [('color2','url(javascript:x)'),('pattern',{}),('pattern','svg'),('width',.1)]:
+            bad=copy.deepcopy(document);bad['wires'][0][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):validate(bad)
+
     def test_rack_patch_numbers_and_cable_color_mode_roundtrip(self):
         panel = node('patch_panel')
         ps = {p['id']: p for p in ports(panel)}

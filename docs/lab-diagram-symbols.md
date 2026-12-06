@@ -111,9 +111,14 @@ retain existing saved connections. Switches use stacked eight-jack banks, status
 and four SFP uplinks; routers distinguish WAN/LAN ports. Removing either rack support
 removes the backplate while preserving rails and U guides.
 
-New rack wiring alternates cable colors; an explicit Properties color overrides
-this and remains saved. Legacy colors remain unchanged. Shared paths have a wider
-jacket, separated colored lanes and count badges. Larger screen-sized connector
+New rack wiring uses six solids, followed by every unordered pair of those six
+colors plus white and black (28 pairs), then repeats. White/black are excluded
+from automatic solids. Properties supports manual solid/striped colors and fine
+weights down to 0.5. Legacy saved colors remain unchanged. Shared paths use tightly
+packed strands capped at 12 drawing units, without a background jacket. Every
+member is drawn; selecting one raises its full route for tracing. A slight black
+outline keeps pale wires visible. Display offsets do not rewrite source bends.
+Expansion caps retain original paths for extremely fragmented manual geometry. Larger screen-sized connector
 and bend targets resolve dense ports by distance instead of SVG stacking order.
 Drag a segment perpendicularly to shift it while its endpoints stay connected.
 Double click/double tap adds a bend, and Add bend in Properties supports touch and
@@ -147,3 +152,16 @@ symbols keep their positions; attached wires follow their connector coordinates
 and manual bends remain saved. The 2U server has eight drive carriers and separate
 rear redundant PSU modules. UPS and PDU rear panels distinguish input inlets from
 output receptacles; no power socket is drawn on the front.
+
+Patch-panel labels are a single optional `portLabels` map keyed by physical port
+number, shared between front ETH and mirrored rear IDC terminals. Keys are 1-24;
+values are single lines of at most 32 characters. Label clicks/taps and keyboard
+Enter open an editor with save/cancel/default-number actions. Stored endpoint IDs
+stay fixed. Switch/router Ethernet and SFP indicators light when connected in the
+diagram; these are connection indicators, not simulated traffic. The server label
+is also drawn on its front asset plate, with the full name retained in its title.
+
+`diagram-cables.js` generates cable identities and self-contained SVG strokes.
+Two-color bands follow path length; masks preserve dashed/dotted gaps. Paint IDs
+are unique to each render and the masks use explicit user-space bounds. PNG,
+SVG, report and print views share the same strokes and escaped label text.
