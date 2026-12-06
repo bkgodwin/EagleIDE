@@ -134,6 +134,7 @@ async function clickAt(page, p) {
 try {
   const { page, context } = await account(true);
   await openScene(page, 'rack');
+  await page.locator('[data-wire-detail]').click();
   const before = await page.evaluate(() => LabDiagram.active().getDocument());
   assert.equal(new Set(before.wires.map((w) => w.color)).size, 6);
   assert.ok((await page.locator('[data-bundle-lane]').count()) >= 6);

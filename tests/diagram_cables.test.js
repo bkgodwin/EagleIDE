@@ -39,8 +39,10 @@ test('automatic rack identities use all solids then all distinct color pairs bef
   assert.equal(d.wires.filter((w) => w.pattern === 'striped').length, 18);
 });
 test('24 patch leads occupy compact strands without a bundle background or dropped members', () => {
-  const d = dense(),
-    routes = new Map(d.wires.map((w) => [w.id, M.route(d, w)])),
+  let d = dense();
+  d.nodes[2].slot = 'U5';
+  d = M.normalize(d);
+  const routes = new Map(d.wires.map((w) => [w.id, M.route(d, w)])),
     layout = R.bundleLayout(d.wires, routes);
   assert.equal(layout.routes.size, 24);
   assert.ok(layout.groups.length);
@@ -51,7 +53,7 @@ test('24 patch leads occupy compact strands without a bundle background or dropp
     assert.deepEqual(route.at(-1), M.point(d, w.to));
     assert.ok(route.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
   }
-  const svg = M.svg(d);
+  const svg = M.svg(d, { wireView: 'detailed' });
   assert.doesNotMatch(svg, /data-bundle-jacket/);
   assert.equal((svg.match(/data-bundle-lane=/g) || []).length, 24);
   assert.equal((svg.match(/data-cable-border=/g) || []).length, 24);

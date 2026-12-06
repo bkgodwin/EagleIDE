@@ -14,6 +14,9 @@
   const Cables =
     root.LabDiagramCables ||
     (typeof module === 'object' && module.exports ? require('./diagram-cables.js') : null);
+  const WireView =
+    root.LabDiagramWireView ||
+    (typeof module === 'object' && module.exports ? require('./diagram-wire-view.js') : null);
   const Rack =
     root.LabDiagramRack ||
     (typeof module === 'object' && module.exports ? require('./diagram-rack.js') : null);
@@ -43,7 +46,7 @@
   const ready = () =>
     catalog
       ? Promise.resolve(catalog)
-      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-cable-patterns', {
+      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-wire-overview', {
           signal: AbortSignal.timeout(15000)
         })
           .then((r) => {
@@ -244,7 +247,7 @@
       }
     }
     for (const w of visibleWires(doc)) {
-      for (const p of route(doc, w)) include(p.x, p.y);
+      for (const p of displayRoute(doc, w)) include(p.x, p.y);
       if (w.label) {
         const l = wireLabelLayout(doc, w),
           r = ((w.labelRotation || 0) * Math.PI) / 180;
@@ -759,6 +762,36 @@
     `<text x="${x}" y="${y}" fill="${fill}" font-family="Arial,sans-serif" font-size="${fontSize}" text-anchor="${anchor}" pointer-events="none">${esc(value)}</text>`;
   const screw = (x, y, r = 3) =>
     circle(x, y, r, '#c3cbd1', '#566471') + line(x - r * 0.6, y, x + r * 0.6, y, '#43505d', 0.8);
+  const wireAPI = () => ({ point, ports, size, catalog: () => catalog, route });
+  const displayRoute = (doc, w) => WireView.direct(doc, w, wireAPI())?.points || route(doc, w);
+  function connectionLabel(doc, w) {
+    const name = (e) => {
+      if (!e.node) return `(${Math.round(e.x)}, ${Math.round(e.y)})`;
+      const n = doc.nodes.find((n) => n.id === e.node),
+        p = ports(n).find((p) => p.id === e.port);
+      return (n.label || catalog[n.kind].label) + ' · ' + p.label;
+    };
+    return (w.label ? w.label + ' · ' : '') + name(w.from) + ' → ' + name(w.to);
+  }
+  function crossingMask(w, ps, body, gaps, scope) {
+    if (!gaps?.length) return body;
+    const xs = ps.map((p) => p.x),
+      ys = ps.map((p) => p.y),
+      x = Math.min(...xs) - 10,
+      y = Math.min(...ys) - 10,
+      width = Math.max(...xs) - x + 10,
+      height = Math.max(...ys) - y + 10,
+      key = scope + 'cross-' + w.id;
+    return `<defs><mask id="${key}" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="${x}" y="${y}" width="${width}" height="${height}"><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#fff"/>${gaps.map((p) => `<circle data-wire-crossing="" cx="${p.x}" cy="${p.y}" r="2.1" fill="#000"/>`).join('')}</mask></defs><g mask="url(#${key})">${body}</g>`;
+  }
+  function traceSVG(document, identity, unitsPerPixel = 1) {
+    const doc = normalize(document),
+      w = visibleWires(doc).find((w) => w.id === identity);
+    if (!w) return '';
+    const ps = displayRoute(doc, w),
+      scope = 'diagram-trace-' + ++renderSerial + '-';
+    return `<g data-connection-trace="${esc(identity)}" pointer-events="none">${Cables.stroke(w, ps, roundedPath(ps), scope + 'stripe', Math.max(1.6, Math.min(3, w.width)))}${[ps[0], ps.at(-1)].map((p, i) => `<circle data-trace-end="${i ? 'to' : 'from'}" cx="${p.x}" cy="${p.y}" r="${7 * unitsPerPixel}" fill="none" stroke="${i ? '#d57c15' : '#047eaf'}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`).join('')}</g>`;
+  }
   function hardware(n, scope) {
     if (n.kind === 'rack' || catalog[n.kind].rackSize)
       return Rack.render(n, catalog, { rect, circle, line, label, screw, esc }, scope);
@@ -1342,33 +1375,34 @@
         e = w[side],
         marker = side === 'from' ? w.start : w.end;
       const n = e.node && doc.nodes.find((n) => n.id === e.node),
-        port = n && ports(n).find((p) => p.id === e.port);
+        port = n && ports(n).find((p) => p.id === e.port),
+        shownPort =
+          port && layout?.directs.get(w.id)
+            ? { ...port, direction: layout.directs.get(w.id).directions[side] }
+            : port;
       const seated = n && port.media !== 'signal';
       const art = seated
-        ? seatedPlug(p, port, n, w.color, scope)
+        ? seatedPlug(p, shownPort, n, w.color, scope)
         : ending(marker, p, side === 'from' ? angles.start : angles.end, w.color, w.width);
       return interactive && endsOnly
         ? `<g data-wire-end="${side}" tabindex="0" role="button" aria-label="Reconnect ${side === 'from' ? 'start' : 'end'}"><title>Tap to reconnect this line end</title><circle data-wire-end-dot="" cx="${p.x}" cy="${p.y}" r="${5 * unitsPerPixel}" fill="#f8fcff" stroke="#186ba7" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle data-wire-end-hit="" cx="${p.x}" cy="${p.y}" r="${16 * unitsPerPixel}" fill="transparent" stroke="transparent"/></g>`
         : `<g pointer-events="none">${art}</g>`;
     };
     if (endsOnly)
-      return `<g data-wire="${esc(w.id)}"><g pointer-events="none" data-wire-highlight="">${Cables.stroke(w, ps, roundedPath(ps), scope + 'highlight-' + w.id, Math.max(1.4, Math.min(3, w.width)))}</g>${endMarkup('from')}${endMarkup('to')}</g>`;
+      return `<g data-wire-selection="" data-wire="${esc(w.id)}"><g pointer-events="none" data-wire-highlight="">${Cables.stroke(w, ps, roundedPath(ps), scope + 'highlight-' + w.id, Math.max(1.4, Math.min(3, w.width)))}</g>${endMarkup('from')}${endMarkup('to')}</g>`;
     const l = wireLabelLayout(doc, w),
       caption = w.label
         ? `<g ${interactive ? 'data-wire-label="' + esc(w.id) + '"' : ''} transform="rotate(${w.labelRotation || 0} ${l.x} ${l.y})">${interactive ? rect(l.x - 4, l.y - l.font - 3, Math.max(16, l.width + 8), l.font + 12, 'transparent', 'none') : ''}<text x="${l.x}" y="${l.y}" fill="${w.color}" font-size="${l.font}" stroke="#fff" stroke-width="2" paint-order="stroke" font-family="Arial,sans-serif">${esc(w.label)}</text></g>`
         : '';
-    const width = Math.min(w.width, layout?.widths.get(w.id) || w.width);
-    return `<g data-wire="${esc(w.id)}" ${layout?.widths.has(w.id) ? 'data-bundle-lane="' + w.id + '"' : ''} ${interactive ? 'tabindex="0" role="button" aria-label="' + esc(w.label || 'Wire') + '"' : ''}><g pointer-events="none">${Cables.stroke(w, ps, roundedPath(ps), scope + 'stripe-' + w.id, width)}</g>${
-      interactive
-        ? ps
-            .slice(1)
-            .map(
-              (p, i) =>
-                `<path data-wire-segment="${i}" d="M${ps[i].x} ${ps[i].y}L${p.x} ${p.y}" fill="none" stroke="transparent" stroke-width="22" vector-effect="non-scaling-stroke"/>`
-            )
-            .join('')
-        : ''
-    }${endMarkup('from')}${endMarkup('to')}${caption}</g>`;
+    const width = Math.min(w.width, layout?.widths.get(w.id) || w.width),
+      parts = layout?.parts.get(w.id) || [ps],
+      strokes = parts
+        .map((part, i) =>
+          Cables.stroke(w, part, roundedPath(part), scope + 'stripe-' + w.id + '-' + i, width)
+        )
+        .join(''),
+      body = crossingMask(w, ps, strokes, layout?.gaps.get(w.id), scope);
+    return `<g data-wire-body="" data-wire="${esc(w.id)}" ${layout?.directs.has(w.id) ? 'data-patch-cord=""' : ''} ${layout?.summary.has(w.id) ? 'data-wire-summary=""' : ''} ${layout?.widths.has(w.id) ? 'data-bundle-lane="' + w.id + '"' : ''} ${interactive ? 'tabindex="0" role="button" aria-label="' + esc(w.label || connectionLabel(doc, w)) + '"' : ''}><g pointer-events="none">${body}</g>${interactive ? parts.flatMap((part) => part.slice(1).map((p, i) => `<path data-wire-segment="${i}" d="M${part[i].x} ${part[i].y}L${p.x} ${p.y}" fill="none" stroke="transparent" stroke-width="22" vector-effect="non-scaling-stroke"/>`)).join('') : ''}${endMarkup('from')}${endMarkup('to')}${caption}</g>`;
   }
   function tint(color, white = 0.86) {
     return (
@@ -1443,10 +1477,11 @@
     return layout.groups
       .map((g) => {
         const length = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y);
-        if (length < 20) return '';
-        const count = g.ids.length,
+        if (length < 20 && !g.summary) return '';
+        const targetable = interactive && length >= 20,
+          count = g.ids.length,
           caption = length > 70 && longest.get(g.ids.join(','))?.g === g;
-        return `<g data-bundle="${g.ids.join(',')}" data-bundle-width="${g.width}" ${interactive ? 'data-wire="' + g.ids[0] + '" role="button" tabindex="0"' : ''}><title>${count} cables. Tap to cycle cables; the selected cable is highlighted.</title>${interactive ? `<path d="M${g.a.x} ${g.a.y}L${g.b.x} ${g.b.y}" fill="none" stroke="transparent" stroke-width="${Math.max(16, g.width + 4)}" vector-effect="non-scaling-stroke"/>` : ''}${caption ? label((g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2 + 3, count, '#111', 9, 'middle') : ''}</g>`;
+        return `<g data-bundle="${g.ids.join(',')}" data-bundle-width="${g.width}" ${targetable ? 'data-wire="' + g.ids[0] + '" role="button" tabindex="0"' : ''}><title>${count} cables. Tap to cycle cables; the selected cable is highlighted.</title>${g.summary ? `<path data-cable-trunk="" d="M${g.a.x} ${g.a.y}L${g.b.x} ${g.b.y}" fill="none" stroke="#718c9c" stroke-width="1.3" stroke-linecap="round"/>` : ''}${targetable ? `<path d="M${g.a.x} ${g.a.y}L${g.b.x} ${g.b.y}" fill="none" stroke="transparent" stroke-width="${Math.max(16, g.width + 4)}" vector-effect="non-scaling-stroke"/>` : ''}${caption ? label((g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2 + 3, g.summary ? count + ' cables' : count, '#111', g.summary ? 8 : 9, 'middle') : ''}</g>`;
       })
       .join('');
   }
@@ -1466,11 +1501,13 @@
     }
     return nearest;
   }
-  const editingRoute = (doc, w) => (w.bends.length ? route(doc, w) : Routing.editingPoints(route(doc, w)));
+  const editingRoute = (doc, w) =>
+    w.bends.length ? route(doc, w) : Routing.editingPoints(displayRoute(doc, w));
   const wireTools = {
+    distanceToRoute: (points, p) => Routing.closestSegment(points, p),
     bundleAt: (doc, p, radius) => {
       const wires = visibleWires(doc),
-        routes = new Map(wires.map((w) => [w.id, route(doc, w)]));
+        routes = new Map(wires.map((w) => [w.id, displayRoute(doc, w)]));
       const hit = Routing.bundles(wires, routes)
         .map((g) => ({ g, hit: Routing.closestSegment([g.a, g.b], p) }))
         .filter((v) => v.hit && v.hit.distance <= radius)
@@ -1485,7 +1522,7 @@
       w.bends = Routing.moveSegment(points, index, dx, dy);
     },
     insertBend: (doc, w, p) => {
-      w.bends = Routing.insertBend(route(doc, w), p);
+      w.bends = Routing.insertBend(displayRoute(doc, w), p);
     },
     autoColor: (doc, w) => automaticCable(doc, w).color,
     autoStyle: automaticCable
@@ -1509,7 +1546,14 @@
   }
   function svg(
     doc,
-    { interactive = false, viewBox, grid = false, unitsPerPixel = 1, selectedWire = '' } = {}
+    {
+      interactive = false,
+      viewBox,
+      grid = false,
+      unitsPerPixel = 1,
+      selectedWire = '',
+      wireView = 'clean'
+    } = {}
   ) {
     doc = normalize(doc);
     const b = bounds(doc),
@@ -1520,8 +1564,7 @@
     const scope = 'diagram-render-' + ++renderSerial + '-';
     const step = 20 * Math.max(1, 2 ** Math.ceil(Math.log2(gw / 1400)));
     const wires = visibleWires(doc),
-      routes = new Map(wires.map((w) => [w.id, route(doc, w)])),
-      layout = Routing.bundleLayout(wires, routes),
+      layout = WireView.build(doc, wires, wireAPI(), wireView),
       connected = new Map(doc.nodes.map((n) => [n.id, new Set()]));
     for (const w of doc.wires) for (const e of [w.from, w.to]) if (e.node) connected.get(e.node)?.add(e.port);
     return readableText(
@@ -1547,7 +1590,7 @@
         .join('')}${wires
         .map((w) => wireSVG(doc, w, interactive, scope, unitsPerPixel, false, layout))
         .join('')}${bundleSVG(layout, interactive)}${
-        interactive && doc.wires.some((w) => w.id === selectedWire)
+        interactive && wires.some((w) => w.id === selectedWire)
           ? wireSVG(
               doc,
               doc.wires.find((w) => w.id === selectedWire),
@@ -1593,6 +1636,9 @@
     svg,
     hitPort,
     wireTools,
+    displayRoute,
+    connectionLabel,
+    traceSVG,
     catalog: () => catalog,
     setCatalog: (c) => (catalog = c)
   };

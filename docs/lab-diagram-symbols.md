@@ -165,3 +165,25 @@ is also drawn on its front asset plate, with the full name retained in its title
 Two-color bands follow path length; masks preserve dashed/dotted gaps. Paint IDs
 are unique to each render and the masks use explicit user-space bounds. PNG,
 SVG, report and print views share the same strokes and escaped label text.
+
+Clean cable views and tracing
+----------------------------
+
+`diagram-wire-view.js` separates display from saved topology. Adjacent front-facing
+patch panels, switches and routers use short curved cords. Manual bends, rear ports
+and longer routes keep their original paths. Crossing gaps are transparent SVG
+masks, bounded to 32 per wire and 512 per render. Colors, stripe patterns and seated
+connectors are retained. Curve editing starts from the visible cord; restoring
+Automatic right-angle route removes explicit bends and restores automatic display.
+
+Clean view is the default: longer automatic rack connections have colored endpoint
+leads and thin neutral shared routes labeled with cable counts. Detailed wiring
+restores the compact individual strands. Explicit labels and manual paths remain
+visible. Changing view does not modify JSON, save revisions, undo history or camera.
+Reports use Clean; SVG/PNG exports use the selected view; backups retain complete
+source data. No backend/schema change is needed for this presentation preference.
+
+Mouse hover previews a connected port/cable's complete route, with endpoint rings
+and source/destination text. Touch or keyboard selection pins the same trace;
+other cables fade. Clear/Escape removes it. Read-only views support the same
+inspection. The overlay does not replace the base SVG or alter server sessions.

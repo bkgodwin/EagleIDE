@@ -171,6 +171,7 @@ Required runtime components:
 |       |-- diagram-components.js Native vector PC components and calibrated connector layouts
 |       |-- diagram-rack.js       Shared rack/equipment chassis, EIA mount alignment and physical jack artwork
 |       |-- diagram-cables.js     Solid/striped cable identities and bounded self-contained SVG strokes
+|       |-- diagram-wire-view.js  Short patch cords, transparent crossing gaps and Clean/Detailed wire presentation
 |       |-- diagram-model.js     Shared safe SVG artwork, ports, rack/socket geometry, and physical snapping
 |       |-- diagram-editor.js    Lazy fullscreen diagram canvas, personal menu, autosave and device recovery
 |       |-- lab-manual.js        Local searchable Linux/PVE/networking/hosting reference
@@ -389,6 +390,26 @@ Limit display expansion to 1024 shared partitions, 128 relevant partitions/point
 per wire and 16000 display points; highly fragmented paths retain their original
 geometry instead of expanding the SVG. Upper switch rows exit upward, lower rows
 downward, using catalog `direction` values.
+`diagram-wire-view.js` is a display layer loaded before the model in both lazy
+paths. Adjacent front-facing rack network equipment uses short sampled curves
+when there are no manual bends; no long side loop is needed. Plug directions face
+the other device. Manual bends, rear connections, non-network symbols and equipment
+with a gap keep their explicit/logical routes. `M.route()` remains the logical
+routing helper; use `M.displayRoute()` for visible-curve hits, bend materialization,
+Add bend and cropped bounds. Direct curves use 12 segments, never saved as bends
+until the user edits them. Crossing gaps use bounded, render-scoped transparent
+SVG masks (32 per wire / 512 total), never opaque background-colored paint.
+Clean is the default `M.svg` / editor wire view. Automatic longer rack runs show
+colored leads and a thin counted shared route. Detailed wiring restores every
+compact strand. Unrelated/manual wires retain their drawing. The toggle changes
+no document data, undo history or camera, and is hidden in Python-only classes.
+SVG/PNG export uses the chosen view; reports default to Clean. Backups retain all
+source data. Keep entered cable labels and all saved styles intact.
+Hovering a connected port/cable previews its full route and both endpoints, fades
+other cables, and shows safe source/destination text. Tapping or keyboard-selecting
+pins the same trace; Clear/Escape dismisses it. Read-only diagrams support tracing.
+Hover must not remount the base SVG: update only the overlay and use a lazy per-render
+route cache with at most 32 hit-test candidates. Never reroute every wire per move.
 Load `diagram-cables.js` before the model in both lazy paths. New rack cables cycle
 through six solids, then all 28 unordered pairs from those colors plus white and
 black, then repeat. White/black are absent from automatic solids. Preserve saved
@@ -580,6 +601,12 @@ checks structured graph/draft bounds, authenticated parsing and request admissio
 `tests/test_diagram_python.py` roundtrips representative Python ASTs through the
 browser compiler and checks tab/string preservation; `diagram_workspace.test.js`
 covers snapping, follow-ups and every stdin marker/CRLF split.
+`tests/diagram_wire_view.test.js` covers short adjacent routes, manual/rear/gapped
+exclusions, crossing masks, both views, source immutability and trace endpoints.
+`tests/diagram_wire_view_browser_checks.mjs` uses the same EAGLE_LAB_* fixture
+options for a fully wired adjacent pair and long runs, native hover/touch pinning,
+keyboard clearing, bend materialization/reset, base-SVG retention, view-matched
+SVG/PNG export and tablet themes in Chromium and WebKit.
 `tests/diagram_cables.test.js` covers the complete style cycle, all 24 strands,
 compact bounds, expansion fallback, stripe masks, labels and escaped server names.
 `tests/diagram_cables_browser_checks.mjs` uses the EAGLE_LAB_* fixture options for a

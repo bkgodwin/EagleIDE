@@ -83,9 +83,9 @@ try {
     r.rackUnits = 10;
     for (const [n, u] of [
       [p, 9],
-      [s, 8],
-      [router, 6],
-      [server, 3]
+      [s, 7],
+      [router, 5],
+      [server, 2]
     ]) {
       n.parent = r.id;
       n.slot = 'U' + u;
@@ -102,6 +102,7 @@ try {
       save: async (d) => cableSaved.push(d)
     });
   });
+  await page.locator('[data-wire-detail]').click();
   const doc = () => page.evaluate(() => LabDiagram.active().getDocument());
   let d = await doc();
   assert.equal(d.wires.length, 25);

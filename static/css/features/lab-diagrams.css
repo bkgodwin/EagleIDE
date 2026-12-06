@@ -677,3 +677,41 @@ body .lab-diagram-library button.btn {
 .diagram-port-editor button {
   min-height: 38px;
 }
+
+.diagram-canvas svg.is-tracing [data-wire-body]:not([data-traced]) {
+  opacity: 0.13;
+}
+.diagram-canvas svg.is-tracing [data-bundle] {
+  opacity: 0.25;
+}
+.diagram-trace-info {
+  pointer-events: none;
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+  background: var(--lab-glass);
+  backdrop-filter: blur(16px);
+  color: var(--lab-text);
+  box-shadow: 0 4px 18px #102e482a;
+  font-size: 12px;
+  z-index: 3;
+}
+.diagram-trace-info span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.diagram-trace-info button {
+  pointer-events: auto;
+  min-height: 32px;
+  padding: 3px 9px;
+  flex: none;
+}
