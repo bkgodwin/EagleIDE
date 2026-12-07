@@ -238,7 +238,7 @@ try {
   await student.locator('[data-diagram-done]').click();
   await shot(student, 'diagram-report-response');
   // The server iframe remains the very same DOM object while the tool is open.
-  await form.getByRole('button', { name: 'Close for now' }).click();
+  await form.getByRole('button', { name: 'Close for now' }).first().click();
   await student.route('**/api/eagle-lab/servers/*/launch', (route) =>
     route.fulfill({
       json: {
@@ -287,14 +287,14 @@ try {
     await workspace.frameLocator('iframe').getByLabel('Console work').inputValue(),
     'Server work retained'
   );
-  await popup.getByRole('button', { name: 'Close for now' }).click();
+  await popup.getByRole('button', { name: 'Close for now' }).first().click();
   await workspace.locator('[data-workspace-exit]').click();
   await student.locator('[data-lab-tab="reports"]').click();
   await student.locator('[data-lab-report="' + report.id + '"]').click();
-  await form.getByRole('button', { name: 'Submit report', exact: true }).click();
+  await form.getByRole('button', { name: 'Submit report', exact: true }).first().click();
   await form.getByText('Submitted', { exact: true }).waitFor();
   await student.evaluate(() => (window.print = () => (window.__diagramPrinted = true)));
-  await form.getByRole('button', { name: 'Print completed report' }).click();
+  await form.getByRole('button', { name: 'Print completed report' }).first().click();
   await student.waitForFunction(() => window.__diagramPrinted);
   assert.equal(await student.locator('.lab-print-sheet .lab-diagram-preview > svg').count(), 2);
   if (!touch && output) {
@@ -305,7 +305,7 @@ try {
     });
   }
   await student.evaluate(() => window.dispatchEvent(new Event('afterprint')));
-  await form.getByRole('button', { name: 'Close for now' }).click();
+  await form.getByRole('button', { name: 'Close for now' }).first().click();
   await student.locator('#eagleLabDiagramBtn').click();
   const menu = student.locator('.lab-diagram-library');
   await menu.waitFor();

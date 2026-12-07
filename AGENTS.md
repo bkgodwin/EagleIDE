@@ -365,6 +365,20 @@ executable markup.
 The Lab uses persistent primary site navigation and a second roving-focus tab bar:
 Lab reports (home), Data Center (only when the selected class has authorized servers),
 Simulator, and Lab Manual. `features/lab-home.css` owns this responsive layout.
+Report folders start collapsed. Expanded folders and unfiled reports use bounded
+square cards in native horizontal shelves with styled scrollbars and keyboard
+focus. Each overflowing shelf has a visible range-backed scrollbar with a
+proportional thumb, a larger coarse-pointer target and Arrow/Page/Home/End support.
+Keep it in sync with native row scrolling; disconnect its ResizeObserver before
+replacing the catalog and on account changes.
+Preserve folder choices and shelf positions when replacing the catalog;
+search temporarily expands matching folders without changing those choices.
+Read native folder state before replacing it because toggle events may still be queued.
+Full-page reports share one action renderer at their top and bottom. Bind every
+submit/reset copy to the same busy state and remove all submit copies on success;
+floating console reports still offer no print controls. Mirror action feedback at
+the top while announcing it once through the bottom live status. Dark Lab surfaces
+use near-black blue with square corners and red/cyan trim; print styles stay separate.
 Reports remain mounted below their searchable cards when tabs or site sections change;
 autosave and dirty-close protections still apply. Embedded reports/manuals never call
 `LabReportContent.documentView` or make the site shell inert. `LabManual.open` accepts
@@ -1437,6 +1451,10 @@ the EAGLE_LAB_* options above. It checks deferred stable server cards, report
 autosave/printing inside the home page, lazy previews, Simulator save/return, manual
 search, stale opens, keyboard tab focus, narrow light/dark layouts, class grants
 and floating console windows with the same iframe, in Chromium or WebKit.
+It also seeds eight reports in a folder to check horizontal square-card layout,
+collapsed/search state, scroll retention, both print/close/reset bars, and narrow
+layouts. `eagle_lab_ui.test.js` verifies that duplicate submit controls share one
+request, disable together and both disappear after a successful submission.
 
 Run the automated suite from the repository root:
 

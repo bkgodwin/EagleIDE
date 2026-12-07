@@ -1321,9 +1321,12 @@ capabilities, lab descriptions, command reference, and operations notes.
 ================================================================================
 
 The Lab is the hands-on workspace for lab reports, simulations and class servers.
-Its home page focuses on searchable lab reports. Selecting one opens a full-width
+Its home page focuses on searchable lab reports. Folders start collapsed; open one
+to browse square report cards in a horizontal row using its scrollbar, a trackpad,
+or a touch swipe. Selecting one opens a full-width
 report directly below its cards, with autosave and portrait printing. Site navigation
-and the Lab tabs remain available while working. Tabs retain your open report and
+and square-cornered report action bars at the top and bottom stay available.
+The Lab tabs remain available while working. Tabs retain your open report and
 manual search. Simulator keeps your personal saved diagrams and returns to the same
 tab after editing. Data Center appears when the class has assigned servers; every
 authorized server is shown as Checking before its status is known, then updated

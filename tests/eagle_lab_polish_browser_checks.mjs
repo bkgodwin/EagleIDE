@@ -81,7 +81,7 @@ async function verifyTouchConsole(page) {
   await workspace.getByRole('button',{name:'Open report'}).tap();
   const report=await verifyTouchWindows(page);
   assert.equal(await report.locator('[data-report-print]').count(),0);
-  await report.getByRole('button',{name:'Close for now'}).tap();
+  await report.getByRole('button',{name:'Close for now'}).first().tap();
   await report.waitFor({state:'detached'});
   await workspace.getByRole('button',{name:'Lab Manual',exact:true}).tap();
   const manual=page.locator('.lab-manual-window');await manual.waitFor();
@@ -115,16 +115,16 @@ if(webkitMode){
     const report=await verifyTouchWindows(page);
     await report.locator('[data-report-question="notes"]').fill('WebKit teacher practice');
     assert.equal(await report.locator('[data-report-submit]').count(),0);
-    await report.getByRole('button',{name:'Close for now'}).tap();
+    await report.getByRole('button',{name:'Close for now'}).first().tap();
     await report.waitFor({state:'detached'});
     await page.getByRole('button',{name:/Your first self hosted service/}).tap();
     await report.waitFor();
     await page.evaluate(()=>EagleLab.openReportById(EagleLab.getState().report.assignmentId));
     assert.equal((await report.boundingBox()).y,0);
     assert.equal(await report.locator('[data-report-question="notes"]').inputValue(),'WebKit teacher practice');
-    await report.getByRole('button',{name:'Reset my practice'}).tap();
+    await report.getByRole('button',{name:'Reset my practice'}).first().tap();
     await report.getByText('Practice reset',{exact:true}).waitFor();
-    await report.getByRole('button',{name:'Close for now'}).tap();
+    await report.getByRole('button',{name:'Close for now'}).first().tap();
     await report.waitFor({state:'detached'});
     await page.locator('#eagleLabManualBtn').tap();
     const manual=page.locator('.lab-manual-window');
@@ -149,7 +149,7 @@ try{
   await touchPage.locator('#eagleLabViewBtn').tap();
   await touchPage.getByRole('button',{name:/Your first self hosted service/}).tap();
   const touchReport=await verifyTouchWindows(touchPage);
-  await touchReport.getByRole('button',{name:'Close for now'}).tap();
+  await touchReport.getByRole('button',{name:'Close for now'}).first().tap();
   await verifyTouchConsole(touchPage);
   await touchContext.close();
 
@@ -164,7 +164,7 @@ try{
   assert.ok(await student.locator('[data-step="0"]').evaluate(el=>el.getBoundingClientRect().width>=24));
   assert.equal(await student.locator('.lab-report-fullscreen').count(),1);
   assert.equal(await student.locator('[data-float-minimize]').count(),0);
-  await student.getByRole('button',{name:'Close for now'}).click();await student.locator('.lab-report-overlay').waitFor({state:'detached'});
+  await student.getByRole('button',{name:'Close for now'}).first().click();await student.locator('.lab-report-overlay').waitFor({state:'detached'});
   await student.locator('#eagleLabManualBtn').click();await student.locator('.lab-manual-window').waitFor();await student.locator('.lab-manual-search input').fill('network');await student.locator('[data-chapter="network"]').click();await student.locator('.lab-copy-text').first().click();assert.equal(await student.evaluate(()=>navigator.clipboard.readText()),'ip -br addr');await screenshot(student,'lab-manual-dark');
   await student.setViewportSize({width:390,height:844});await inBounds(student,'.lab-manual-window');await screenshot(student,'lab-manual-mobile');await student.locator('[data-manual-close]').click();await student.locator('[data-lab-tab="data-center"]').click();
   for(const light of [false,true]){await student.evaluate(light=>document.body.classList.toggle('light-mode',light),light);await student.locator('#eagleLabSearch').fill('');await screenshot(student,'lab-student-mobile-'+(light?'light':'dark'));assert.ok(await student.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
@@ -215,7 +215,7 @@ try{
   assert.ok((await topReport.boundingBox()).width<beforeResize.width,'Keyboard resizing changes the console report width');
   await topReport.getByRole('button',{name:'Minimize report'}).click();
   await topReport.locator('[data-float-restore]').click();
-  await topReport.getByRole('button',{name:'Close for now'}).click();
+  await topReport.getByRole('button',{name:'Close for now'}).first().click();
   await workspace.getByRole('button',{name:'Lab Manual',exact:true}).click();
   const floatingManual=student.locator('.lab-manual-window');await floatingManual.waitFor();
   assert.equal(await student.locator('.lab-manual-overlay.lab-report-fullscreen').count(),0);
@@ -235,19 +235,19 @@ try{
   const practice=teacher.locator('.lab-report-window');
   assert.equal(await practice.locator('[data-report-submit]').count(),0);
   await practice.locator('[data-report-question="notes"]').fill('Private teacher practice');
-  await practice.getByRole('button',{name:'Close for now'}).click();
+  await practice.getByRole('button',{name:'Close for now'}).first().click();
   await practice.waitFor({state:'detached'});
   await teacher.getByRole('button',{name:/Your first self hosted service/}).click();
   assert.equal(await practice.locator('[data-report-question="notes"]').inputValue(),'Private teacher practice');
   await screenshot(teacher,'lab-teacher-practice');
-  await practice.getByRole('button',{name:'Reset my practice'}).click();
+  await practice.getByRole('button',{name:'Reset my practice'}).first().click();
   await practice.getByText('Practice reset',{exact:true}).waitFor();
   assert.equal(await practice.locator('[data-report-question="notes"]').inputValue(),'');
-  await practice.getByRole('button',{name:'Close for now'}).click();
+  await practice.getByRole('button',{name:'Close for now'}).first().click();
   await practice.waitFor({state:'detached'});
   await student.getByRole('button',{name:/Your first self hosted service/}).click();
   assert.equal(await student.locator('[data-report-question="notes"]').inputValue(),'The guest has a private IPv4 address.');
-  await student.getByRole('button',{name:'Close for now'}).click();
+  await student.getByRole('button',{name:'Close for now'}).first().click();
   const assignments = (await (await studentContext.request.get(base + '/api/assignments', {
     headers:{'X-User-Token':'agenda-student'},
   })).json()).assignments;
@@ -359,10 +359,10 @@ try{
   const firstAnswer='I checked the service with a browser.';
   await published.locator('textarea').fill(firstAnswer);
   const firstSubmission=student.waitForResponse(response=>response.url().endsWith('/api/quiz/submit'));
-  await published.getByRole('button',{name:'Submit report'}).click();
+  await published.getByRole('button',{name:'Submit report'}).first().click();
   assert.equal((await firstSubmission).status(),200);
   await published.getByText('Submitted',{exact:true}).waitFor();
-  await published.getByRole('button',{name:'Close for now'}).click();
+  await published.getByRole('button',{name:'Close for now'}).first().click();
   await published.waitFor({state:'detached'});
   const secondAnswer='I checked the service logs and then sent a request.';
   const secondHeaders={'X-User-Token':'agenda-second-student'};

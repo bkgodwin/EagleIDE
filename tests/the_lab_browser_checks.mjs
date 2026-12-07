@@ -128,7 +128,7 @@ try {
   await report.waitFor();
   assert.equal(await page.evaluate(() => document.querySelector('.app-shell').inert), false);
   assert.equal(await page.locator('.site-primary-nav').isVisible(), true);
-  assert.equal(await report.locator('[data-report-print]').count(), 1);
+  assert.equal(await report.locator('[data-report-print]').count(), 2);
   assert.equal(await page.evaluate(() => location.pathname), '/lab');
   assert.ok(
     await report.evaluate(
@@ -164,17 +164,20 @@ try {
   await page.evaluate(() => {
     window.print = () => (window.__printed = true);
   });
-  await report.locator('[data-report-print]').click();
-  await page.waitForFunction(() => window.__printed);
-  await page.emulateMedia({ media: 'print' });
-  assert.equal(await page.locator('.lab-print-sheet').isVisible(), true);
-  if (!touch)
-    assert.equal(
-      await page.locator('.lab-print-sheet').evaluate((el) => getComputedStyle(el).page),
-      'eagle-lab-report'
-    );
-  await page.emulateMedia({ media: 'screen' });
-  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  for (const button of await report.locator('[data-report-print]').all()) {
+    await page.evaluate(() => (window.__printed = false));
+    await button.click();
+    await page.waitForFunction(() => window.__printed);
+    await page.emulateMedia({ media: 'print' });
+    assert.equal(await page.locator('.lab-print-sheet').isVisible(), true);
+    if (!touch)
+      assert.equal(
+        await page.locator('.lab-print-sheet').evaluate((el) => getComputedStyle(el).page),
+        'eagle-lab-report'
+      );
+    await page.emulateMedia({ media: 'screen' });
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  }
   await activate(page, 'simulator');
   const library = page.locator('.lab-simulator-library');
   await library.waitFor();
@@ -224,7 +227,7 @@ try {
   await page.keyboard.press('Home');
   assert.equal(await page.locator('[data-lab-tab="reports"]').getAttribute('aria-selected'), 'true');
   // An in-flight report open cannot pull the student away from another tab.
-  await report.getByRole('button', { name: 'Close for now' }).click();
+  await report.getByRole('button', { name: 'Close for now' }).first().click();
   let releaseReport;
   const reportGate = new Promise((resolve) => (releaseReport = resolve));
   await page.route('**/api/lab-reports/*/report', async (route) => {
@@ -279,7 +282,7 @@ try {
   const floating = page.locator('.lab-report-overlay:not(.lab-report-fullscreen) .lab-report-window');
   await floating.waitFor();
   assert.equal(await floating.locator('[data-report-print]').count(), 0);
-  await floating.getByRole('button', { name: 'Close for now' }).click();
+  await floating.getByRole('button', { name: 'Close for now' }).first().click();
   await workspace.locator('[data-workspace-manual]').click();
   assert.equal(await page.locator('.lab-manual-overlay:not(.lab-report-fullscreen)').count(), 1);
   assert.ok(
@@ -326,12 +329,160 @@ try {
   await teacher.evaluate((id) => EagleLab.openReportById(id), (await reference.json()).assignment.id);
   await teacher.locator('.lab-report-embedded').waitFor();
   await teacher.locator('.lab-diagram-preview>svg').waitFor();
-  assert.equal(await teacher.locator('[data-report-print]').count(), 2);
+  assert.equal(await teacher.locator('[data-report-print]').count(), 4);
+  const practice = teacher.locator('#eagleLabReportWorkspace');
+  for (const end of ['header', '.lab-report-actions']) {
+    await practice.locator('[data-report-question=answer]').fill('Practice to reset from ' + end);
+    await practice.locator(end + ' [data-report-reset]').click();
+    await teacher.waitForFunction(() => document.querySelector('[data-report-question=answer]').value === '');
+    assert.equal(
+      await practice
+        .locator(end + ' [data-report-reset]')
+        .evaluate((el) => getComputedStyle(el).borderRadius),
+      '0px'
+    );
+  }
+  // Many reports stay in one square-card row instead of increasing the page height.
+  const teacherHeaders = { 'X-Teacher-Token': 'agenda-teacher' };
+  const folderResult = await context.request.post(base + '/api/assignments/folders', {
+    headers: teacherHeaders,
+    data: { classId: 'agenda-class', action: 'create', name: 'Systems investigations' }
+  });
+  assert.equal(folderResult.status(), 200, await folderResult.text());
+  const folderId = (await folderResult.json()).folders.find((f) => f.name === 'Systems investigations').id;
+  for (let i = 1; i <= 8; i++) {
+    const created = await context.request.post(base + '/api/assignments/create', {
+      headers: teacherHeaders,
+      data: {
+        classId: 'agenda-class',
+        name: 'Shelf report ' + i,
+        task: 'Inspect the Linux guest network interfaces and document service connectivity.',
+        assignmentType: 'lab_report',
+        allowSubmissionAnyTime: true,
+        quiz: {
+          questions: [
+            { id: 'notes', type: 'written', question: 'Record the interface configuration.', points: 1 }
+          ]
+        }
+      }
+    });
+    assert.equal(created.status(), 200, await created.text());
+    const id = (await created.json()).assignment.id;
+    assert.equal(
+      (
+        await context.request.post(base + '/api/assignments/update', {
+          headers: teacherHeaders,
+          data: { assignmentId: id, active: true }
+        })
+      ).status(),
+      200
+    );
+    assert.equal(
+      (
+        await context.request.post(base + '/api/assignments/folders', {
+          headers: teacherHeaders,
+          data: { classId: 'agenda-class', action: 'move', folderId, assignmentId: id }
+        })
+      ).status(),
+      200
+    );
+  }
+  await page.locator('#labReportsRefresh').click();
+  const folder = page.locator(`[data-report-folder="${folderId}"]`);
+  await folder.waitFor();
+  assert.equal(await folder.evaluate((el) => el.open), false);
+  assert.ok((await folder.boundingBox()).height < 60);
+  await folder.locator('summary').click();
+  const shelf = folder.locator('.lab-report-shelf'),
+    cards = shelf.locator('[data-lab-report]');
+  assert.equal(await cards.count(), 8);
+  const geometry = await shelf.evaluate((el) => ({
+    scroll: el.scrollWidth,
+    width: el.clientWidth,
+    height: el.clientHeight,
+    cards: [...el.querySelectorAll('button')].map((card) => {
+      const r = card.getBoundingClientRect();
+      return { w: r.width, h: r.height, top: r.top };
+    })
+  }));
+  assert.ok(geometry.scroll > geometry.width);
+  assert.ok(geometry.height < 230, JSON.stringify(geometry));
+  assert.ok(
+    geometry.cards.every((c) => Math.abs(c.w - c.h) < 1 && Math.abs(c.top - geometry.cards[0].top) < 1)
+  );
+  const bar = folder.locator('[data-shelf-scroll]');
+  await bar.waitFor();
+  await bar.focus();
+  await page.keyboard.press('End');
+  await page.waitForFunction((id) => {
+    const el = document.querySelector(`[data-report-folder="${id}"] .lab-report-shelf`);
+    return Math.abs(el.scrollLeft - (el.scrollWidth - el.clientWidth)) < 2;
+  }, folderId);
+  await page.keyboard.press('Home');
+  await page.waitForFunction(
+    (id) => document.querySelector(`[data-report-folder="${id}"] .lab-report-shelf`).scrollLeft === 0,
+    folderId
+  );
+  await cards.last().click();
+  const shelfReport = page.locator('#eagleLabReportWorkspace .lab-report-window');
+  await shelfReport.waitFor();
+  const scroll = await shelf.evaluate((el) => el.scrollLeft);
+  assert.ok(scroll > 0);
+  for (const end of ['header', '.lab-report-actions']) {
+    const buttons = shelfReport.locator(end + ' .lab-report-command');
+    assert.equal(await buttons.count(), 3);
+    assert.ok(
+      await buttons.evaluateAll((items) => items.every((el) => getComputedStyle(el).borderRadius === '0px'))
+    );
+  }
+  await shelfReport.locator('.lab-report-actions [data-report-close]').click();
+  assert.equal(await folder.evaluate((el) => el.open), true);
+  assert.ok(Math.abs((await shelf.evaluate((el) => el.scrollLeft)) - scroll) < 2);
+  await folder.locator('summary').click();
+  await page.locator('#labReportSearch').fill('Shelf report 8');
+  assert.equal(await folder.evaluate((el) => el.open), true);
+  assert.equal(await shelf.locator('[data-lab-report]:visible').count(), 1);
+  await page.locator('#labReportSearch').fill('');
+  assert.equal(await folder.evaluate((el) => el.open), false);
+  await folder.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await cards.first().click();
+  await shelfReport.waitFor();
+  await shelfReport.locator('header [data-report-close]').click();
+  for (const light of [false, true]) {
+    await page.evaluate((light) => document.body.classList.toggle('light-mode', light), light);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await bounds(page);
+    await shelf.evaluate((el) => (el.scrollLeft = 0));
+    if (touch) {
+      const scrollbar = folder.locator('[data-shelf-scroll]');
+      await scrollbar.waitFor();
+      const box = await scrollbar.boundingBox();
+      await scrollbar.tap({ position: { x: box.width * 0.8, y: box.height / 2 } });
+    } else {
+      await shelf.hover();
+      await page.mouse.wheel(500, 0);
+    }
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-report-folder="${id}"] .lab-report-shelf`).scrollLeft > 0,
+      folderId
+    );
+    await shot(page, 'compact-report-shelf-' + (light ? 'light' : 'dark'));
+  }
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await page.evaluate(() => document.body.classList.remove('light-mode'));
+  await page.locator('[data-lab-home]').click();
+  await shot(page, 'compact-lab-home');
+  assert.equal(await page.locator('.lab-art-caption').textContent(), 'Welcome to the lab');
+  const background = await page
+    .locator('#eagleLabView')
+    .evaluate((el) => getComputedStyle(el).getPropertyValue('--lab-bg').trim());
+  assert.equal(background, '#03080f');
   const health = await context.request.get(base + '/health');
   assert.equal((await health.json()).ok, true);
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: The Lab tabs, deferred stable server cards, embedded report autosave, Simulator roundtrip, manual, stale opens, keyboard, mobile themes, class grants and retained console iframe'
+    'PASS: compact square report shelves, folder/search/scroll state, paired print/close/reset controls, The Lab tabs, autosave, Simulator, keyboard, mobile themes, class grants and retained console iframe'
   );
 } finally {
   await browser.close();
