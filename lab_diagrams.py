@@ -309,9 +309,17 @@ def register(app, eagle, root):
     python_slots = threading.BoundedSemaphore(2)
     python_rates, python_lock = {}, threading.Lock()
     def actor():
+        if getattr(eagle, '_require_admin', lambda req: False)(request):
+            return '__admin__'
         teacher = eagle._require_teacher(request)
-        user = teacher or eagle._require_user(request)
+        manager = getattr(eagle, '_require_wiki_manager', lambda req: None)(request)
+        user = teacher or manager or eagle._require_user(request)
+        if user and not teacher and not manager and getattr(eagle, '_guest_workspace', lambda value: False)(user):
+            return None
         return user['email'].strip().lower() if user else None
+
+    def preview_identity():
+        return actor() or 'guest:' + (request.remote_addr or '')
 
     @app.after_request
     def private(response):
@@ -322,9 +330,7 @@ def register(app, eagle, root):
     @app.post('/api/lab-diagrams/python/check')
     @app.post('/api/lab-diagrams/python/parse')
     def python_check():
-        account = actor()
-        if not account:
-            return jsonify(ok=False, error='Student or teacher login required'), 401
+        account = preview_identity()
         if request.content_length and request.content_length > 272000:
             return jsonify(ok=False, error='Python preview is too large'), 413
         with python_lock:
@@ -344,7 +350,7 @@ def register(app, eagle, root):
             data = json.loads(body)
             source = data.get('source') if isinstance(data, dict) else None
             result = parse_program(source, CATALOG) if request.path.endswith('/parse') else check_source(source)
-            if not actor() or actor() != account:
+            if preview_identity() != account:
                 return jsonify(ok=False, error='Your account session changed'), 401
             return jsonify(ok=True, data=result)
         except ValueError as exc:

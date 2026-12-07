@@ -2215,6 +2215,8 @@
       const size = applyWikiFontSize(event.target.value);
       showStatus(`Wiki text size set to ${event.target.selectedOptions?.[0]?.textContent || `${size}px`}.`);
     });
+    $('wikiHeroWikiBtn')?.addEventListener('click',openDrawer);
+    $('wikiHeroLabBtn')?.addEventListener('click',()=>window.EagleFeatures.openEagleLab(null,{tab:'reports'}));
     $('wikiHeroIdeBtn')?.addEventListener('click', () => showIDE());
     $('ideViewBtn')?.addEventListener('click', () => showIDE());
     $('wikiReturnBtn')?.addEventListener('click', returnToWiki);

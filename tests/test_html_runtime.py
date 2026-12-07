@@ -2,6 +2,7 @@ import builtins
 import getpass
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -45,10 +46,13 @@ class HtmlRuntimeTestCase(unittest.TestCase):
             "email": self.email,
             "name": "HTML Student",
             "role": "student",
-            "class_id": None,
-            "class_ids": [],
+            "class_id": "workspace-fixture",
+            "class_ids": ["workspace-fixture"],
         }
         eagle._save_users({"users": [dict(eagle._student_tokens[self.token])]})
+        class_patch = patch.object(eagle, "CLASSES_FILE", self.root / "workspace-classes.json")
+        class_patch.start(); self.addCleanup(class_patch.stop)
+        eagle._save_classes({"classes": [{"id": "workspace-fixture", "name": "Workspace fixture", "teacher_email": "teacher@example.test", "students": [], "settings": {}}]})
         self.user_dir = eagle._get_user_dir(self.email)
         self.user_dir.mkdir(parents=True)
         (self.user_dir / "index.html").write_text(

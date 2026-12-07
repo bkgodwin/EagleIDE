@@ -893,7 +893,7 @@
     const button=event.target.closest?.('.lesson-plan-file,.lesson-plan-assignment');
     if(!button || button.disabled) return;
     const host=button.closest('[data-agenda-class]'), classId=host?.dataset.agendaClass, week=host?.dataset.agendaWeek;
-    if(!classId || !week) return;
+    if(!classId || !week || button.closest('[data-public-view="true"]')) return;
     event.preventDefault(); const ctx=context(), scope=JSON.stringify(authHeaders('account'));
     const selectedClass=ctx.currentStudentClassId, wikiClass=window.WikiReader?.getState?.().selectedClassId;
     button.disabled=true;
@@ -911,6 +911,9 @@
   }
 
   async function loadHomePlan(week = '', classIdHint = '') {
+    if(window.PublicLessons?.guest())return window.PublicLessons.load(week);
+    if($('publicAgendaControls'))$('publicAgendaControls').hidden=true;
+    $('studentLessonPlanHost')?.removeAttribute?.('data-public-view');
     const ctx = context();
     const section = $('studentLessonPlanSection');
     if (!section) return;
@@ -971,8 +974,8 @@
     $('lessonPlanExternalLinkModal')?.addEventListener('click', (event) => {
       if (event.target === $('lessonPlanExternalLinkModal')) closeExternalLinkModal();
     });
-    $('studentLessonPlanPrevious')?.addEventListener('click', () => state.homeData?.previous_week && loadHomePlan(state.homeData.previous_week));
-    $('studentLessonPlanNext')?.addEventListener('click', () => state.homeData?.next_week && loadHomePlan(state.homeData.next_week));
+    $('studentLessonPlanPrevious')?.addEventListener('click', () => window.PublicLessons?.guest()?window.PublicLessons.previous():state.homeData?.previous_week && loadHomePlan(state.homeData.previous_week));
+    $('studentLessonPlanNext')?.addEventListener('click', () => window.PublicLessons?.guest()?window.PublicLessons.next():state.homeData?.next_week && loadHomePlan(state.homeData.next_week));
     let authScope=context().TEACHER_TOKEN || '';
     window.addEventListener('eagle-context-updated', () => {
       const next=context().TEACHER_TOKEN || '';

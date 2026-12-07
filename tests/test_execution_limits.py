@@ -8,6 +8,7 @@ import sqlite3
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from unittest import mock
 
@@ -59,9 +60,12 @@ class ExecutionLimitTestCase(unittest.TestCase):
             "email": self.email,
             "name": "Runner Student",
             "role": "student",
-            "class_id": None,
-            "class_ids": [],
+            "class_id": "workspace-fixture",
+            "class_ids": ["workspace-fixture"],
         }
+        class_patch = patch.object(eagle, "CLASSES_FILE", self.root / "workspace-classes.json")
+        class_patch.start(); self.addCleanup(class_patch.stop)
+        eagle._save_classes({"classes": [{"id": "workspace-fixture", "name": "Workspace fixture", "teacher_email": "teacher@example.test", "students": [], "settings": {}}]})
         self.user_dir = eagle._get_user_dir(self.email)
         self.user_dir.mkdir(parents=True, exist_ok=True)
         self.teacher_token = "runner-teacher-token"
@@ -74,7 +78,7 @@ class ExecutionLimitTestCase(unittest.TestCase):
         eagle._save_users({"users": [dict(eagle._student_tokens[self.token]), dict(eagle._teacher_tokens[self.teacher_token])]})
         eagle.CLASSES_FILE.write_text(
             json.dumps({
-                "classes": [{
+                "classes": [{"id":"workspace-fixture","name":"Runtime class","teacher_email":self.teacher_email,"students":[self.email],"settings":{}}, {
                     "id": "owned-class",
                     "name": "Owned Class",
                     "teacher_email": self.teacher_email,
@@ -176,9 +180,10 @@ class ExecutionLimitTestCase(unittest.TestCase):
             "email": email,
             "name": f"Runner {suffix.title()}",
             "role": "student",
-            "class_id": None,
-            "class_ids": [],
+            "class_id": "workspace-fixture",
+            "class_ids": ["workspace-fixture"],
         }
+        users = eagle._load_users(); users["users"].append(dict(eagle._student_tokens[token])); eagle._save_users(users)
         self.addCleanup(eagle._student_tokens.pop, token, None)
         eagle._get_user_dir(email).mkdir(parents=True, exist_ok=True)
         return token
@@ -539,8 +544,8 @@ class ExecutionLimitTestCase(unittest.TestCase):
         })
         eagle._save_users({"users": [dict(eagle._student_tokens[self.token]), dict(eagle._teacher_tokens[self.teacher_token])]})
         classes = json.loads(eagle.CLASSES_FILE.read_text(encoding="utf-8"))
-        classes["classes"][0]["students"] = [self.email]
-        classes["classes"][0]["settings"] = {"student_ide_access_enabled": False}
+        next(item for item in classes["classes"] if item["id"] == "owned-class")["students"] = [self.email]
+        next(item for item in classes["classes"] if item["id"] == "owned-class")["settings"] = {"student_ide_access_enabled": False}
         eagle.CLASSES_FILE.write_text(json.dumps(classes), encoding="utf-8")
         eagle._classes_cache = None
 

@@ -170,7 +170,7 @@ def register(
             class_ids = [str(item) for item in get_user_class_ids(current.get("record")) if class_access(current, str(item))]
         available = current["role"] == "admin" or (global_enabled() and (current["role"] == "teacher" or bool(class_ids)))
         infra = infra_access()
-        response = jsonify(ok=True, data={"available": available or infra["available"],
+        response = jsonify(ok=True, data={"available": True, "guest_workspace": infra.get("guest_workspace", current["role"] == "guest"),
             "server_available": available, "server_class_ids": class_ids,
             "infra_available": infra["available"], "infra_class_ids": infra["class_ids"],
             "class_ids": sorted(set(class_ids + infra["class_ids"])), "role": infra.get("role", current["role"])})

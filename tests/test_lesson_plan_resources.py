@@ -153,7 +153,7 @@ class AgendaResourcesTests(unittest.TestCase):
         users=eagle._load_users()
         for user in users['users']:
             if user['email']==self.student_email:
-                user.update(class_id='',class_ids=[])
+                user.update(class_id=self.class_two,class_ids=[self.class_two])
         eagle._save_users(users)
         classes=eagle._load_classes();classes['classes'][0]['students']=[];eagle._save_classes(classes)
         url=f'/api/classes/{self.class_one}/lesson-plans/{self.week}/files/{asset["id"]}/open'

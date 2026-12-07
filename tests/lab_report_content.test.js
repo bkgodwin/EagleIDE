@@ -80,14 +80,11 @@ test('availability rejects a stale account response and deduplicates in-flight r
   await sandbox.window.EagleLabAccess.refresh();assert.equal(requests.length,2);
 });
 
-test('a disabled configuration invalidates a previously accepted in-flight access read',async()=>{
-  let finish;
-  const ctx={USER_TOKEN:'same',currentConfig:{eagle_lab_enabled:true}},button={};
-  const sandbox={window:{EagleIDE:{getContext:()=>ctx},addEventListener(){},dispatchEvent(){}},document:{getElementById:()=>button},AbortSignal,CustomEvent:class{},fetch:()=>new Promise(resolve=>finish=resolve)};
+test('public Lab remains discoverable when private classroom features are disabled',async()=>{
+  const ctx={currentConfig:{eagle_lab_enabled:false,infra_sim_enabled:false}},button={};
+  const sandbox={window:{EagleIDE:{getContext:()=>ctx},addEventListener(){},dispatchEvent(){}},document:{getElementById:()=>button},AbortSignal,CustomEvent:class{},fetch:async()=>({ok:true,json:async()=>({ok:true,data:{available:true,infra_available:true,server_available:false,class_ids:[]}})})};
   vm.runInNewContext(source('eagle-lab-access.js'),sandbox);
-  const pending=sandbox.window.EagleLabAccess.refresh();ctx.currentConfig.eagle_lab_enabled=false;
-  await sandbox.window.EagleLabAccess.refresh();finish({ok:true,json:async()=>({ok:true,data:{available:true,class_ids:['old']}})});await pending;
-  assert.equal(button.hidden,true);
+  await sandbox.window.EagleLabAccess.refresh();assert.equal(button.hidden,false);
 });
 
 test('CoTeacher report reads use the student token while media authoring retains its scoped teacher header',()=>{

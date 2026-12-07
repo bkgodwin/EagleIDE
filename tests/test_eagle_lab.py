@@ -109,15 +109,15 @@ class EagleLabRouteTests(unittest.TestCase):
     def test_access_is_lightweight_and_rechecks_global_class_and_membership(self):
         route='/api/eagle-lab/access'
         with patch('eagle_lab_features._probe') as probe:
-            self.assertFalse(self.client.get(route).json['data']['available'])
-            self.assertFalse(self.client.get(route,headers=self.student_headers).json['data']['available'])
+            self.assertFalse(self.client.get(route).json['data']['server_available'])
+            self.assertFalse(self.client.get(route,headers=self.student_headers).json['data']['server_available'])
             self.config['eagle_lab_enabled']=True
             self.store.set_class_rule('class-a',{'enabled':True,'server_ids':[]})
             response=self.client.get(route,headers=self.student_headers)
             self.assertEqual(response.json['data']['class_ids'],['class-a'])
             self.assertEqual(response.headers['Cache-Control'],'private, no-store')
             self.student['class_ids']=[]
-            self.assertFalse(self.client.get(route,headers=self.student_headers).json['data']['available'])
+            self.assertFalse(self.client.get(route,headers=self.student_headers).json['data']['server_available'])
             probe.assert_not_called()
 
     def test_infra_only_navigation_never_grants_server_access(self):
@@ -135,7 +135,7 @@ class EagleLabRouteTests(unittest.TestCase):
             self.assertEqual(self.client.get('/api/eagle-lab/servers/'+server['id']+'/credentials?class_id=class-a',headers=self.student_headers).status_code,403)
             probe.assert_not_called()
         self.infra.update(available=False,class_ids=[])
-        self.assertFalse(self.client.get('/api/eagle-lab/access',headers=self.student_headers).json['data']['available'])
+        self.assertFalse(self.client.get('/api/eagle-lab/access',headers=self.student_headers).json['data']['server_available'])
 
     def test_teacher_settings_can_skip_probes_and_never_expose_credentials(self):
         self.store.save_server({'hostname':'Private server','ip':'10.0.0.2','password':'fixture-password'})

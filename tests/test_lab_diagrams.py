@@ -180,7 +180,7 @@ class PersonalDiagramTests(unittest.TestCase):
 
     def test_parse_is_private_rate_bounded_and_does_not_execute_source(self):
         url='/api/lab-diagrams/python/parse'
-        self.assertEqual(self.client.post(url,json={'source':'print(1)'}).status_code,401)
+        self.assertEqual(self.client.post(url,json={'source':'print(1)'}).status_code,200)
         target=Path(self.temp.name)/'parse-must-not-write'
         code=f'open({str(target)!r}, "w").write("not executed")'
         parsed=self.client.post(url,headers=self.headers,json={'source':code})
@@ -206,7 +206,7 @@ class PersonalDiagramTests(unittest.TestCase):
 
     def test_python_syntax_preview_is_authenticated_bounded_and_never_executes(self):
         url='/api/lab-diagrams/python/check'
-        self.assertEqual(self.client.post(url,json={'source':'print(1)'}).status_code,401)
+        self.assertEqual(self.client.post(url,json={'source':'print(1)'}).status_code,200)
         good=self.client.post(url,headers=self.headers,json={'source':'class Thing:\n    def value(self):\n        return 3\n\nprint(Thing().value())\n'})
         self.assertTrue(good.json['data']['valid'])
         bad=self.client.post(url,headers=self.headers,json={'source':'return 3'})

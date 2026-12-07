@@ -9,13 +9,15 @@
   const makeId = prefix => prefix + '-' + crypto.randomUUID();
   const state = {};
   let bootstrap, pending, bootstrapKey, libraryAction=0, view=0;
+  const currentScope=()=>currentAuthKey()+'|'+(window.EagleLab.classId()||'');
   const visible = () => document.body.classList.contains('eagle-lab-mode') && !$('labPanelInfra').hidden;
   async function requestBootstrap(force=false) {
-    const key=currentAuthKey();
+    const key=currentScope();
     if(bootstrapKey!==key){bootstrapKey=key;bootstrap=null;pending=null;}
     if(pending)return pending;
     if(bootstrap&&!force)return bootstrap;
-    const request=api('/api/network/bootstrap').then(data=>{if(currentAuthKey()===key)bootstrap=data;return data;}).finally(()=>{if(pending===request)pending=null;});
+    const query=new URLSearchParams();if(window.EagleLab.classId())query.set('class_id',window.EagleLab.classId());
+    const request=api('/api/network/bootstrap?'+query).then(data=>{if(currentScope()===key)bootstrap=data;return data;}).finally(()=>{if(pending===request)pending=null;});
     pending=request;return request;
   }
   function libraryRow(title,description,attributes,{meta='',remove=''}={}) {
@@ -25,6 +27,7 @@
     $('networkPreviewWarning').hidden=!data.admin_preview;
     $('networkGuestNote').hidden=data.can_save;
     $('networkHubTools').hidden=false;
+    window.EagleLab.setInfraClasses(data.infra_lab_classes||[]);
     renderStarterCatalog(data);
     renderInfraLabCatalog(data);
     const sites = data.saved_sites || [];
@@ -46,21 +49,8 @@
   function renderInfraLabCatalog(data) {
     const teacher = data.role === 'teacher', preview = teacher || data.role === 'admin';
     const labs = data.infra_labs || [], classes = data.infra_lab_classes || [];
-    $('wifiLabsFolder').hidden = !['student', 'teacher', 'admin'].includes(data.role);
-    $('wifiLabsClassField').hidden = !teacher;
-    let classroom;
-    if (teacher) {
-      const same = state.infraLabClassKey === currentAuthKey();
-      const preferred = same ? state.infraLabClassId : context().currentTeacherClassId || state.teacherClassId;
-      state.infraLabClassId = same && preferred === '' ? '' :
-        classes.find(item => item.id === preferred)?.id || classes[0]?.id || '';
-      state.infraLabClassKey = currentAuthKey();
-      const select = $('wifiLabsClass');
-      select.innerHTML = '<option value="">Preview without a class</option>' + classes.map(item =>
-        `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`).join('');
-      select.value = state.infraLabClassId;
-      classroom = classes.find(item => item.id === select.value);
-    }
+    $('wifiLabsFolder').hidden = data.guest_workspace || !data.labs_enabled;
+    const classroom=classes.find(item=>item.id===(window.EagleLab.classId()||data.class_id));
     $('wifiLabsIntro').textContent = preview
       ? 'Open any lab for a private preview. Select a class to see student access; change assignments in the class dashboard.'
       : 'Build complete networks after Starter Labs. Scores are 70% network objectives and 30% conceptual questions.';
@@ -185,7 +175,6 @@
   $('infraRefresh').addEventListener('click',()=>show({force:true}));
   $('wifiOpenFile').addEventListener('click',()=>$('wifiProjectFile').click());
   $('wifiProjectFile').addEventListener('change',event=>{const file=event.target.files[0];event.target.value='';if(file)openInfra($('wifiOpenFile'),{file});});
-  $('wifiLabsClass').addEventListener('change',event=>{state.infraLabClassId=event.target.value;renderInfraLabCatalog(bootstrap);});
   $('networkLibrary').addEventListener('click',event=>{
     const b=event.target.closest('button');if(!b)return;
     if(b.dataset.openSite)openInfra(b,{siteId:b.dataset.openSite});
@@ -193,7 +182,7 @@
     if(b.dataset.deleteSite)deleteInfra(b.dataset.deleteSite);
     if(b.dataset.wifiLab)openInfra(b,{guidedLab:{id:b.dataset.wifiLab,classId:b.dataset.classId,title:b.dataset.title}});
   });
-  window.addEventListener('eagle-context-updated',()=>{if(bootstrapKey!==currentAuthKey()){view++;libraryAction++;bootstrap=null;pending=null;$('networkHubTools').hidden=true;$('networkLoading').textContent='';}});
+  window.addEventListener('eagle-context-updated',()=>{if(bootstrapKey!==currentScope()){view++;libraryAction++;bootstrap=null;pending=null;$('networkHubTools').hidden=true;$('networkLoading').textContent='';}});
   window.EagleInfra={show, suspend:()=>{view++;libraryAction++;window.WifiSite?.suspend();},
-    async preview(lab){await window.EagleLab.show({tab:'infra'});if(window.WifiSite?.canResume()){if(!await window.WifiSite.leave())return;$('networkLibrary').hidden=false;}return openInfra($('networkWifiBtn'),{guidedLab:lab});}};
+    async preview(lab){await window.EagleLab.show({tab:'infra',classId:lab.classId});if(window.WifiSite?.canResume()){if(!await window.WifiSite.leave())return;$('networkLibrary').hidden=false;}return openInfra($('networkWifiBtn'),{guidedLab:lab});}};
 })();

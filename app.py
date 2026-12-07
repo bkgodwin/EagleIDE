@@ -2538,11 +2538,20 @@ def _require_wiki_manager(req) -> Optional[dict]:
     return _current_session_user(_wiki_manager_tokens, token, "wiki_manager")
 
 
+def _guest_workspace(user=None) -> bool:
+    """Visitors and students without a current class have no persistent workspace."""
+    if user is None:
+        return True
+    if user.get("role", "student") != "student" and not user.get("is_coteacher"):
+        return False
+    return not _get_user_class_ids(user)
+
+
 def _require_user_for_files(req) -> Optional[dict]:
     """Allow authenticated account roles to access their own workspace."""
     user = _require_user(req)
     if user:
-        return user
+        return None if _guest_workspace(user) else user
     teacher = _require_teacher(req, allow_coteacher=True)
     if teacher:
         return teacher
@@ -2558,7 +2567,7 @@ def _require_user_for_files(req) -> Optional[dict]:
 def _student_ide_access_allowed(student: Optional[dict], class_id: str = "") -> tuple[bool, Optional[str]]:
     """Resolve the IDE switch for a student's selected class.
 
-    Students who have not joined a class retain their personal IDE. Once a
+    Students without a current class use the nonpersistent guest IDE. Once a
     student belongs to classes, an explicitly selected class must be one of
     those memberships and its teacher-controlled setting applies.
     """
@@ -2573,6 +2582,8 @@ def _student_ide_access_allowed(student: Optional[dict], class_id: str = "") -> 
     if not selected_class_id:
         class_ids = _get_user_class_ids(student_record)
         selected_class_id = next((value for value in class_ids if value), "")
+    if _guest_workspace(student_record):
+        return True, None
     if not selected_class_id:
         return True, None
     cls = _find_class_by_id(selected_class_id)
@@ -2594,6 +2605,8 @@ def _enforce_student_ide_http_access():
     student = _require_user(request)
     if not student:
         return None
+    if request.path.startswith("/api/files/") and _guest_workspace(student):
+        return jsonify(ok=False, error="Join a class to use workspace files. Guest code stays in the editor."), 403
     allowed, error = _student_ide_access_allowed(student, request.headers.get("X-Class-ID", ""))
     if not allowed:
         return jsonify(ok=False, error=error or "IDE access unavailable"), 403
@@ -8277,6 +8290,7 @@ class Runner(_ProcessRunnerBase):
         disabled_modules: frozenset[str] = frozenset(),
         source_name: str = "python-chart.py",
         trace_token: str = "",
+        restricted_workspace: bool = False,
     ) -> None:
         self.wall_seconds = _normalized_python_runtime_settings().get("python_execution_timeout_seconds", 30)
         self.cpu_seconds = max(1, int(self.wall_seconds))
@@ -8310,6 +8324,7 @@ class Runner(_ProcessRunnerBase):
             "EAGLE_RUN_WRITE_BUDGET_BYTES": str(write_budget),
             "EAGLE_DISABLED_MODULES": json.dumps(sorted(disabled_modules)),
             "EAGLE_RUN_SOURCE_NAME": Path(source_name or "python-chart.py").name,
+            "EAGLE_GUEST_WORKSPACE": "1" if restricted_workspace else "0",
             "EAGLE_CONTROLLED_FILES": json.dumps(assignment_development.protected_paths(sys.modules[__name__], allowed_root_path)),
             "MPLBACKEND": "Agg",
             "OMP_NUM_THREADS": "1",
@@ -8618,7 +8633,7 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
     info = None
     role = "guest"
     if user_token:
-        info = _student_tokens.get(user_token)
+        info = _current_session_user(_student_tokens, user_token, "student")
         role = "student"
         if not info:
             return None, "Run rejected: invalid or expired student session"
@@ -8660,10 +8675,12 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
                 _set_teacher_stream_state_for_sid(sid, old_class, False)
             _socket_sid_rooms[sid] = set()
         _socket_sid_info[sid] = {**(_socket_sid_info.get(sid) or {}), "email":email, "role":role, "token":token}
-        root = _get_user_dir(email)
-        root.mkdir(parents=True, exist_ok=True)
+        restricted = role == "student" and _guest_workspace(info)
+        root = None if restricted else _get_user_dir(email)
+        if root is not None:
+            root.mkdir(parents=True, exist_ok=True)
         run_dir = root
-        if file_path:
+        if file_path and root is not None:
             file_abs = _validate_user_path(root, file_path)
             if file_abs and file_abs.exists() and file_abs.is_file():
                 run_dir = file_abs.parent
@@ -8675,7 +8692,8 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
             "display_name": str(info.get("name") or email)[:100],
             "run_dir": run_dir,
             "allowed_root": root,
-            "guest_ip": "",
+            "restricted_workspace": restricted,
+            "guest_ip": (_socket_sid_ips.get(sid) or _get_request_ip(request)) if restricted else "",
         }, None
 
     if not _load_config().get("guest_ide_access_enabled", True):
@@ -8689,6 +8707,7 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
         "display_name": f"Guest ({guest_ip})",
         "run_dir": None,
         "allowed_root": None,
+        "restricted_workspace": True,
         "guest_ip": guest_ip,
     }, None
 
@@ -9148,6 +9167,7 @@ def _start_execution_request(entry: dict) -> None:
                     allowed_root=context.get("allowed_root"),
                     memory_limit_bytes=int(runtime_settings["python_memory_limit_mb"]) * 1024 * 1024,
                     disabled_modules=disabled_module_roots(runtime_settings.get("python_module_access")),
+                    restricted_workspace=bool(context.get("restricted_workspace")),
                     source_name=Path(file_path).name if file_path else "untitled.py",
                 )
             elif entry.get("is_javascript"):
@@ -9161,6 +9181,7 @@ def _start_execution_request(entry: dict) -> None:
                     allowed_root=context.get("allowed_root"),
                     memory_limit_bytes=int(runtime_settings["python_memory_limit_mb"]) * 1024 * 1024,
                     disabled_modules=disabled_module_roots(runtime_settings.get("python_module_access")),
+                    restricted_workspace=bool(context.get("restricted_workspace")),
                     source_name=Path(file_path).name if file_path else "untitled.py",
                 )
         except group_projects.ProjectError as error:

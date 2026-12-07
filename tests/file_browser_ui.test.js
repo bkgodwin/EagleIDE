@@ -60,7 +60,7 @@ test('autosave does not mark new edits clean when an older request completes', a
     let text = 'old text', release;
     let fileSavePromise = null;
     const editor = {getValue: () => text};
-    const syncEditorBridge = () => {};
+    const syncEditorBridge = () => {}; const guestWorkspace = () => false;
     const fileAuthHeaders = () => ({'X-User-Token':USER_TOKEN});
     const fileJsonHeaders = fileAuthHeaders;
     const fetch = (url, options) => {
@@ -104,7 +104,7 @@ test('concurrent saves serialize and the last save contains the newest edits', a
     let text = 'first', release;
     const bodies = [];
     const editor = {getValue: () => text};
-    const syncEditorBridge = () => {};
+    const syncEditorBridge = () => {}; const guestWorkspace = () => false;
     const fileAuthHeaders = () => ({'X-User-Token':USER_TOKEN});
     const fileJsonHeaders = fileAuthHeaders;
     const fetch = (url, options) => {

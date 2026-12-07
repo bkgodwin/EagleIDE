@@ -140,7 +140,7 @@
   document.addEventListener('click', event => {
     const trigger = event.target.closest?.('#eagleLabViewBtn');
     if (!trigger || window.EagleLab) return;
-    event.preventDefault(); event.stopImmediatePropagation(); openEagleLab(trigger);
+    event.preventDefault(); event.stopImmediatePropagation(); openEagleLab(trigger,{tab:'reports'});
   }, true);
   document.addEventListener('click', event => {
     if (!event.target.closest?.('[data-admin-settings-section="eagle-lab"]')) return;

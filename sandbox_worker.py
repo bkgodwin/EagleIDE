@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import ast as _ast
+import sys
+import dis
+import traceback
 import json
 import os
 import re
@@ -615,8 +618,8 @@ def _make_os_hardener(policy: PathPolicy, trusted_read_roots: tuple[str, ...] = 
     return _harden
 
 
-def _safe_input(prompt: Any = "") -> str:
-    import sys
+def _safe_input(prompt: Any = "", _sys=sys) -> str:
+    sys = _sys
 
     if prompt:
         sys.stdout.write(str(prompt))
@@ -888,18 +891,50 @@ def _runner_task_limit() -> int:
     return max(64, live_tasks + RUNNER_TASK_HEADROOM)
 
 
+def _guest_import(*_args, **_kwargs):
+    raise ImportError("Imports are unavailable in guest mode. Join a class for approved modules.")
+
+
+def _guest_open(*_args, **_kwargs):
+    raise PermissionError("File operations are unavailable in guest mode.")
+
+
 def _build_safe_builtins(
     policy: PathPolicy,
     budget: WriteBudget,
     blocked_roots: frozenset[str],
     blocked_exact: frozenset[str],
     artifact_manager: ChartArtifactManager,
+    restricted_workspace: bool = False,
 ) -> dict[str, Any]:
     builtins_mod = __import__("builtins")
     safe = dict(builtins_mod.__dict__)
     safe_open = SafeOpen(policy, budget)
     safe["open"] = safe_open
     safe["__import__"] = SafeImport(policy, safe_open, blocked_roots, blocked_exact, artifact_manager)
+    if restricted_workspace:
+        original_getattr, original_setattr, original_delattr, original_vars = getattr, setattr, delattr, vars
+        safe_methods = frozenset({"__init__", "__str__", "__repr__", "__len__", "__iter__", "__next__", "__getitem__", "__setitem__", "__enter__", "__exit__", "__name__"})
+        frame_attributes = frozenset({"gi_frame", "cr_frame", "ag_frame", "f_globals", "f_builtins", "f_locals", "tb_frame", "mro"})
+        def allowed_attribute(name):
+            return isinstance(name, str) and name not in frame_attributes and (not name.startswith("__") or name in safe_methods)
+        def guest_getattr(obj, name, *fallback):
+            if not allowed_attribute(name):
+                raise PermissionError("Runtime internals are unavailable in guest mode.")
+            return original_getattr(obj, name, *fallback)
+        def guest_setattr(obj, name, value):
+            if not allowed_attribute(name):
+                raise PermissionError("Runtime internals are unavailable in guest mode.")
+            return original_setattr(obj, name, value)
+        def guest_delattr(obj, name):
+            if not allowed_attribute(name):
+                raise PermissionError("Runtime internals are unavailable in guest mode.")
+            return original_delattr(obj, name)
+        def guest_vars(obj=None):
+            return {} if obj is None else {key: value for key, value in original_vars(obj).items() if allowed_attribute(key)}
+        safe.update(getattr=guest_getattr, setattr=guest_setattr, delattr=guest_delattr, vars=guest_vars)
+        safe["open"] = _guest_open
+        safe["__import__"] = _guest_import
     safe["input"] = _safe_input
     return safe
 
@@ -910,6 +945,7 @@ def _install_audit_hook(
     budget: WriteBudget,
     blocked_roots: frozenset[str],
     blocked_exact: frozenset[str],
+    restricted_workspace: bool = False,
 ) -> None:
     """Enforce the path/import/process boundary across alternate stdlib APIs."""
     import sys
@@ -984,7 +1020,30 @@ def _install_audit_hook(
         "os.utime",
     }
 
+    get_instructions = dis.get_instructions
+    code_type = type((lambda: None).__code__)
+    def guest_code(code):
+        pending = [code]
+        while pending:
+            block = pending.pop()
+            for op in get_instructions(block):
+                if op.opname in {"IMPORT_NAME", "IMPORT_FROM"}:
+                    raise ImportError("Imports are unavailable in guest mode.")
+                if op.opname in {"LOAD_ATTR", "LOAD_METHOD", "STORE_ATTR", "DELETE_ATTR"}:
+                    name = str(op.argval)
+                    methods = {"__init__", "__str__", "__repr__", "__len__", "__iter__", "__next__", "__getitem__", "__setitem__", "__enter__", "__exit__", "__name__"}
+                    if (name.startswith("__") and name not in methods) or name in {"gi_frame", "cr_frame", "ag_frame", "f_globals", "f_builtins", "f_locals", "tb_frame", "mro"}:
+                        raise PermissionError("Runtime internals are unavailable in guest mode.")
+            pending.extend(value for value in block.co_consts if isinstance(value, code_type))
+
     def audit(event: str, args: tuple[Any, ...]) -> None:
+        if restricted_workspace:
+            if event in {"exec", "function.__new__"} and args and isinstance(args[0], code_type):
+                guest_code(args[0])
+            if event == "import":
+                raise ImportError("Imports are unavailable in guest mode.")
+            if event == "open" or event in workspace_path_events or event in {"os.listdir", "os.scandir", "os.rename", "os.link", "os.symlink", "sqlite3.connect"}:
+                raise PermissionError("File operations are unavailable in guest mode.")
         if event == "import" and args:
             name = str(args[0] or "")
             root = name.split(".", 1)[0]
@@ -1042,6 +1101,8 @@ def _scrub_runtime_globals(safe_builtins: dict[str, Any]) -> None:
         "_compat_subprocess",
         "apply_landlock",
         "json",
+        "dis",
+        "traceback",
         "os",
         "_apply_native_containment",
         "_prepare_trusted_runtime_compatibility",
@@ -1061,10 +1122,11 @@ def _safe_exception_text(
     display_name: str,
     _os=os,
     _re=re,
+    _traceback=traceback,
 ) -> str:
     """Keep educational traceback details without exposing server paths."""
 
-    import traceback
+    traceback = _traceback
 
     while traceback_obj and str(traceback_obj.tb_frame.f_code.co_filename) == runtime_file:
         traceback_obj = traceback_obj.tb_next
@@ -1140,6 +1202,7 @@ def main() -> int:
         trace_limit_error = TraceLimitReached
         trace_recorder = TraceRecorder(user_code, display_name)
 
+    restricted_workspace = os.environ.get("EAGLE_GUEST_WORKSPACE") == "1"
     policy = PathPolicy(allowed_root)
     _apply_resource_limits()
     containment = _apply_native_containment(allowed_root, code_path)
@@ -1168,6 +1231,7 @@ def main() -> int:
         blocked_roots,
         blocked_exact,
         artifact_manager,
+        restricted_workspace=restricted_workspace,
     )
     real_stdout = sys.stdout
     real_stderr = sys.stderr
@@ -1178,7 +1242,7 @@ def main() -> int:
         real_stderr.flush()
     if trace_recorder is not None:
         safe_builtins["input"] = trace_recorder.make_input(real_stdout, sys.stdin, INPUT_TOKEN)
-    _install_audit_hook(policy, code_path, write_budget, blocked_roots, blocked_exact)
+    _install_audit_hook(policy, code_path, write_budget, blocked_roots, blocked_exact, restricted_workspace=restricted_workspace)
     # Trusted bootstrap has consumed these values; student os.environ must not expose them.
     for key in tuple(os.environ):
         if key.startswith("EAGLE_"):

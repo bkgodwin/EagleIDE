@@ -21,17 +21,17 @@
   }
   function count() {
     const inputs=[...$('labInfraScenarios').querySelectorAll('input')];
-    $('labInfraScenarioCount').textContent=`${inputs.filter(i=>i.checked).length}/${inputs.length} enabled`;
+    $('labInfraScenarioCount').textContent=`${data?.scenarios?.length||0} public scenarios`;
     $('labInfraSave').disabled=!drafts.has(classId)||writes.has(classId);
     $('labInfraDiscard').disabled=!drafts.has(classId)||writes.has(classId);
   }
   function renderAccess() {
     const draft=drafts.get(classId);
     $('labInfraEnabled').checked=draft?.access.infra??data.access.infra;
-    $('labInfraScenarios').innerHTML=data.scenarios.map(item=>`<label class="admin-setting-toggle"><input type="checkbox" data-infra-scenario="${esc(item.id)}" ${(draft?.scenario_visibility[item.id]??item.visible)?'checked':''}><span><strong>${esc(item.title)}</strong><small>${esc(item.description)}</small></span></label>`).join('');
+    $('labInfraScenarios').innerHTML=data.scenarios.map(item=>`<div><strong>${esc(item.title)}</strong><p>${esc(item.description)}</p></div>`).join('');
     $('labInfraRules').disabled=false;
-    $('labInfraPreview').disabled=!data.global_access.infra;
-    status(draft?'Unsaved Infra Sim access changes.':!data.global_access.infra?'Infra Sim is disabled school-wide. Class settings can still be saved.':'Access settings are saved.');
+    $('labInfraPreview').disabled=false;
+    status(draft?'Unsaved Infra Sim access changes.':!data.global_access.infra?'Assessed Infra Sim Labs are disabled school-wide. Public tools remain available. Class settings can still be saved.':'Access settings are saved.');
     count();
   }
   function renderLabs() {

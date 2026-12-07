@@ -24,13 +24,16 @@ class FileBrowserTests(unittest.TestCase):
         users_patch = patch.object(eagle, "USERS_FILE", self.root / "users.json")
         users_patch.start()
         self.addCleanup(users_patch.stop)
-        eagle._save_users({"users": [{"email": email, "role": "student", "enabled": True}
+        eagle._save_users({"users": [{"email": email, "role": "student", "enabled": True, "class_ids": ["files-class"]}
                                      for email in ("files@school.test", "other@school.test")]})
         self.token = "file-browser-test-student"
         self.other = "file-browser-test-other"
         for token, email in [(self.token, "files@school.test"), (self.other, "other@school.test")]:
-            eagle._student_tokens[token] = {"email": email, "role": "student", "class_ids": [], "class_id": None}
+            eagle._student_tokens[token] = {"email": email, "role": "student", "class_ids": ["files-class"], "class_id": "files-class"}
             self.addCleanup(eagle._student_tokens.pop, token, None)
+        class_patch = patch.object(eagle, "CLASSES_FILE", self.root / "workspace-classes.json")
+        class_patch.start(); self.addCleanup(class_patch.stop)
+        eagle._save_classes({"classes": [{"id": "files-class", "name": "Workspace fixture", "teacher_email": "teacher@example.test", "students": [], "settings": {}}]})
         self.headers = {"X-User-Token": self.token}
         self.client = eagle.app.test_client()
         self.workspace = eagle._get_user_dir("files@school.test")
