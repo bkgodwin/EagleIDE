@@ -101,6 +101,14 @@
   const sameFloor = plan => floorLayers.every(layer => plan[layer] === current()[layer]);
   const selectableKinds = () => floorLocked() ? networkKinds : kinds;
   const active = () => !workspace.hidden && !!session;
+  const visible = () => active() && document.body.classList.contains('eagle-lab-mode') && !document.getElementById('labPanelInfra').hidden;
+  function suspend() {
+    if(!active())return;
+    if(scenarioDialog.open)scenarioDialog.close();
+    if(tutorialDialog.open)tutorialDialog.close();
+    racks.reset();labAssessment.suspend();cancelPdf();clients.suspend();
+    coverage.clear();flushSave();setSpacePan(false);
+  }
   const sameAccount = () => options && options.authKey() === account;
   const escape = value => options.escapeHtml(value);
   const id = kind => options.makeId(kind);
@@ -1354,7 +1362,7 @@
   function scheduleScene() {
     if (!sceneFrame) sceneFrame = requestAnimationFrame(() => {
       sceneFrame = 0;
-      if (!active() || !dimensions.width || !dimensions.height) return;
+      if (!visible() || !dimensions.width || !dimensions.height) return;
       if (drag?.motion) {
         const { raw, shift } = drag.motion;
         if (drag.group) drag.groupPreview = moveGroup(drag, raw);
@@ -1363,6 +1371,7 @@
       }
       drawGrid();
       layoutMarkerLabels();
+      positionObjectPanel();
       wires.positionConfirm();
       starterGuide.draw(camera.scale);
       starterGuide.schedule();
@@ -1451,6 +1460,16 @@
     return next;
   }
 
+  function positionObjectPanel() {
+    if(openPanel!=='object'||!selected)return;
+    const item=objectById(selected)?.item;
+    if(!item||!Number.isFinite(item.x)||!Number.isFinite(item.y))return;
+    const point=view.worldToScreen(camera,item);
+    const side=window.innerWidth<=760?(point.y>dimensions.height/2?'top':'bottom'):
+      (point.x>dimensions.width/2?'left':'right');
+    if(panels.object.dataset.side!==side)panels.object.dataset.side=side;
+  }
+
   function showPanel(name) {
     if (name === 'background' && floorLocked()) return;
     if (name && name !== 'object' && selected) {
@@ -1465,6 +1484,7 @@
       button.setAttribute('aria-expanded', String(button.dataset.wifiPanelButton === name));
     }
     if (name === 'background') structure.backgroundControls();
+    positionObjectPanel();
     scheduleScene();
   }
 
@@ -2005,7 +2025,7 @@
   }
 
   function keyboard(event) {
-    if (!active() || workspace.inert || !document.body.classList.contains('network-mode')) return;
+    if (!visible() || workspace.inert) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
       if (options.canSave) saveNow();
@@ -2271,17 +2291,8 @@
     window.addEventListener('eagle-context-updated', () => {
       if (!sameAccount() && !workspace.hidden) { hide(); options.onBack(); }
     });
-    new MutationObserver(() => {
-      if (active() && !document.body.classList.contains('network-mode')) {
-        if (scenarioDialog.open) scenarioDialog.close();
-        if (tutorialDialog.open) tutorialDialog.close();
-        racks.reset();
-        labAssessment.suspend();
-        cancelPdf();
-        clients.suspend();
-        flushSave();
-      }
-    }).observe(document.body, { attributeFilter: ['class'] });
+    new MutationObserver(() => {if(!visible())suspend();}).observe(document.body, { attributeFilter: ['class'] });
+    window.addEventListener('lab-tab-changed',()=>{if(!visible())suspend();});
     window.addEventListener('beforeunload', event => {
       if (active() && ((options.canSave && session.copyPending) ||
           (dirty(session) && (options.canSave || session.downloadedSequence !== session.sequence)))) {
@@ -2302,8 +2313,10 @@
       startProject(site || (example ? window.wifiCampusExample(blankPlan()) : blankPlan()), briefing, { sample: example, imported, starter });
     },
     canResume: () => active() && sameAccount(),
+    suspend,
     resume() {
       resizeViewport();
+      render();
       viewport.focus({ preventScroll: true });
     },
     hide, leave,

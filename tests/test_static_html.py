@@ -68,8 +68,8 @@ class StaticHtmlTestCase(unittest.TestCase):
         feature_loader = (BASE_DIR / "static" / "js" / "feature-loader.js").read_text(encoding="utf-8")
         self.assertIn('/static/js/feature-loader.js?v=', self.raw)
         self.assertNotRegex(self.raw, r'<script src="/static/js/network-sim(?:-advanced)?\.js')
-        self.assertIn("'/static/js/network-sim.js?v=", feature_loader)
-        self.assertIn("'/static/js/network-sim-advanced.js?v=", feature_loader)
+        self.assertIn("'/static/js/infra-sim.js?v=", feature_loader)
+        self.assertNotIn('network-sim.js', feature_loader)
 
     def test_shell_output_is_batched_before_rendering(self):
         app_core = (BASE_DIR / "static" / "js" / "app-core.js").read_text(encoding="utf-8")
@@ -479,91 +479,16 @@ class StaticHtmlTestCase(unittest.TestCase):
         self.assertIn("artifact-preview-active", app_core)
         self.assertIn("socket.on('run_artifacts'", app_core)
 
-    def test_network_simulator_surfaces_are_modular_and_touch_ready(self):
-        ids = set(self.parser.ids)
-        self.assertTrue({
-            "networkViewBtn", "networkView", "networkLibrary", "networkWorkspace",
-            "networkDevicePalette", "networkCanvas", "networkInspector",
-            "networkPacketResult", "networkCliForm", "networkObjectivesPanel",
-            "networkPacketTargetLabel", "networkPacketPortLabel", "networkPacketDomainLabel",
-            "networkPacketDomain", "networkPacketOverlayLayer", "networkPortPicker",
-            "networkInspectorResizer", "networkConsoleResizer",
-            "networkTeacherClassSelect", "networkTeacherAccessToggle",
-            "networkTeacherSaveBtn", "networkTeacherDiscardBtn", "networkTeacherStatus",
-            "networkTeacherLabList", "networkSimEnabledModal", "networkCommandModal",
-            "networkReferencePanel", "networkDiagnosticsPanel", "networkCapturePanel",
-            "networkSimulationPanel", "networkTrafficToggleBtn",
-            "wikiHeroNetworkBtn", "wikiHomeBtn",
-        }.issubset(ids))
-        script = (BASE_DIR / "static" / "js" / "network-sim.js").read_text(encoding="utf-8")
-        advanced_script = (BASE_DIR / "static" / "js" / "network-sim-advanced.js").read_text(encoding="utf-8")
-        worker_script = (BASE_DIR / "static" / "js" / "network-sim-worker.js").read_text(encoding="utf-8")
-        css = (BASE_DIR / "static" / "css" / "features" / "network-sim.css").read_text(encoding="utf-8")
-        app_source = (BASE_DIR / "app.py").read_text(encoding="utf-8")
-        self.assertIn("pointerdown", script)
-        self.assertIn('value="dhcp">DHCP Discover', self.raw)
-        self.assertIn("DHCPDISCOVER", script)
-        self.assertIn("Automatic (DHCP)", script)
-        self.assertIn("networkDhcpRequestBtn", script)
-        self.assertIn("dhcp_dns_primary", script)
-        self.assertIn("DEVICE_PORTS", script)
-        self.assertIn("simulateWebRequest", script)
-        self.assertIn("DNS + HTTP Request", self.raw)
-        self.assertIn("networkPacketPlayBtn", script)
-        self.assertIn("▶ Play loop", script)
-        self.assertIn("state.packetStep >= steps.length - 1 ? 0", script)
-        self.assertIn("topologySuggestions", script)
-        self.assertIn("prepareDirectAddressInputs", script)
-        self.assertIn("referenceMarkup", script)
-        self.assertIn("port_reference", script)
-        self.assertIn("acronym_reference", script)
-        self.assertIn("wirelessAssociations", script)
-        self.assertIn("network-link--wireless", script)
-        self.assertIn("network-link--speed-very-fast", css)
-        self.assertIn("new Worker", advanced_script)
-        self.assertIn("rogue-dhcp", worker_script)
-        self.assertIn("if (running) start()", worker_script)
-        self.assertIn("network-sim:topology-opened", script)
-        self.assertIn("stpCacheRevision", script)
-        self.assertIn("saveInFlight", script)
-        self.assertNotIn("state.topology = saved", script)
-        self.assertNotIn("return pendingSave;\n    renderCommandReference", script)
-        self.assertNotIn("networkMinimap", self.raw)
-        self.assertNotIn("networkMinimap", advanced_script)
-        self.assertNotIn("network-minimap", css)
-        self.assertNotIn("networkAvailableIps", script)
-        self.assertNotIn("networkGateways", script)
-        self.assertNotIn("networkDnsChoices", script)
-        self.assertIn("data-switch-port-mode", script)
-        self.assertIn("data-route-field", script)
-        self.assertIn("data-firewall-interface-field", script)
-        self.assertIn("data-address-list", script)
-        self.assertIn("requestBootstrap", script)
-        self.assertIn("previousForm && device && previousForm.dataset.inspectorDevice", script)
-        self.assertIn(".network-link.is-selected", script)
-        self.assertIn("state.selectedLinkId === linkId ? '' : linkId", script)
-        self.assertIn("$('networkCanvas')?.addEventListener('pointerdown'", script)
-        self.assertIn("labelInspectorSections", script)
-        self.assertIn("window.addEventListener('pagehide', stopPacketPlayback)", script)
-        self.assertIn("network-packet-token", script)
-        self.assertIn("data-server-interface-field", script)
-        self.assertIn("network-student-progress", script)
-        self.assertIn("setupPanelResizers", script)
-        self.assertIn("Layer 3 Switch", script)
-        self.assertIn("data-acl-field", script)
-        self.assertIn("networkResetDeviceBtn", script)
-        self.assertIn("data-teacher-demo-lab", script)
-        self.assertIn("is-blocked-hop", script)
-        self.assertIn("data-connect-port", script)
-        self.assertIn("touch-action: none", css)
-        self.assertIn("@media (pointer: coarse)", css)
-        self.assertIn("body.network-mode", css)
-        self.assertIn('id="wikiHomeBtn" type="button">Wiki Home</button>', self.raw)
-        self.assertIn('id="wikiHeroNetworkBtn"', self.raw)
-        app_core = (BASE_DIR / "static" / "js" / "app-core.js").read_text(encoding="utf-8")
-        self.assertIn("window.EagleIDE.configReady = loadConfig()", app_core)
-        self.assertIn('@app.get("/network")', app_source)
-        self.assertIn("register_network_features", app_source)
+    def test_infra_is_a_lazy_lab_section_without_retired_navigation(self):
+        for removed in ('networkViewBtn','wikiHeroNetworkBtn','wikiHomeBtn','packetSimHub','networkWorkspace','dash-network'):
+            self.assertNotIn('id="'+removed+'"', self.raw)
+        for present in ('labTabInfra','labPanelInfra','wifiWorkspace','labInfraSettings','labInfraProgress'):
+            self.assertIn('id="'+present+'"', self.raw)
+        self.assertLess(self.raw.index('id="labPanelInfra"'),self.raw.index('id="wifiWorkspace"'))
+        loader=(BASE_DIR/'static/js/feature-loader.js').read_text(encoding='utf-8')
+        self.assertNotIn('/api/network/access',loader)
+        self.assertNotIn('network-sim',loader)
+        self.assertNotIn('Packet Sim',self.raw)
 
 
 if __name__ == "__main__":

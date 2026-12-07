@@ -120,6 +120,32 @@ class EagleLabRouteTests(unittest.TestCase):
             self.assertFalse(self.client.get(route,headers=self.student_headers).json['data']['available'])
             probe.assert_not_called()
 
+    def test_infra_only_navigation_never_grants_server_access(self):
+        server=self.store.save_server({'hostname':'Private server','ip':'10.0.0.2','password':'fixture'})
+        self.infra.update(available=True,class_ids=['class-a'],role='student')
+        with patch('eagle_lab_features._probe') as probe:
+            access=self.client.get('/api/eagle-lab/access',headers=self.student_headers).json['data']
+            self.assertTrue(access['available'])
+            self.assertTrue(access['infra_available'])
+            self.assertFalse(access['server_available'])
+            self.assertEqual(access['class_ids'],['class-a'])
+            self.assertEqual(access['server_class_ids'],[])
+            self.assertEqual(self.client.get('/api/eagle-lab/bootstrap?class_id=class-a',headers=self.student_headers).status_code,403)
+            self.assertEqual(self.client.post('/api/eagle-lab/servers/'+server['id']+'/launch',headers=self.student_headers,json={'class_id':'class-a'}).status_code,403)
+            self.assertEqual(self.client.get('/api/eagle-lab/servers/'+server['id']+'/credentials?class_id=class-a',headers=self.student_headers).status_code,403)
+            probe.assert_not_called()
+        self.infra.update(available=False,class_ids=[])
+        self.assertFalse(self.client.get('/api/eagle-lab/access',headers=self.student_headers).json['data']['available'])
+
+    def test_teacher_settings_can_skip_probes_and_never_expose_credentials(self):
+        self.store.save_server({'hostname':'Private server','ip':'10.0.0.2','password':'fixture-password'})
+        with patch('eagle_lab_features._probe') as probe:
+            response=self.client.get('/api/eagle-lab/teacher/classes/class-a?status=deferred',headers=self.teacher_headers)
+            self.assertEqual(response.status_code,200)
+            self.assertNotIn('fixture-password',response.text)
+            self.assertEqual(response.json['data']['servers'][0]['status'],'checking')
+            probe.assert_not_called()
+
     def test_classroom_refreshes_share_one_probe_and_cache_then_invalidate_on_edit(self):
         import concurrent.futures
         import time
@@ -146,6 +172,7 @@ class EagleLabRouteTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.config = {"eagle_lab_enabled": False}
+        self.infra = {"available": False, "class_ids": []}
         self.teacher = {"email": "teacher@example.com"}
         self.student = {"email": "student@example.com", "class_ids": ["class-a"]}
         self.classroom = {"id": "class-a", "name": "Networking", "teacher_email": "teacher@example.com"}
@@ -164,6 +191,7 @@ class EagleLabRouteTests(unittest.TestCase):
             get_user_class_ids=lambda user: user.get("class_ids", []) if user else [],
             find_class=lambda class_id: self.classroom if class_id == "class-a" else None,
             config_provider=lambda: self.config,
+            infra_access=lambda: dict(self.infra),
             gateway_settings={"EAGLEIDE_LAB_PROXY_DOMAIN": "pve.school.test", "EAGLEIDE_PUBLIC_ORIGIN": "https://ide.school.test"},
         )
         self.gateway = app.extensions["eagle_lab_gateway"]

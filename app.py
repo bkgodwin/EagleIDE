@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 from urllib.parse import quote, urlsplit
 
-from flask import Flask, has_request_context, send_file, request, jsonify
+from flask import Flask, has_request_context, send_file, request, jsonify, redirect
 from flask_socketio import SocketIO, emit, join_room, leave_room
 import requests
 import bcrypt
@@ -344,7 +344,6 @@ except Exception:
         "registration_enabled": True,
         "guest_ide_access_enabled": True,
         "network_sim_enabled": False,
-        "packet_sim_enabled": None,
         "infra_sim_enabled": None,
         "infra_sim_guest_enabled": True,
         "eagle_lab_enabled": False,
@@ -603,7 +602,7 @@ def _configured_ai_timeout(cfg: Optional[Dict[str, Any]] = None) -> int:
 
 def _normalize_config_partial(partial: Dict[str, Any]) -> Dict[str, Any]:
     normalized = dict(partial or {})
-    for key in ("packet_sim_enabled", "infra_sim_enabled", "infra_sim_guest_enabled"):
+    for key in ("infra_sim_enabled", "infra_sim_guest_enabled"):
         if key in normalized and type(normalized[key]) is not bool:
             raise ValueError("Simulator access must be enabled or disabled with a checkbox")
     if "python_execution_timeout_seconds" in normalized:
@@ -7214,7 +7213,6 @@ def assistant_chat():
 # -------------------------
 @app.get("/")
 @app.get("/ide")
-@app.get("/network")
 @app.get("/lab")
 @app.get("/standards-coverage")
 @app.get("/wiki")
@@ -7222,6 +7220,11 @@ def assistant_chat():
 def spa_route(wiki_path: str = ""):
     content = spa_assets.render_document(BASE_DIR / "index.html", Path(app.static_folder))
     return send_file(BytesIO(content), mimetype="text/html", etag=spa_assets.fingerprint(content))
+
+
+@app.get("/network")
+def legacy_network_route():
+    return redirect("/lab?tab=infra", code=302)
 
 
 @app.get("/static/css/main.css")
@@ -13990,6 +13993,7 @@ _eagle_lab_store = register_eagle_lab_features(
     get_user_class_ids=_get_user_class_ids,
     find_class=_find_class_by_id,
     config_provider=_load_config,
+    infra_access=app.extensions["infra_lab_access"],
 )
 _lab_report_drafts = register_lab_reports(app, sys.modules[__name__], base_dir=LAB_REPORT_DATA_DIR)
 _lab_diagrams = lab_diagrams.register(app, sys.modules[__name__], EAGLE_LAB_DATA_DIR / "diagrams")

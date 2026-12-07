@@ -63,7 +63,7 @@
   };
   function shell(tool) {
     window.WikiReader?.disposeActiveContent?.();
-    document.body.classList.remove('wiki-mode', 'network-mode');
+    document.body.classList.remove('wiki-mode');
     document.body.classList.add('external-tool-mode');
     $('externalToolWorkspace').hidden = false;
     $('externalToolTitle').textContent = tool.name;

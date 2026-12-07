@@ -55,6 +55,7 @@ def register(
     find_class,
     config_provider,
     gateway_settings=None,
+    infra_access=lambda: {"available": False, "class_ids": []},
 ):
     store = EagleLabStore(base_dir)
     status_cache: dict[str, tuple[float, dict]] = {}
@@ -168,7 +169,11 @@ def register(
         if current["role"] == "student" and global_enabled():
             class_ids = [str(item) for item in get_user_class_ids(current.get("record")) if class_access(current, str(item))]
         available = current["role"] == "admin" or (global_enabled() and (current["role"] == "teacher" or bool(class_ids)))
-        response = jsonify(ok=True, data={"available": available, "class_ids": class_ids, "role": current["role"]})
+        infra = infra_access()
+        response = jsonify(ok=True, data={"available": available or infra["available"],
+            "server_available": available, "server_class_ids": class_ids,
+            "infra_available": infra["available"], "infra_class_ids": infra["class_ids"],
+            "class_ids": sorted(set(class_ids + infra["class_ids"])), "role": infra.get("role", current["role"])})
         response.headers["Cache-Control"] = "private, no-store"
         return response
 
@@ -312,7 +317,7 @@ def register(
             "class_name": classroom.get("name") or "Class",
             "globally_enabled": global_enabled(),
             "rule": store.class_rule(class_id),
-            "servers": with_status(store.list_servers()),
+            "servers": [{**server, "status": "checking"} for server in store.list_servers()] if request.args.get("status") == "deferred" else with_status(store.list_servers()),
         })
 
     @app.put("/api/eagle-lab/teacher/classes/<class_id>")

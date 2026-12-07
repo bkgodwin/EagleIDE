@@ -21,7 +21,7 @@ function createHarness() {
       return match ? scripts.find(script => script.dataset.eagleFeatureSrc === match[1]) || null : null;
     },
     createElement(tag) {
-      assert.equal(tag, 'script');
+      assert.ok(['script','link'].includes(tag));
       const listeners = new Map();
       return {
         dataset: {},
@@ -68,53 +68,25 @@ function createHarness() {
   return { window, scripts, documentListeners, windowListeners, buttons, accessRequests };
 }
 
-test('student launchers follow current class access without loading the simulator', async () => {
-  const { window, scripts, windowListeners, buttons, accessRequests } = createHarness();
-  let ctx = { USER_TOKEN: 'student-a', currentConfig: { network_sim_enabled: true } };
-  window.EagleIDE = { getContext: () => ctx };
-  const contextUpdated = windowListeners.get('eagle-context-updated');
-  const focus = windowListeners.get('focus');
-  const flush = () => new Promise(resolve => setImmediate(resolve));
-  const hidden = () => Object.values(buttons).map(button => button.hidden);
-
-  contextUpdated();
-  contextUpdated();
-  assert.equal(accessRequests.length, 1);
-  assert.equal(accessRequests[0].headers['X-User-Token'], 'student-a');
-  assert.deepEqual(hidden(), [true, true]);
-  accessRequests[0].respond(false);
-  await flush();
-  assert.deepEqual(hidden(), [true, true]);
-
-  focus();
-  accessRequests[1].respond(true);
-  await flush();
-  assert.deepEqual(hidden(), [false, false]);
-
-  focus();
-  ctx = { ...ctx, USER_TOKEN: 'student-b' };
-  contextUpdated();
-  assert.equal(accessRequests[3].headers['X-User-Token'], 'student-b');
-  assert.deepEqual(hidden(), [true, true]);
-  accessRequests[3].respond(false);
-  accessRequests[2].respond(true);
-  await flush();
-  assert.deepEqual(hidden(), [true, true]);
-  assert.equal(scripts.length, 0);
+test('feature loader performs no entitlement requests and Packet Sim is retired', async () => {
+  const { window, scripts, accessRequests } = createHarness();
+  assert.equal(accessRequests.length,0);
+  assert.equal(scripts.length,0);
+  await assert.rejects(window.EagleFeatures.load('network'), /Unknown EagleIDE feature/);
 });
 
-test('network feature loads in dependency order and deduplicates concurrent requests', async () => {
+test('Infra library loads in dependency order and deduplicates concurrent requests', async () => {
   const { window, scripts } = createHarness();
   await Promise.all([
-    window.EagleFeatures.load('network'),
-    window.EagleFeatures.load('network'),
+    window.EagleFeatures.load('infraSim'),
+    window.EagleFeatures.load('infraSim'),
   ]);
 
   assert.deepEqual(
-    scripts.map(script => script.src.split('?')[0]),
+    scripts.map(script => (script.src||script.href).split('?')[0]),
     [
-      '/static/js/network-sim.js',
-      '/static/js/network-sim-advanced.js',
+      '/static/css/features/infra-sim.css',
+      '/static/js/infra-sim.js',
     ],
   );
   assert.ok(scripts.every(script => script.dataset.loaded === 'true'));

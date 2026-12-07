@@ -189,14 +189,11 @@
     if (wiki) clearWikiReturn();
     document.body.classList.toggle('wiki-mode', wiki);
     if (!wiki) syncHomeBackground(false);
-    document.body.classList.remove('network-mode');
     document.body.classList.remove('eagle-lab-mode');
     document.body.classList.remove('wiki-drawer-open');
     syncSidebarControls();
-    $('wikiHomeBtn')?.setAttribute('aria-current', wiki ? 'page' : 'false');
     $('wikiViewBtn')?.setAttribute('aria-current', wiki ? 'page' : 'false');
     $('ideViewBtn')?.setAttribute('aria-current', wiki ? 'false' : 'page');
-    $('networkViewBtn')?.setAttribute('aria-current', 'false');
     $('eagleLabViewBtn')?.setAttribute('aria-current', 'false');
     closeFloatingPanels();
     if (!push) return;
@@ -908,7 +905,6 @@
     $('wikiStandardsCoveragePanel').hidden = true;
     $('wikiArticlePanel').hidden = true;
     syncHomeBackground(true);
-    $('wikiHomeBtn')?.setAttribute('aria-current', 'page');
     if (!state.home) await loadHome().catch(() => {});
     else renderHomeData();
     $('wikiReaderShell')?.scrollTo?.({ top: 0, behavior: 'instant' });
@@ -1054,7 +1050,6 @@
     $('wikiHomePanel').hidden = true;
     $('wikiArticlePanel').hidden = true;
     $('wikiStandardsCoveragePanel').hidden = false;
-    $('wikiHomeBtn')?.setAttribute('aria-current', 'false');
     showStatus('Loading standards coverage…', false, 0);
     await loadCoverage(selectedFolderId).catch(() => {});
     $('wikiReaderShell')?.scrollTo?.({ top: 0, behavior: 'instant' });
@@ -1112,7 +1107,6 @@
       $('wikiHomePanel').hidden = true;
       $('wikiStandardsCoveragePanel').hidden = true;
       $('wikiArticlePanel').hidden = false;
-      $('wikiHomeBtn')?.setAttribute('aria-current', 'false');
       updatePathForNode(data.node, push, anchor);
       renderAllTrees();
       updateArticleActions();
@@ -2165,7 +2159,7 @@
   function refreshContext() {
     const ctx = context();
     syncIdeAccessControls();
-    if (!canAccessIDE() && !document.body.classList.contains('wiki-mode') && !document.body.classList.contains('network-mode') && !document.body.classList.contains('eagle-lab-mode') && !document.body.classList.contains('external-tool-mode')) {
+    if (!canAccessIDE() && !document.body.classList.contains('wiki-mode') && !document.body.classList.contains('eagle-lab-mode') && !document.body.classList.contains('external-tool-mode')) {
       showHome({ push: false }).catch(() => {});
       history.replaceState({ eagleView: 'wiki' }, '', '/');
       showStatus(ideAccessMessage(), true);
@@ -2201,7 +2195,6 @@
     $('wikiNavBtn')?.addEventListener('click', () => sidebarOpen() ? closeDrawer() : openDrawer());
     $('wikiNavCloseBtn')?.addEventListener('click', closeDrawer);
     $('wikiDrawerScrim')?.addEventListener('click', closeDrawer);
-    $('wikiHomeBtn')?.addEventListener('click', () => showHome());
     $('wikiArticleHomeBtn')?.addEventListener('click', () => showHome());
     $('wikiStandardsCoverageBtn')?.addEventListener('click', event => {
       event.preventDefault();
@@ -2286,7 +2279,7 @@
     document.addEventListener('pointerdown', event => { state.lastPointerType = event.pointerType || 'mouse'; }, true);
     document.addEventListener('click', handleDocumentClick, true);
     document.addEventListener('click', event => {
-      if (event.target.closest?.('#networkViewBtn,#wikiHeroNetworkBtn,#settingsOpenNetworkSimBtn,#eagleLabViewBtn')) {
+      if (event.target.closest?.('#eagleLabViewBtn')) {
         disposeActiveContent();
       }
       const tab = event.target.closest?.('.tab-btn');
@@ -2330,17 +2323,10 @@
   async function routeFromLocation() {
     if (window.ExternalTools?.route?.()) return;
     const path = location.pathname;
-    if (path === '/network') {
-      if (window.EagleFeatures?.openNetwork) {
-        await window.EagleFeatures.openNetwork(null, { push: false });
-      } else {
-        window.NetworkSim?.show?.({ push: false });
-      }
-      return;
-    }
-    if (path === '/lab') {
-      if (window.EagleFeatures?.openEagleLab) await window.EagleFeatures.openEagleLab(null, { push: false });
-      else window.EagleLab?.show?.({ push: false });
+    if (path === '/lab' || path === '/network') {
+      const tab = path === '/network' ? 'infra' : new URLSearchParams(location.search).get('tab');
+      if (window.EagleFeatures?.openEagleLab) await window.EagleFeatures.openEagleLab(null, { push: false, tab });
+      else window.EagleLab?.show?.({ push: false, tab });
       return;
     }
     if (path === '/ide') {
