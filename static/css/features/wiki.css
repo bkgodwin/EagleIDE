@@ -175,7 +175,6 @@ body:not(.wiki-mode) .wiki-nav-btn {
 
 body:not(.wiki-mode) #wikiNavBtn { display: none !important; }
 body:not(.wiki-mode) #ideViewBtn { display: none !important; }
-body:not(.wiki-mode) #wikiHomeBtn { display: none !important; }
 body:not(.wiki-mode) .wiki-top-search,
 body:not(.wiki-mode) #wikiBookmarksBtn { display: none !important; }
 body:not(.wiki-mode) #wikiViewBtn {
@@ -295,8 +294,6 @@ body:not(.wiki-mode) .wiki-top-search input::placeholder { color: rgba(11, 37, 6
 .wiki-hero-ide-btn { min-width: 190px; min-height: 58px; border: 2px solid #ff797f !important; background: #bf2733 !important; color: #fff !important; box-shadow: 6px 6px 0 #4a0d14 !important; font-size: 15px; letter-spacing: .025em; }
 .wiki-hero-ide-btn:hover { background: #dc3541 !important; transform: translate(-1px,-1px); box-shadow: 7px 7px 0 #4a0d14 !important; }
 .wiki-hero-actions { min-width: 190px; display: grid; gap: 13px; }
-.wiki-hero-network-btn { min-width: 190px; min-height: 58px; border: 2px solid #b9d9eb !important; background: #245f8f !important; color: #fff !important; box-shadow: 6px 6px 0 #0b2942 !important; font-size: 15px; letter-spacing: .025em; }
-.wiki-hero-network-btn:hover { background: #3278ad !important; transform: translate(-1px,-1px); box-shadow: 7px 7px 0 #0b2942 !important; }
 
 .wiki-home-info-grid {
   display: grid;
@@ -958,10 +955,10 @@ body.wiki-mode .topbar-primary *,
   .wiki-font-size-control { padding-inline: 5px; }
   .site-nav-link { min-height: 42px; padding: 7px 9px; }
   #wikiReturnBtn { order: -5; }
-  #wikiHomeBtn,#wikiViewBtn { order: -4; }
+  #wikiViewBtn { order: -4; }
   #ideViewBtn { order: -3; flex: 0 0 auto; }
   .wiki-hero { align-items: flex-start; flex-direction: column; min-height: 0; }
-  .wiki-hero-actions,.wiki-hero-ide-btn,.wiki-hero-network-btn { width: 100%; }
+  .wiki-hero-actions,.wiki-hero-ide-btn { width: 100%; }
   .wiki-article-header { flex-direction: column; }
   .wiki-article-actions { justify-content: flex-start; }
   .wiki-manager-layout { grid-template-columns: minmax(220px,30vw) 1fr; }

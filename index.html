@@ -77,7 +77,7 @@
     </div>
     <div class="topbar-primary-center">
       <nav class="site-primary-nav" aria-label="Primary navigation">
-        <button class="site-nav-link" id="wikiHomeBtn" type="button">Wiki Home</button>
+
         <div class="wiki-top-search" role="search">
           <span aria-hidden="true">⌕</span>
           <input id="wikiSearchInput" type="search" placeholder="Search the wiki" autocomplete="off" spellcheck="false" aria-label="Search the wiki" aria-controls="wikiSearchResults" />
@@ -85,7 +85,7 @@
         </div>
         <button class="site-nav-link site-nav-link--return ide-only" id="wikiReturnBtn" type="button" hidden>← Return to Wiki</button>
         <button class="site-nav-link site-nav-link--wiki ide-only" id="wikiViewBtn" type="button">Wiki</button>
-        <button class="site-nav-link site-nav-link--network" id="networkViewBtn" type="button" hidden>Network Lab</button>
+
         <button class="site-nav-link site-nav-link--lab" id="eagleLabViewBtn" type="button" hidden><span aria-hidden="true">▦</span> The Lab</button>
         <button class="site-nav-link site-nav-link--ide" id="ideViewBtn" type="button">Open IDE</button>
         <button class="site-nav-link" id="wikiBookmarksBtn" type="button" aria-expanded="false" aria-controls="wikiBookmarksPanel">Bookmarks</button>
@@ -214,7 +214,7 @@
           </div>
           <div class="wiki-hero-actions">
             <button class="btn run wiki-hero-ide-btn" id="wikiHeroIdeBtn" type="button">Open the IDE</button>
-            <button class="btn run wiki-hero-network-btn" id="wikiHeroNetworkBtn" type="button" hidden>Open Network Lab</button>
+
             <span id="externalToolButtons" class="external-tool-buttons"></span>
           </div>
         </div>
@@ -342,67 +342,72 @@
     <div id="wikiSearchResults"></div>
   </section>
 
-  <main class="network-view" id="networkView" aria-label="Network Lab">
-    <section class="network-library network-hub" id="networkLibrary" aria-labelledby="networkHubHeading">
-      <div class="network-hub-inner">
-        <header class="network-hub-heading">
-          <h1 id="networkHubHeading" tabindex="-1">Network Lab</h1>
-          <p>Practice how networks work and plan where they go.</p>
+
+
+  <main class="eagle-lab-view" id="eagleLabView" aria-label="The Lab">
+    <div class="lab-subnav">
+      <a class="lab-wordmark" href="/lab" data-lab-home><span aria-hidden="true">▦</span> The Lab<span class="lab-wordmark-dot" aria-hidden="true"></span></a>
+      <nav class="lab-tabs" role="tablist" aria-label="The Lab sections">
+        <button type="button" id="labTabReports" role="tab" data-lab-tab="reports" aria-controls="labPanelReports" aria-selected="true">Lab reports<span id="labReportCount" class="lab-tab-count"></span></button>
+        <button type="button" id="labTabDataCenter" role="tab" data-lab-tab="data-center" aria-controls="labPanelDataCenter" aria-selected="false" tabindex="-1" hidden>Data Center</button>
+        <button type="button" id="eagleLabDiagramBtn" role="tab" data-lab-tab="simulator" aria-controls="labPanelSimulator" aria-selected="false" tabindex="-1">Simulator</button>
+        <button type="button" id="labTabInfra" role="tab" data-lab-tab="infra" aria-controls="labPanelInfra" aria-selected="false" tabindex="-1" hidden>Infra Sim</button>
+        <button type="button" id="eagleLabManualBtn" role="tab" data-lab-tab="manual" aria-controls="labPanelManual" aria-selected="false" tabindex="-1">Lab Manual</button>
+      </nav>
+      <label class="lab-class-picker" for="eagleLabClassSelect"><span>Class</span><select id="eagleLabClassSelect"></select></label>
+    </div>
+    <div class="eagle-lab-preview" id="eagleLabPreview" hidden>Administrator preview: Data Center is currently disabled for other users.</div>
+    <div class="lab-page-scroll" id="labPageScroll">
+      <section class="lab-tab-panel" id="labPanelReports" role="tabpanel" aria-labelledby="labTabReports" tabindex="0">
+        <header class="lab-home-hero">
+          <div class="lab-hero-copy"><span class="lab-kicker">EXPLORE. BUILD. UNDERSTAND.</span><h1 class="eagle-lab-name">The Lab<span aria-hidden="true">.</span></h1><p>Run Linux and virtualization labs, model networks and electrical circuits, and build Python programs. Record results in lab reports and manage assigned Proxmox VE servers.</p></div>
+          <div class="lab-hero-art" aria-hidden="true"><div class="lab-orbit"></div><div class="lab-art-tile lab-art-code">&lt;/&gt;</div><div class="lab-art-tile lab-art-nodes">○<span>──</span>□</div><div class="lab-art-tile lab-art-report">≡<span>✓</span></div><span class="lab-art-caption">Welcome to the lab</span></div>
         </header>
-        <p class="network-preview-warning" id="networkPreviewWarning" hidden>Admin preview: access is currently disabled for other users.</p>
-        <p class="network-guest-note" id="networkGuestNote" hidden>Sign in to save projects or open labs assigned to your class.</p>
-        <div class="network-loading" id="networkLoading" role="status">Loading Network Lab…</div>
-        <div class="network-hub-grid" id="networkHubTools" hidden>
-          <section class="network-hub-sim" aria-labelledby="packetSimHeading" id="packetSimHub">
-            <header class="network-hub-intro">
-              <div class="network-hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="6" height="5" rx="1"/><rect x="15.5" y="15" width="6" height="5" rx="1"/><path d="M8.5 6.5H17a3 3 0 0 1 3 3v2m-3-2 3 3 2-3M15.5 17.5H7a3 3 0 0 1-3-3v-2"/></svg></div>
-              <div><h2 id="packetSimHeading">Packet Sim</h2><p>Build a topology, configure devices, and trace packets.</p></div>
-              <div class="network-hub-actions">
-                <button class="btn run" id="networkNewBtn" type="button">New Network</button>
-                <button class="btn secondary" id="networkStarterBtn" type="button">Connect Two Devices</button>
-                <button class="btn secondary" id="networkImportBtn" type="button">Import JSON</button>
-                <input id="networkImportInput" type="file" accept="application/json,.json" hidden>
-                <button class="btn secondary" id="networkCommandRefBtn" type="button">Command Reference</button>
-              </div>
-            </header>
-            <section class="network-hub-group" id="networkAssignedSection" hidden>
-              <h3>Assigned Labs</h3>
-              <ul class="network-hub-list" id="networkAssignedList"></ul>
-            </section>
-            <section class="network-hub-group" id="networkSavedSection" hidden>
-              <h3>Saved Networks</h3>
-              <ul class="network-hub-list" id="networkSavedList"></ul>
-              <p class="network-hub-empty" id="networkSavedEmpty" hidden>No saved networks yet.</p>
-            </section>
-            <section class="network-hub-group">
-              <h3>Practice Labs</h3>
-              <ul class="network-hub-list" id="networkPracticeList"></ul>
-            </section>
-            <details class="network-hub-group network-hub-examples">
-              <summary>Example Topologies</summary>
-              <ul class="network-hub-list" id="networkExampleList"></ul>
-            </details>
-          </section>
-          <section class="network-hub-sim is-infra" aria-labelledby="infraSimHeading" id="infraSimHub">
-            <header class="network-hub-intro">
-              <div class="network-hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20V4h10v7H20v9H3.5Zm0-8h6m4-1v5m0 4h7.5M8 8h2m6 5h2"/></svg></div>
-              <div><h2 id="infraSimHeading">Infra Sim</h2><p>Design floor plans, route cables, and check Wi-Fi coverage.</p></div>
-              <div class="network-hub-actions">
+        <section class="lab-coursework" aria-labelledby="eagleLabReportsHeading">
+          <div class="lab-panel-heading"><div><span class="lab-kicker">YOUR COURSEWORK</span><h2 id="eagleLabReportsHeading">Lab reports</h2></div><div class="lab-report-tools"><label class="lab-filter"><span class="sr-only">Search lab reports</span><span aria-hidden="true">⌕</span><input id="labReportSearch" type="search" placeholder="Find a report" autocomplete="off"></label><button class="btn secondary lab-icon-button" id="labReportsRefresh" type="button" aria-label="Refresh lab reports">↻</button></div></div>
+          <p id="labReportsStatus" class="lab-inline-status" role="status"></p>
+          <div id="eagleLabReportList" class="lab-home-report-list"></div>
+        </section>
+        <div id="eagleLabReportWorkspace" class="lab-report-workspace"></div>
+        <div id="labReportPlaceholder" class="lab-report-placeholder"><span aria-hidden="true">▧</span><div><strong>Your next discovery starts here.</strong><p>Choose a report above to open your workspace.</p></div></div>
+      </section>
+      <section class="lab-tab-panel" id="labPanelDataCenter" role="tabpanel" aria-labelledby="labTabDataCenter" tabindex="0" hidden>
+        <header class="lab-panel-heading lab-datacenter-heading"><div><span class="lab-kicker">CLASS INFRASTRUCTURE</span><h1>Data Center</h1><p>Your assigned servers, ready for hands-on work.</p></div><div class="lab-report-tools"><label class="lab-filter"><span class="sr-only">Search servers</span><span aria-hidden="true">⌕</span><input id="eagleLabSearch" type="search" placeholder="Find a server" autocomplete="off"></label><button class="btn secondary" id="eagleLabRefreshBtn" type="button">↻ Refresh status</button></div></header>
+        <div class="lab-datacenter-summary"><span class="lab-status-dot" aria-hidden="true"></span><span id="eagleLabStatus" role="status">Loading server catalog…</span><span class="lab-datacenter-caption">PROXMOX VE</span></div>
+        <div class="eagle-lab-server-grid" id="eagleLabServerGrid"></div>
+      </section>
+      <section class="lab-tab-panel" id="labPanelSimulator" role="tabpanel" aria-labelledby="eagleLabDiagramBtn" tabindex="0" hidden><div id="labSimulatorMount"><p class="lab-inline-status" role="status">Loading Simulator…</p></div></section>
+<section class="lab-tab-panel" id="labPanelInfra" role="tabpanel" aria-labelledby="labTabInfra" tabindex="0" hidden><section class="infra-library" id="networkLibrary" aria-labelledby="infraSimHeading">
+<p class="lab-inline-status" id="networkPreviewWarning" hidden>Administrator preview: Infra Sim is disabled for other users.</p>
+<p class="lab-inline-status" id="networkGuestNote" hidden>Guest workspace · download your project to keep it. Sign in to save to your account.</p>
+<p class="lab-inline-status" id="networkLoading" role="status">Loading Infra Sim…</p>
+<div id="networkHubTools" hidden><div class="infra-library-grid" aria-labelledby="infraSimHeading" id="infraSimHub">
+            <header class="infra-heading lab-panel-heading">
+              <div class="infra-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20V4h10v7H20v9H3.5Zm0-8h6m4-1v5m0 4h7.5M8 8h2m6 5h2"/></svg></div>
+              <div><span class="lab-kicker">NETWORK ENGINEERING</span><h1 id="infraSimHeading" tabindex="-1">Infra Sim</h1><p>Design physical networks, connect rack equipment, and test wireless coverage.</p></div>
+              <div class="infra-actions">
+                <button class="btn secondary" id="infraRefresh" type="button">Refresh projects</button>
                 <button class="btn secondary" id="wifiOpenFile" type="button">Open Project File</button>
                 <input id="wifiProjectFile" type="file" accept=".json,application/json" hidden>
                 <button class="btn run" id="networkWifiBtn" type="button">New Site</button>
               </div>
             </header>
-            <details class="network-hub-group network-hub-folder" id="wifiStarterFolder">
+            <section class="network-hub-group" id="wifiSavedSection" hidden>
+              <h3>Saved Sites</h3>
+              <ul class="network-hub-list" id="wifiSavedSites"></ul>
+              <p class="network-hub-empty" id="wifiSavedEmpty" hidden>No saved sites yet.</p>
+              <p class="network-hub-empty" id="wifiSavedUnavailable" role="status" hidden>Saved sites are temporarily unavailable.</p>
+            </section>
+            <details class="network-hub-group network-hub-folder" id="wifiStarterFolder" open>
               <summary>Starter Labs <span id="wifiStarterCount"></span></summary>
               <p class="network-hub-empty" id="wifiStarterIntro"></p>
               <div class="wifi-starter-library-actions">
                 <button class="btn run" type="button" id="wifiStarterOpen" hidden>Start Starter Labs</button>
                 <button class="btn secondary" type="button" id="wifiStarterRepeat" hidden>Repeat Starter Labs</button>
               </div>
-              <ol class="wifi-starter-catalog" id="wifiStarterLessons"></ol>
+              <details class="infra-lesson-list"><summary>View course lessons</summary><ol class="wifi-starter-catalog" id="wifiStarterLessons"></ol></details>
             </details>
-            <details class="network-hub-group network-hub-folder" id="wifiLabsFolder" hidden>
+            <details class="network-hub-group network-hub-folder" id="wifiLabsFolder" open hidden>
               <summary>Labs <span id="wifiLabsCount"></span></summary>
               <p class="network-hub-empty" id="wifiLabsIntro">Build complete networks after Starter Labs. Scores are 70% network objectives and 30% conceptual questions.</p>
               <label class="wifi-labs-class" id="wifiLabsClassField" hidden>Student access for class
@@ -411,12 +416,7 @@
               <ul class="network-hub-list" id="wifiLabsList"></ul>
               <p class="network-hub-empty" id="wifiLabsEmpty">Your teacher has not assigned a lab yet.</p>
             </details>
-            <section class="network-hub-group" id="wifiSavedSection" hidden>
-              <h3>Saved Sites</h3>
-              <ul class="network-hub-list" id="wifiSavedSites"></ul>
-              <p class="network-hub-empty" id="wifiSavedEmpty" hidden>No saved sites yet.</p>
-              <p class="network-hub-empty" id="wifiSavedUnavailable" role="status" hidden>Saved sites are temporarily unavailable.</p>
-            </section>
+
             <details class="network-hub-group network-hub-folder" id="wifiScenariosFolder" hidden>
               <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>Scenarios <span id="wifiScenarioCount" aria-hidden="true"></span></summary>
               <ul class="network-hub-list" id="wifiScenarioList"></ul>
@@ -432,125 +432,9 @@
                 </li>
               </ul>
             </section>
-          </section>
-        </div>
-      </div>
-    </section>
-
-    <section class="network-workspace" id="networkWorkspace" aria-label="Packet Sim" hidden>
-      <header class="network-toolbar">
-        <button class="btn secondary" id="networkBackBtn" type="button" aria-label="Back to Network Lab">← Packet Sim</button>
-        <label class="network-title-field"><span>Network name</span><input id="networkTitleInput" maxlength="120" value="Untitled Network"></label>
-        <div class="network-toolbar-group">
-          <button class="btn secondary" id="networkUndoBtn" type="button" title="Undo">↶ Undo</button>
-          <button class="btn secondary" id="networkRedoBtn" type="button" title="Redo">↷ Redo</button>
-          <button class="btn secondary" id="networkAddDeviceBtn" type="button">Add Device</button>
-          <button class="btn secondary" id="networkConnectBtn" type="button" aria-pressed="false">Connect</button>
-          <button class="btn secondary" id="networkTestBtn" type="button">Test</button>
-          <label class="network-compact-field" title="Cable medium"><span>Medium</span><select id="networkCableMediaSelect"><option value="ethernet">Ethernet</option><option value="fiber">Fiber</option><option value="serial">Serial</option></select></label>
-          <button class="btn secondary" id="networkDeleteBtn" type="button">Delete</button>
-          <button class="btn secondary" id="networkDuplicateBtn" type="button" title="Duplicate selected devices">Duplicate</button>
-        </div>
-        <div class="network-toolbar-group network-toolbar-end">
-          <span class="network-save-state" id="networkSaveState" role="status"></span>
-          <button class="btn secondary" id="networkExportBtn" type="button">Export</button>
-          <button class="btn run" id="networkSaveBtn" type="button">Save</button>
-        </div>
-      </header>
-
-      <p class="network-mode-hint" id="networkModeHint" role="status" hidden></p>
-      <div class="network-editor-grid">
-        <aside class="network-palette" aria-label="Device library">
-          <div class="network-pane-heading"><strong>Devices</strong><span>Tap or drag onto canvas</span></div>
-          <div class="network-device-palette" id="networkDevicePalette"></div>
-          <div class="network-palette-tip"><strong>Touch tip</strong><span>Tap a device to add it. Use Cable, then tap two devices to connect them.</span></div>
-        </aside>
-
-        <section class="network-canvas-pane" aria-label="Topology canvas">
-          <div class="network-canvas-controls">
-            <button class="network-icon-button" id="networkZoomOutBtn" type="button" aria-label="Zoom out">−</button>
-            <output id="networkZoomOutput">100%</output>
-            <button class="network-icon-button" id="networkZoomInBtn" type="button" aria-label="Zoom in">＋</button>
-            <button class="network-icon-button" id="networkZoomFitBtn" type="button">Fit</button>
-            <button class="network-icon-button" id="networkSnapBtn" type="button" aria-pressed="false" title="Snap devices to grid">Grid</button>
-            <button class="network-icon-button" id="networkMultiSelectBtn" type="button" aria-pressed="false" title="Select multiple devices">Select+</button>
-            <button class="network-icon-button" id="networkAlignHBtn" type="button" title="Align selected devices horizontally">Align H</button>
-            <button class="network-icon-button" id="networkAlignVBtn" type="button" title="Align selected devices vertically">Align V</button>
-            <button class="network-icon-button" id="networkAutoLayoutBtn" type="button" title="Automatically arrange devices">Layout</button>
-            <button class="network-icon-button" id="networkExportImageBtn" type="button" title="Export topology image">PNG</button>
-          </div>
-          <div class="network-canvas-scroll" id="networkCanvasScroll">
-            <div class="network-canvas" id="networkCanvas">
-              <svg class="network-links" id="networkLinks" viewBox="0 0 1000 600" aria-hidden="true"></svg>
-              <div class="network-node-layer" id="networkNodeLayer"></div>
-              <div class="network-packet-overlay-layer" id="networkPacketOverlayLayer" aria-live="polite"></div>
-              <div class="network-port-picker" id="networkPortPicker" hidden role="dialog" aria-label="Select a physical port"></div>
-              <div class="network-empty-canvas" id="networkEmptyCanvas"><strong>Start building</strong><span>Add a device from the library.</span></div>
-            </div>
-          </div>
-        </section>
-
-        <div class="network-panel-resizer network-inspector-resizer" id="networkInspectorResizer" role="separator" tabindex="0" aria-label="Resize configuration panel" aria-orientation="vertical"></div>
-        <aside class="network-inspector" aria-label="Device inspector">
-          <div class="network-pane-heading"><strong>Configuration</strong><span id="networkInspectorHint">Select a device</span></div>
-          <div id="networkInspector" class="network-inspector-content">
-            <div class="network-empty-inspector">Select a device to configure its name, addressing, services, VLAN, or wireless settings.</div>
-          </div>
-        </aside>
-      </div>
-
-      <div class="network-panel-resizer network-console-resizer" id="networkConsoleResizer" role="separator" tabindex="0" aria-label="Resize network tools panel" aria-orientation="horizontal"></div>
-      <section class="network-console" aria-label="Network tools">
-        <nav class="network-console-tabs" aria-label="Network tool tabs">
-          <button class="active" data-network-panel="objectives" type="button">Objectives <span id="networkObjectiveCount"></span></button>
-          <button data-network-panel="packet" type="button">Packet Test</button>
-          <button data-network-panel="cli" type="button">CLI</button>
-          <button data-network-panel="reference" type="button">Reference</button>
-          <button data-network-panel="diagnostics" type="button">Diagnostics <span id="networkDiagnosticCount"></span></button>
-          <button data-network-panel="capture" type="button">Packet Capture <span id="networkCaptureCount"></span></button>
-          <button data-network-panel="simulation" type="button">Traffic</button>
-          <button data-network-panel="events" type="button">Event Log</button>
-          <button data-network-panel="lab" type="button" id="networkLabGuideTab" hidden>Lab Guide</button>
-        </nav>
-        <div class="network-console-content">
-          <div class="network-console-panel active" data-network-panel-content="objectives" id="networkObjectivesPanel"></div>
-          <div class="network-console-panel" data-network-panel-content="packet">
-            <div class="network-packet-controls">
-              <label>Source<select id="networkPacketSource"></select></label>
-              <label id="networkPacketTargetLabel">Destination<select id="networkPacketTarget"></select></label>
-              <label>Protocol<select id="networkPacketProtocol"><option value="icmp">ICMP</option><option value="icmp6">ICMPv6</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="dhcp">DHCP Discover</option><option value="web">DNS + HTTP Request</option></select></label>
-              <label id="networkPacketPortLabel">Port<input id="networkPacketPort" type="number" min="1" max="65535" placeholder="443"></label>
-              <label id="networkPacketSizeLabel">Bytes<input id="networkPacketSize" type="number" min="42" max="9216" value="128"></label>
-              <label id="networkPacketDomainLabel" hidden>Domain<input id="networkPacketDomain" type="text" maxlength="253" placeholder="www.school.test" autocomplete="off" spellcheck="false"></label>
-              <button class="btn run" id="networkPacketSendBtn" type="button">Send Packet</button>
-            </div>
-            <div class="network-packet-result" id="networkPacketResult">Choose two devices to trace a simulated packet.</div>
-          </div>
-          <div class="network-console-panel" data-network-panel-content="cli">
-            <div class="network-cli-output" id="networkCliOutput" role="log" aria-live="polite">Eagle Network CLI — select a device and type help.</div>
-            <form class="network-cli-input-row" id="networkCliForm"><span id="networkCliPrompt">$</span><input id="networkCliInput" autocomplete="off" spellcheck="false" aria-label="Network command"><button class="btn secondary" type="submit">Run</button></form>
-          </div>
-          <div class="network-console-panel" data-network-panel-content="reference" id="networkReferencePanel"></div>
-          <div class="network-console-panel" data-network-panel-content="diagnostics" id="networkDiagnosticsPanel"></div>
-          <div class="network-console-panel" data-network-panel-content="capture" id="networkCapturePanel">
-            <div class="network-capture-toolbar"><input id="networkCaptureFilter" type="search" placeholder="Filter protocol, address, device, or info" aria-label="Filter packet capture"><button class="btn secondary" id="networkCaptureExportBtn" type="button">Export CSV</button><button class="btn secondary" id="networkCaptureClearBtn" type="button">Clear</button></div>
-            <div class="network-capture-table-wrap"><table class="network-capture-table"><thead><tr><th>No.</th><th>Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Length</th><th>Info</th></tr></thead><tbody id="networkCaptureRows"></tbody></table></div>
-            <div class="network-capture-detail" id="networkCaptureDetail">Select a frame to inspect protocol layers.</div>
-          </div>
-          <div class="network-console-panel" data-network-panel-content="simulation" id="networkSimulationPanel">
-            <div class="network-traffic-controls"><label>Profile<select id="networkTrafficProfile"><option value="classroom">Classroom browsing</option><option value="startup">Startup (ARP/DHCP/DNS)</option><option value="busy">Busy office</option><option value="rogue-dhcp">Rogue DHCP</option><option value="arp-spoof">ARP spoofing</option><option value="dns-poison">DNS poisoning</option><option value="port-scan">Port scan</option><option value="syn-flood">SYN flood</option></select></label><label>Seed<input id="networkTrafficSeed" type="number" value="1337" min="1" max="2147483647"></label><label>Speed<select id="networkTrafficSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label><button class="btn run" id="networkTrafficToggleBtn" type="button" aria-pressed="false">▶ Start traffic</button><button class="btn secondary" id="networkTrafficStepBtn" type="button">Step once</button></div>
-            <div class="network-traffic-summary"><div><span>Simulation time</span><strong id="networkSimulationClock">00:00.000</strong></div><div><span>Frames</span><strong id="networkTrafficFrameCount">0</strong></div><div><span>Alerts</span><strong id="networkTrafficAlertCount">0</strong></div><div><span>Reproducible</span><strong id="networkTrafficSeedState">Seed 1337</strong></div></div>
-            <div id="networkIdsAlerts" class="network-ids-alerts"></div>
-          </div>
-          <div class="network-console-panel" data-network-panel-content="events"><div class="network-event-log" id="networkEventLog"></div></div>
-          <div class="network-console-panel" data-network-panel-content="lab" id="networkLabGuidePanel"></div>
-        </div>
-      </section>
-    </section>
-
-    <section class="network-workspace wifi-workspace" id="wifiWorkspace" aria-label="Infra Sim" hidden>
+          </div></div></section><section class="wifi-workspace" id="wifiWorkspace" aria-label="Infra Sim" hidden>
       <header class="network-toolbar wifi-project-toolbar">
-        <button class="btn secondary" id="wifiSiteBack" type="button" aria-label="Back to Network Lab">‹ Network Lab</button>
+        <button class="btn secondary" id="wifiSiteBack" type="button" aria-label="Back to Infra Sim">‹ Infra Sim</button>
         <label class="network-title-field"><span>Site name</span><input id="wifiSiteTitle" maxlength="120" value="Untitled Wi-Fi Site"></label>
         <div class="network-toolbar-group network-toolbar-end">
           <button class="wifi-control" id="wifiToolbarToggle" type="button" aria-expanded="true" aria-controls="wifiToolbars">Hide tools</button>
@@ -806,41 +690,7 @@
           <footer><button class="btn run" id="wifiScenarioContinue" type="submit" autofocus>Open floor plan</button></footer>
         </form>
       </dialog>
-    </section>
-  </main>
-
-  <main class="eagle-lab-view" id="eagleLabView" aria-label="The Lab">
-    <div class="lab-subnav">
-      <a class="lab-wordmark" href="/lab" data-lab-home><span aria-hidden="true">▦</span> The Lab<span class="lab-wordmark-dot" aria-hidden="true"></span></a>
-      <nav class="lab-tabs" role="tablist" aria-label="The Lab sections">
-        <button type="button" id="labTabReports" role="tab" data-lab-tab="reports" aria-controls="labPanelReports" aria-selected="true">Lab reports<span id="labReportCount" class="lab-tab-count"></span></button>
-        <button type="button" id="labTabDataCenter" role="tab" data-lab-tab="data-center" aria-controls="labPanelDataCenter" aria-selected="false" tabindex="-1" hidden>Data Center</button>
-        <button type="button" id="eagleLabDiagramBtn" role="tab" data-lab-tab="simulator" aria-controls="labPanelSimulator" aria-selected="false" tabindex="-1">Simulator</button>
-        <button type="button" id="eagleLabManualBtn" role="tab" data-lab-tab="manual" aria-controls="labPanelManual" aria-selected="false" tabindex="-1">Lab Manual</button>
-      </nav>
-      <label class="lab-class-picker" for="eagleLabClassSelect"><span>Class</span><select id="eagleLabClassSelect"></select></label>
-    </div>
-    <div class="eagle-lab-preview" id="eagleLabPreview" hidden>Administrator preview: The Lab is currently disabled for other users.</div>
-    <div class="lab-page-scroll" id="labPageScroll">
-      <section class="lab-tab-panel" id="labPanelReports" role="tabpanel" aria-labelledby="labTabReports" tabindex="0">
-        <header class="lab-home-hero">
-          <div class="lab-hero-copy"><span class="lab-kicker">EXPLORE. BUILD. UNDERSTAND.</span><h1 class="eagle-lab-name">The Lab<span aria-hidden="true">.</span></h1><p>Run Linux and virtualization labs, model networks and electrical circuits, and build Python programs. Record results in lab reports and manage assigned Proxmox VE servers.</p></div>
-          <div class="lab-hero-art" aria-hidden="true"><div class="lab-orbit"></div><div class="lab-art-tile lab-art-code">&lt;/&gt;</div><div class="lab-art-tile lab-art-nodes">○<span>──</span>□</div><div class="lab-art-tile lab-art-report">≡<span>✓</span></div><span class="lab-art-caption">Welcome to the lab</span></div>
-        </header>
-        <section class="lab-coursework" aria-labelledby="eagleLabReportsHeading">
-          <div class="lab-panel-heading"><div><span class="lab-kicker">YOUR COURSEWORK</span><h2 id="eagleLabReportsHeading">Lab reports</h2></div><div class="lab-report-tools"><label class="lab-filter"><span class="sr-only">Search lab reports</span><span aria-hidden="true">⌕</span><input id="labReportSearch" type="search" placeholder="Find a report" autocomplete="off"></label><button class="btn secondary lab-icon-button" id="labReportsRefresh" type="button" aria-label="Refresh lab reports">↻</button></div></div>
-          <p id="labReportsStatus" class="lab-inline-status" role="status"></p>
-          <div id="eagleLabReportList" class="lab-home-report-list"></div>
-        </section>
-        <div id="eagleLabReportWorkspace" class="lab-report-workspace"></div>
-        <div id="labReportPlaceholder" class="lab-report-placeholder"><span aria-hidden="true">▧</span><div><strong>Your next discovery starts here.</strong><p>Choose a report above to open your workspace.</p></div></div>
-      </section>
-      <section class="lab-tab-panel" id="labPanelDataCenter" role="tabpanel" aria-labelledby="labTabDataCenter" tabindex="0" hidden>
-        <header class="lab-panel-heading lab-datacenter-heading"><div><span class="lab-kicker">CLASS INFRASTRUCTURE</span><h1>Data Center</h1><p>Your assigned servers, ready for hands-on work.</p></div><div class="lab-report-tools"><label class="lab-filter"><span class="sr-only">Search servers</span><span aria-hidden="true">⌕</span><input id="eagleLabSearch" type="search" placeholder="Find a server" autocomplete="off"></label><button class="btn secondary" id="eagleLabRefreshBtn" type="button">↻ Refresh status</button></div></header>
-        <div class="lab-datacenter-summary"><span class="lab-status-dot" aria-hidden="true"></span><span id="eagleLabStatus" role="status">Loading server catalog…</span><span class="lab-datacenter-caption">PROXMOX VE</span></div>
-        <div class="eagle-lab-server-grid" id="eagleLabServerGrid"></div>
-      </section>
-      <section class="lab-tab-panel" id="labPanelSimulator" role="tabpanel" aria-labelledby="eagleLabDiagramBtn" tabindex="0" hidden><div id="labSimulatorMount"><p class="lab-inline-status" role="status">Loading Simulator…</p></div></section>
+    </section></section>
       <section class="lab-tab-panel" id="labPanelManual" role="tabpanel" aria-labelledby="eagleLabManualBtn" tabindex="0" hidden><div id="labManualMount"></div></section>
     </div>
   </main>
@@ -1236,9 +1086,7 @@
           <button class="teacher-dash-navbtn" data-view="dash-lesson-plans">
             <span class="navbtn-icon">📅</span><span>Lesson Plans</span>
           </button>
-          <button class="teacher-dash-navbtn" data-view="dash-network">
-            <span class="navbtn-icon">🌐</span><span>Network Lab</span>
-          </button>
+
           <button class="teacher-dash-navbtn" data-view="dash-eagle-lab">
             <span class="navbtn-icon">▣</span><span>The Lab</span>
           </button>
@@ -1431,63 +1279,22 @@
           <div class="teacher-dash-scroll" id="lessonPlanTeacherHost"></div>
         </div>
 
-        <!-- Network Lab class settings -->
-        <div class="teacher-dash-view" id="dash-network">
-          <div class="teacher-dash-view-hdr">
-            <h2 class="teacher-dash-view-title">Network Lab</h2>
-            <div class="teacher-dash-view-actions">
-              <label for="networkTeacherClassSelect">Class</label>
-              <select id="networkTeacherClassSelect"></select>
-              <button class="btn secondary" id="networkTeacherRefreshBtn" type="button" disabled>Refresh</button>
-            </div>
-          </div>
-          <div class="teacher-dash-scroll">
-            <div class="network-teacher-access-card">
-              <div><strong>Class access</strong><span>Each simulator also needs school-wide access. Assigning a Packet Sim lab enables Packet Sim for this class.</span></div>
-              <div class="network-access-modes">
-                <label class="network-switch"><input id="networkTeacherAccessToggle" type="checkbox" disabled><span>Packet Sim</span></label>
-                <label class="network-switch"><input id="networkTeacherInfraToggle" type="checkbox" disabled><span>Infra Sim</span></label>
-              </div>
-            </div>
-            <div class="network-teacher-save">
-              <button class="btn run" id="networkTeacherSaveBtn" type="button" disabled>Save Settings</button>
-              <button class="btn secondary" id="networkTeacherDiscardBtn" type="button" disabled>Discard Changes</button>
-              <div id="networkTeacherStatus" class="network-teacher-status" role="status"></div>
-            </div>
-            <section class="network-teacher-scenarios" id="networkTeacherScenarios" aria-labelledby="networkTeacherScenarioHeading" hidden>
-              <header><h3 id="networkTeacherScenarioHeading">Infra Sim Scenarios</h3>
-                <span id="networkTeacherScenarioCount"></span></header>
-              <p>Check each scenario students can start in this class. Every launch creates a private, auto-saved attempt.</p>
-              <ul id="networkTeacherScenarioList"></ul>
-            </section>
-            <section class="network-teacher-scenarios" id="networkTeacherStarter" aria-labelledby="networkTeacherStarterTitle" hidden>
-              <header><h3 id="networkTeacherStarterTitle">Infra Sim Starter Labs</h3><span id="networkTeacherStarterCount"></span></header>
-              <p>Student progress through the shared Cedar Street studio project.</p>
-              <div id="networkTeacherStarterRoster"></div>
-            </section>
-            <section class="network-teacher-scenarios" id="networkTeacherInfraLabs">
-              <header><h3>Infra Sim Labs</h3></header>
-              <p>Assign each lab to this class and set its submission allowance. 0 means unlimited. Scores are 70% objectives and 30% questions. Resetting attempts clears scores and answers while keeping the student’s design.</p>
-              <div id="networkTeacherInfraLabList" class="network-teacher-labs"></div>
-            </section>
-            <h3 class="network-teacher-section-heading" id="networkTeacherLabHeading" hidden>Packet Sim Labs</h3>
-            <div id="networkTeacherLabList" class="network-teacher-labs"></div>
-          </div>
-        </div>
+
 
         <!-- The Lab View -->
         <div class="teacher-dash-view" id="dash-eagle-lab">
           <div class="teacher-dash-view-hdr">
-            <h2 class="teacher-dash-view-title">The Lab Access</h2>
+            <div><h2 class="teacher-dash-view-title">The Lab</h2><p>Manage one class at a time. Server access and Infra Sim access are independent.</p></div>
             <div class="teacher-dash-view-actions">
               <label for="eagleLabTeacherClassSelect">Class</label>
               <select id="eagleLabTeacherClassSelect"></select>
               <button class="btn secondary" id="eagleLabTeacherRefreshBtn" type="button">Refresh</button>
+              <nav class="infra-actions" aria-label="Lab settings sections"><button type="button" class="btn secondary" data-lab-settings-section="eagleLabTeacherRules">Data Center &amp; Simulator</button><button type="button" class="btn secondary" data-lab-settings-section="labInfraSettings">Infra Sim</button></nav>
             </div>
           </div>
           <div class="teacher-dash-scroll">
-            <fieldset id="eagleLabTeacherRules" class="eagle-lab-teacher-settings" disabled aria-label="Class lab rules">
-              <label class="admin-setting-toggle"><input id="eagleLabTeacherEnabled" type="checkbox"><span><strong>Allow students to use The Lab</strong><small>The administrator must also enable The Lab globally.</small></span></label>
+            <fieldset id="eagleLabTeacherRules" class="eagle-lab-teacher-settings lab-settings-card" disabled aria-label="Class lab rules"><header class="lab-settings-heading"><div><span class="lab-kicker">SERVERS &amp; DIAGRAMS</span><h3>Data Center &amp; Simulator</h3><p>Assign servers, set access hours, and choose a Python-focused workspace.</p></div></header>
+              <label class="admin-setting-toggle"><input id="eagleLabTeacherEnabled" type="checkbox"><span><strong>Enable Data Center for this class</strong><small>The administrator must also enable Data Center school-wide.</small></span></label>
               <label class="admin-setting-toggle"><input id="eagleLabTeacherCodeOnly" type="checkbox"><span><strong>Focus Simulator on Python blocks</strong><small>For this class, show only Python blocks in the symbol menu and hide cable, fence and image export tools. Existing diagrams are kept.</small></span></label>
               <label class="admin-setting-toggle"><input id="eagleLabTeacherCredentials" type="checkbox"><span><strong>Show enrolled PVE credentials</strong><small>Students can reveal the saved username and password for servers assigned below.</small></span></label>
               <section class="eagle-lab-class-policy" aria-labelledby="eagleLabHoursTitle">
@@ -1519,8 +1326,20 @@
                 <h4>Student servers</h4>
                 <div id="eagleLabTeacherServers" class="eagle-lab-teacher-server-list"></div>
               </section>
-              <div class="eagle-lab-teacher-actions"><button class="btn run" id="eagleLabTeacherSaveBtn" type="button">Save class rules</button><span id="eagleLabTeacherStatus" role="status"></span></div>
+              <div class="eagle-lab-teacher-actions"><button class="btn run" id="eagleLabTeacherSaveBtn" type="button">Save Data Center &amp; Simulator settings</button><span id="eagleLabTeacherStatus" role="status"></span></div>
             </fieldset>
+<section class="lab-settings-card" id="labInfraSettings" aria-labelledby="labInfraSettingsTitle">
+<header class="lab-settings-heading"><div><span class="lab-kicker">PHYSICAL NETWORKS</span><h3 id="labInfraSettingsTitle">Infra Sim</h3><p>Assign network design labs and choose the scenarios students can open.</p></div><button class="btn secondary" id="labInfraPreview" type="button">Open Infra Sim</button></header>
+<p id="labInfraStatus" role="status" aria-live="polite"></p>
+<fieldset id="labInfraRules" disabled>
+<label class="admin-setting-toggle"><input type="checkbox" id="labInfraEnabled"><span><strong>Enable Infra Sim for this class</strong><small>Personal sites, Starter Labs, and assigned labs. Independent of Data Center access.</small></span></label>
+<details class="lab-settings-disclosure"><summary>Scenario library <span id="labInfraScenarioCount"></span></summary>
+<div class="infra-actions"><button class="btn secondary" type="button" data-infra-scenarios="all">Select all</button><button class="btn secondary" type="button" data-infra-scenarios="none">Clear all</button></div><div id="labInfraScenarios" class="lab-settings-scenarios"></div></details>
+<div class="infra-actions"><button class="btn run" id="labInfraSave" type="button">Save Infra Sim access</button><button class="btn secondary" id="labInfraDiscard" type="button">Discard access changes</button></div>
+</fieldset>
+<details class="lab-settings-disclosure" id="labInfraAssignments"><summary>Guided lab assignments</summary><p>Each lab saves independently. Set allowed submissions to 0 for unlimited attempts.</p><div id="networkTeacherInfraLabList"></div></details>
+<details class="lab-settings-disclosure" id="labInfraProgress"><summary>Student progress and scores</summary><button class="btn secondary" type="button" id="labInfraProgressRefresh">Refresh progress</button><p role="status" id="labInfraProgressStatus"></p><div id="labInfraProgressContent"></div></details>
+</section>
           </div>
         </div>
 
@@ -2306,7 +2125,7 @@
           <button type="button" class="active" data-admin-settings-section="general">General</button>
           <button type="button" data-admin-settings-section="account">Account</button>
           <button type="button" data-admin-settings-section="wiki">Wiki</button>
-          <button type="button" data-admin-settings-section="network">Network Lab</button>
+
           <button type="button" data-admin-settings-section="eagle-lab">The Lab</button>
           <button type="button" data-admin-settings-section="tools">External Tools</button>
           <button type="button" data-admin-settings-section="ai">AI</button>
@@ -2358,20 +2177,14 @@
           <section class="admin-settings-pane" data-admin-settings-pane="tools">
             <div class="admin-wiki-settings-card"><div><strong>External Tools</strong><span>Register private applications for teachers and let class owners grant student access.</span></div><button type="button" class="btn secondary" id="settingsExternalToolsBtn">External Tools</button></div>
           </section>
-          <section class="admin-settings-pane" data-admin-settings-pane="network">
-            <div class="admin-settings-pane-heading"><span class="admin-management-kicker">Optional learning app</span><h4>Network Lab</h4><p>Enable Packet Sim and Infra Sim.</p></div>
-            <label class="admin-setting-toggle"><input type="checkbox" id="networkSimEnabledModal"><span><strong>Enable Packet Sim</strong><small>Students also need Packet Sim access in a class.</small></span></label>
-            <label class="admin-setting-toggle"><input type="checkbox" id="infraSimEnabledModal"><span><strong>Enable Infra Sim</strong><small>Students also need Infra Sim access in a class.</small></span></label>
-            <label class="admin-setting-toggle"><input type="checkbox" id="infraSimGuestEnabledModal"><span><strong>Allow guests in Infra Sim</strong><small>Guests can open Starter Labs and scenarios and download project files. Guest progress ends when they leave.</small></span></label>
-            <div class="admin-wiki-settings-card">
-              <div><strong>Private admin preview</strong><span>You can test the full simulator while it is disabled. Existing simulator data is preserved when the feature is turned off.</span></div>
-              <button class="btn secondary" id="settingsOpenNetworkSimBtn" type="button">Open Simulator</button>
-            </div>
-          </section>
+
           <section class="admin-settings-pane" data-admin-settings-pane="eagle-lab">
             <div class="admin-settings-pane-heading"><span class="admin-management-kicker">Local infrastructure</span><h4>The Lab</h4><p>Enroll private-network Proxmox VE servers and let class owners choose student access.</p></div>
-            <label class="admin-setting-toggle"><input type="checkbox" id="eagleLabEnabledModal"><span><strong>Enable The Lab</strong><small>Students still require access from one of their classes. Existing lab data is retained when disabled.</small></span></label>
-            <div class="eagle-lab-admin-heading"><div><strong>Enrolled servers</strong><p>Move servers up or down, or choose a position. Students see their assigned servers in this order.</p></div><button class="btn run" type="button" id="eagleLabServerEnrollBtn">Enroll server</button></div>
+            <label class="admin-setting-toggle"><input type="checkbox" id="eagleLabEnabledModal"><span><strong>Enable Data Center</strong><small>Students still require access from one of their classes. Existing lab data is retained when disabled.</small></span></label>
+                        <label class="admin-setting-toggle"><input type="checkbox" id="infraSimEnabledModal"><span><strong>Enable Infra Sim</strong><small>Students also need Infra Sim access in a class.</small></span></label>
+            <label class="admin-setting-toggle"><input type="checkbox" id="infraSimGuestEnabledModal"><span><strong>Allow guests in Infra Sim</strong><small>Guests can open Starter Labs and scenarios and download project files. Guest progress ends when they leave.</small></span></label>
+<button type="button" class="btn secondary" id="settingsOpenInfraBtn">Preview Infra Sim</button>
+<div class="eagle-lab-admin-heading"><div><strong>Enrolled servers</strong><p>Move servers up or down, or choose a position. Students see their assigned servers in this order.</p></div><button class="btn run" type="button" id="eagleLabServerEnrollBtn">Enroll server</button></div>
             <div id="eagleLabAdminStatus" role="status"></div>
             <div id="eagleLabAdminServers" class="eagle-lab-admin-server-list"></div>
           </section>

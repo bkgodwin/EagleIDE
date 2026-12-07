@@ -880,3 +880,14 @@ body:not(.light-mode) .wifi-rule-deny { color: #ffa9a1; }
 .wifi-lab-quiz input { margin-top: 4px; }
 .wifi-lab-feedback:not(:empty) { padding: 10px; margin: 10px 0; border-inline-start: 4px solid var(--wifi-guide); background: var(--wifi-raised); }
 .wifi-lab-feedback[data-correct="true"] { border-color: #2c9b6a; }
+
+/* Keep the inspector away from the selected physical object without moving the camera. */
+@media (min-width:761px) {
+  #wifiObjectPanel[data-side="left"] { left:12px;right:auto; }
+  #wifiObjectPanel[data-side="right"] { left:auto;right:12px; }
+}
+@media (max-width:760px) {
+  #wifiObjectPanel[data-side] { max-height:42%; }
+  #wifiObjectPanel[data-side="top"] { top:6px;bottom:auto; }
+  #wifiObjectPanel[data-side="bottom"] { top:auto;bottom:6px; }
+}

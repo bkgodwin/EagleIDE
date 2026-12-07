@@ -4037,7 +4037,6 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       // Registration setting
       document.getElementById('registrationEnabledModal').checked = currentConfig?.registration_enabled !== false;
       document.getElementById('guestIdeAccessEnabledModal').checked = currentConfig?.guest_ide_access_enabled !== false;
-      document.getElementById('networkSimEnabledModal').checked = !!(currentConfig?.packet_sim_enabled ?? currentConfig?.network_sim_enabled);
       document.getElementById('infraSimEnabledModal').checked = !!(currentConfig?.infra_sim_enabled ?? currentConfig?.network_sim_enabled);
       document.getElementById('infraSimGuestEnabledModal').checked = currentConfig?.infra_sim_guest_enabled !== false;
       document.getElementById('eagleLabEnabledModal').checked = !!currentConfig?.eagle_lab_enabled;
@@ -4272,15 +4271,6 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
             } else if (btn.dataset.view === 'dash-notebook') {
               stopTeacherDashboardRosterPolling();
               window.StudentNotebook?.onTeacherDashboardOpen?.();
-            } else if (btn.dataset.view === 'dash-network') {
-              stopTeacherDashboardRosterPolling();
-              try {
-                await window.EagleFeatures?.load?.('network');
-                await window.NetworkSim?.openTeacherPanel?.();
-              } catch (error) {
-                console.error('Network Lab settings failed to load:', error);
-                alert('Network Lab settings could not be loaded. Refresh the page and try again.');
-              }
             } else if (btn.dataset.view === 'dash-eagle-lab') {
               stopTeacherDashboardRosterPolling();
               try {
@@ -4360,7 +4350,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       if (classCreation) classCreation.hidden = co;
       document.getElementById('createClassBtn') && (document.getElementById('createClassBtn').hidden=co);
       document.getElementById('teacherPasswordSection').hidden=co;
-      const targetView = co && ['dash-skills','dash-network','dash-eagle-lab'].includes(view) ? 'dash-reports' : (view || 'dash-reports');
+      const targetView = co && ['dash-skills','dash-eagle-lab'].includes(view) ? 'dash-reports' : (view || 'dash-reports');
       if (targetView === 'dash-assignments' && !preserveAssignmentVisit) window.TeacherAssignments?.beginVisit();
       if (targetView) {
         const viewEl = document.getElementById(targetView);
@@ -4392,15 +4382,6 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         await loadAssignments();
         renderAdminAssignments();
         if (targetView === 'dash-notebook') window.StudentNotebook?.onTeacherDashboardOpen?.();
-        if (targetView === 'dash-network') {
-          try {
-            await window.EagleFeatures?.load?.('network');
-            window.NetworkSim?.openTeacherPanel?.();
-          } catch (error) {
-            console.error('Network Lab settings failed to load:', error);
-            alert('Network Lab settings could not be loaded. Refresh the page and try again.');
-          }
-        }
         if (targetView === 'dash-eagle-lab') {
           try {
             await window.EagleFeatures?.load?.('eagleLab');
@@ -4580,7 +4561,6 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       
       const registration_enabled = document.getElementById('registrationEnabledModal').checked;
       const guest_ide_access_enabled = document.getElementById('guestIdeAccessEnabledModal').checked;
-      const packet_sim_enabled = document.getElementById('networkSimEnabledModal').checked;
       const infra_sim_enabled = document.getElementById('infraSimEnabledModal').checked;
       const infra_sim_guest_enabled = document.getElementById('infraSimGuestEnabledModal').checked;
       const eagle_lab_enabled = document.getElementById('eagleLabEnabledModal').checked;
@@ -4611,8 +4591,6 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         python_max_concurrent_runs,
         python_module_access,
         python_execution_timeout_seconds,
-        network_sim_enabled: packet_sim_enabled || infra_sim_enabled,
-        packet_sim_enabled,
         infra_sim_enabled,
         infra_sim_guest_enabled,
         eagle_lab_enabled,
@@ -6537,7 +6515,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       language: () => (getManualLanguageInfo() || getLanguageInfoForFileName(currentOpenFile?.name)).mode,
     });
     const workspaceSourceVisible = () => _workspaceTab === WORKSPACE_TAB_EDITOR &&
-      !document.body.matches('.wiki-mode, .network-mode, .external-tool-mode, .eagle-lab-mode');
+      !document.body.matches('.wiki-mode, .external-tool-mode, .eagle-lab-mode');
     window.EagleWorkspaceMarkdown?.configure({file:() => currentOpenFile, visible:workspaceSourceVisible});
     window.EagleEditorAnnotations?.configure({
       file:() => currentOpenFile, scope:() => JSON.stringify([fileAuthHeaders(), currentTeacherClassId]), headers:fileAuthHeaders,
@@ -6571,7 +6549,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     window.GroupProjects?.configure({
       context: () => window.EagleIDE.getContext(), request: fetchWithDeadline, save: saveCurrentFile,
       content: () => editor.getValue(), currentFile: () => currentOpenFile,
-      visible: () => !document.hidden && !document.body.matches('.wiki-mode, .network-mode, .external-tool-mode, .eagle-lab-mode')
+      visible: () => !document.hidden && !document.body.matches('.wiki-mode, .external-tool-mode, .eagle-lab-mode')
         && !document.getElementById('editorContentStack')?.classList.contains('file-browser-active'),
       open(project, file, teacher) {
         fileOpenRequestId++;

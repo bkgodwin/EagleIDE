@@ -69,14 +69,13 @@ DEFAULT_CONFIG = {
     # switch controls access to the code editor and execution runtime.
     "guest_ide_access_enabled": True,
 
-    # Optional network simulator. Teachers can further restrict enabled access
+    # Optional Infra Sim in The Lab. Teachers further restrict enabled access
     # class-by-class; admins may privately preview it while this is disabled.
     "network_sim_enabled": False,
-    "packet_sim_enabled": None,
     "infra_sim_enabled": None,
     "infra_sim_guest_enabled": True,
 
-    # Optional native Eagle Lab. Admin enrollment and teacher class rules are
+    # Optional Data Center in The Lab. Admin enrollment and class rules are
     # stored separately, and existing deployments remain disabled by default.
     "eagle_lab_enabled": False,
 

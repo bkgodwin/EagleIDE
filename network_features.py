@@ -12,9 +12,8 @@ import io
 from flask import jsonify, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from network_content import ACRONYM_REFERENCE, COMMAND_REFERENCE, EXAMPLE_TOPOLOGIES, LABS, PORT_REFERENCE, example_summaries, lab_summary
 from network_store import (MAX_WIFI_SITE_BYTES, WIFI_LIMITS, WIFI_SCHEMA_VERSION, validate_wifi_site, NetworkDataError, NetworkStore, WifiAccessError,
-                           WifiRevisionError, WifiStorageError, grade_lab, validate_topology)
+                           WifiRevisionError, WifiStorageError)
 import wifi_starter_labs as starter
 from wifi_cabling import CABLING_CATALOG
 from wifi_scenarios import SCENARIOS, scenario_briefing, scenario_summary
@@ -57,7 +56,7 @@ def register(
     def global_modes():
         config = config_provider() or {}
         legacy = bool(config.get("network_sim_enabled", False))
-        explicit = {mode: config.get(f"{mode}_sim_enabled") for mode in ("packet", "infra")}
+        explicit = {mode: config.get(f"{mode}_sim_enabled") for mode in ("infra",)}
         return {mode: value if type(value) is bool else legacy for mode, value in explicit.items()}
 
     def json_object():
@@ -67,7 +66,7 @@ def register(
     def allowed_modes(current):
         role = current["role"]
         if role == "admin":
-            return dict(packet=True, infra=True)
+            return dict(infra=True)
         modes = global_modes()
         if role == "student":
             grants = store.student_modes(get_user_class_ids(current.get("record")))
@@ -86,7 +85,7 @@ def register(
                 and (scenario_id is None or scenario_id in available_scenarios(current)))
 
     def access_denied(current):
-        message = "Network Lab is disabled for your class" if current["role"] == "student" and any(global_modes().values()) else "Network Lab is disabled"
+        message = "Infra Sim is disabled for your class" if current["role"] == "student" and any(global_modes().values()) else "Infra Sim is disabled"
         return jsonify(ok=False, error=message, enabled=False), 403
 
     @app.get("/api/network/access")
@@ -118,13 +117,6 @@ def register(
             return None, (jsonify(ok=False, error="You do not own this class"), 403)
         return (teacher, classroom), None
 
-    def student_lab_access(current, class_id, lab_id):
-        if current["role"] != "student":
-            return False
-        class_id = str(class_id or "")
-        if class_id not in get_user_class_ids(current.get("record")) or not store.class_access(class_id, "packet"):
-            return False
-        return lab_id in {item.get("lab_id") for item in store.assignments_for_class(class_id)}
 
     guided_labs = register_guided_labs(app, store, actor=actor, may_open=may_open, teacher_class=teacher_class,
                                         get_user_class_ids=get_user_class_ids, find_class=find_class)
@@ -136,22 +128,6 @@ def register(
         if not any(modes.values()):
             return access_denied(current)
         class_ids = get_user_class_ids(current.get("record")) if current["role"] == "student" else []
-        assigned = []
-        if current["role"] == "student" and modes["packet"]:
-            for class_id in class_ids:
-                if not store.class_access(class_id, "packet"):
-                    continue
-                classroom = find_class(class_id) or {}
-                for assignment in store.assignments_for_class(class_id):
-                    lab = LABS.get(assignment.get("lab_id"))
-                    if lab:
-                        assigned.append({
-                            **lab_summary(lab),
-                            "class_id": class_id,
-                            "class_name": classroom.get("name") or "Class",
-                            "assigned_at": assignment.get("assigned_at"),
-                        })
-        saved = [] if current["role"] == "guest" or not modes["packet"] else store.list_topologies(current["email"])
         saved_sites, wifi_storage_available = [], True
         starter_progress = None
         if current["role"] != "guest" and modes["infra"]:
@@ -187,11 +163,6 @@ def register(
                 "admin_preview": current["role"] == "admin" and not all(global_modes().values()),
                 "role": current["role"],
                 "can_save": current["role"] != "guest",
-                "examples": example_summaries() if modes["packet"] else [],
-                "assigned_labs": assigned,
-                "practice_labs": [{key: lab[key] for key in ("id", "title", "description", "level", "estimated_minutes")}
-                                  for lab in LABS.values()] if modes["packet"] else [],
-                "saved": saved,
                 "saved_sites": saved_sites,
                 "starter_labs": starter.catalog() if modes["infra"] else [],
                 "starter_progress": starter_progress,
@@ -203,112 +174,13 @@ def register(
                               if scenario_id in allowed_scenarios],
                 "wifi_limits": WIFI_LIMITS if modes["infra"] else None,
                 "wifi_cabling": {**CABLING_CATALOG, "server_services": SERVER_SERVICES} if modes["infra"] else None,
-                "command_reference": COMMAND_REFERENCE,
-                "port_reference": PORT_REFERENCE,
-                "acronym_reference": ACRONYM_REFERENCE,
-                "limits": {"devices": 100, "links": 200, "saved": 40, "topology_bytes": 512000},
+
             },
         )
         response.cache_control.private = True
         response.cache_control.no_store = True
         return response
 
-    @app.get("/api/network/examples/<example_id>")
-    def network_example(example_id):
-        current = actor()
-        if not may_open(current, "packet"):
-            return jsonify(ok=False, error="Packet Sim is disabled"), 403
-        topology = EXAMPLE_TOPOLOGIES.get(str(example_id))
-        if not topology:
-            return jsonify(ok=False, error="Example not found"), 404
-        return jsonify(ok=True, data=copy.deepcopy(topology))
-
-    @app.get("/api/network/labs/<lab_id>")
-    def network_lab(lab_id):
-        current = actor()
-        lab = LABS.get(str(lab_id))
-        if not lab:
-            return jsonify(ok=False, error="Lab not found"), 404
-        if not may_open(current, "packet"):
-            return jsonify(ok=False, error="Packet Sim is disabled"), 403
-        class_id = str(request.args.get("class_id") or "")
-        include_solution = current["role"] == "admin"
-        if current["role"] == "teacher":
-            owned, error = teacher_class(class_id)
-            if error:
-                return error
-            include_solution = bool(owned)
-        elif current["role"] == "student":
-            if not student_lab_access(current, class_id, lab_id):
-                return jsonify(ok=False, error="This lab is not assigned to you"), 403
-        elif current["role"] == "guest":
-            return jsonify(ok=False, error="Sign in to open assigned labs"), 401
-        payload = lab_summary(lab, include_solution=include_solution)
-        payload["starter_topology"] = copy.deepcopy(lab["starter_topology"])
-        return jsonify(ok=True, data=payload)
-
-    @app.get("/api/network/practice-labs/<lab_id>")
-    def network_practice_lab(lab_id):
-        if not may_open(actor(), "packet"):
-            return jsonify(ok=False, error="Packet Sim is disabled"), 403
-        lab = LABS.get(lab_id)
-        if not lab:
-            return jsonify(ok=False, error="Lab not found"), 404
-        payload = lab_summary(lab)
-        payload["starter_topology"] = copy.deepcopy(lab["starter_topology"])
-        return jsonify(ok=True, data=payload)
-
-    @app.get("/api/network/topologies")
-    def network_topology_list():
-        current = actor()
-        if current["role"] == "guest":
-            return jsonify(ok=False, error="Sign in to save networks"), 401
-        if not may_open(current, "packet"):
-            return jsonify(ok=False, error="Packet Sim is disabled"), 403
-        return jsonify(ok=True, data=store.list_topologies(current["email"]))
-
-    @app.get("/api/network/topologies/<topology_id>")
-    def network_topology_get(topology_id):
-        current = actor()
-        if current["role"] == "guest":
-            return jsonify(ok=False, error="Sign in to open saved networks"), 401
-        if not may_open(current, "packet"):
-            return jsonify(ok=False, error="Packet Sim is disabled"), 403
-        topology = store.get_topology(current["email"], topology_id)
-        if not topology:
-            return jsonify(ok=False, error="Saved network not found"), 404
-        return jsonify(ok=True, data=topology)
-
-    @app.put("/api/network/topologies/<topology_id>")
-    def network_topology_put(topology_id):
-        current = actor()
-        if current["role"] == "guest":
-            return jsonify(ok=False, error="Guests cannot save networks"), 401
-        if not may_open(current, "packet"):
-            return jsonify(ok=False, error="Packet Sim is disabled"), 403
-        payload = json_object()
-        if payload is None:
-            return jsonify(ok=False, error="A JSON object is required"), 400
-        try:
-            topology = store.save_topology(current["email"], payload.get("topology"), topology_id)
-        except NetworkDataError as exc:
-            return jsonify(ok=False, error=str(exc)), 400
-        return jsonify(ok=True, data=topology)
-
-    @app.delete("/api/network/topologies/<topology_id>")
-    def network_topology_delete(topology_id):
-        current = actor()
-        if current["role"] == "guest":
-            return jsonify(ok=False, error="Sign in to manage saved networks"), 401
-        if not may_open(current, "packet"):
-            return jsonify(ok=False, error="Packet Sim is disabled"), 403
-        try:
-            deleted = store.delete_topology(current["email"], topology_id)
-        except NetworkDataError as exc:
-            return jsonify(ok=False, error=str(exc)), 400
-        if not deleted:
-            return jsonify(ok=False, error="Saved network not found"), 404
-        return jsonify(ok=True)
 
     def wifi_account():
         current = actor()
@@ -505,33 +377,6 @@ def register(
             return jsonify(ok=False, error=str(exc)), 400
         return jsonify(ok=False, error="Saved Wi-Fi site not found"), 404
 
-    @app.get("/api/network/student/labs/<class_id>/<lab_id>")
-    def network_student_lab_progress_get(class_id, lab_id):
-        current = actor()
-        if not may_open(current, "packet") or not student_lab_access(current, class_id, lab_id):
-            return jsonify(ok=False, error="This lab is not assigned to you"), 403
-        lab = LABS.get(lab_id)
-        if not lab:
-            return jsonify(ok=False, error="Lab not found"), 404
-        progress = store.get_progress(current["email"], class_id, lab_id)
-        if not progress:
-            topology = copy.deepcopy(lab["starter_topology"])
-            progress = {"class_id": class_id, "lab_id": lab_id, "student_email": current["email"], "topology": topology, "grade": grade_lab(lab_id, topology), "updated_at": None}
-        return jsonify(ok=True, data=progress)
-
-    @app.put("/api/network/student/labs/<class_id>/<lab_id>")
-    def network_student_lab_progress_put(class_id, lab_id):
-        current = actor()
-        if not may_open(current, "packet") or not student_lab_access(current, class_id, lab_id):
-            return jsonify(ok=False, error="This lab is not assigned to you"), 403
-        payload = json_object()
-        if payload is None:
-            return jsonify(ok=False, error="A JSON object is required"), 400
-        try:
-            progress = store.save_progress(current["email"], class_id, lab_id, payload.get("topology"))
-        except NetworkDataError as exc:
-            return jsonify(ok=False, error=str(exc)), 400
-        return jsonify(ok=True, data=progress)
 
     @app.get("/api/network/teacher/classes/<class_id>")
     def network_teacher_class_get(class_id):
@@ -539,50 +384,15 @@ def register(
         if error:
             return error
         teacher, classroom = owned
-        assignments = {item.get("lab_id"): item for item in store.assignments_for_class(class_id)}
+        include_progress = request.args.get("include_progress", "1") != "0"
         roster = []
-        for raw_email in classroom.get("students", []):
-            email = str(raw_email or "").strip().lower()
-            if not email:
-                continue
-            user = find_user(email) or {}
-            roster.append({"email": email, "name": user.get("name") or email})
-        roster.sort(key=lambda item: (str(item.get("name") or "").lower(), item["email"]))
-        progress_lookup = {
-            (str(item.get("lab_id") or ""), str(item.get("student_email") or "").strip().lower()): item
-            for item in store.class_progress(class_id)
-            if isinstance(item, dict)
-        }
-        labs = []
-        for lab in LABS.values():
-            item = lab_summary(lab, include_solution=True)
-            item["assigned"] = lab["id"] in assignments
-            student_results = []
-            for student in roster:
-                saved = progress_lookup.get((lab["id"], student["email"]))
-                grade = (saved or {}).get("grade") or {}
-                passed = bool(grade.get("passed"))
-                percent = max(0, min(100, int(grade.get("percent", 0) or 0))) if saved else 0
-                student_results.append({
-                    **student,
-                    "status": "completed" if passed else ("in_progress" if saved else "not_started"),
-                    "completed": passed,
-                    "percent": percent,
-                    "score": percent,
-                    "objectives_completed": int(grade.get("completed", 0) or 0),
-                    "objectives_total": int(grade.get("total", len(lab.get("objectives", []))) or 0),
-                    "updated_at": (saved or {}).get("updated_at"),
-                })
-            started_rows = [result for result in student_results if result["status"] != "not_started"]
-            passed_rows = [result for result in student_results if result["completed"]]
-            item["progress"] = {
-                "started": len(started_rows),
-                "passed": len(passed_rows),
-                "average_percent": round(sum(result["percent"] for result in started_rows) / len(started_rows)) if started_rows else 0,
-                "students": student_results,
-                "roster_count": len(roster),
-            }
-            labs.append(item)
+        if include_progress:
+            for raw_email in classroom.get("students", []):
+                email = str(raw_email or "").strip().lower()
+                if email:
+                    user = find_user(email) or {}
+                    roster.append({"email": email, "name": user.get("name") or email})
+            roster.sort(key=lambda item: (str(item["name"]).lower(), item["email"]))
         starter_roster = []
         for student in roster:
             try:
@@ -598,7 +408,7 @@ def register(
         scenarios = [{**scenario_summary(item), "visible": visibility[scenario_id]} for scenario_id, item in SCENARIOS.items()]
         response = jsonify(ok=True, data={"class_id": class_id, "class_name": classroom.get("name"),
                                           "enabled": any(access.values()), "access": access, "global_access": global_modes(),
-                                          "globally_enabled": any(global_modes().values()), "labs": labs, "scenarios": scenarios,
+                                          "globally_enabled": any(global_modes().values()), "progress_loaded": include_progress, "scenarios": scenarios,
                                           "starter_labs": starter.catalog(), "starter_roster": starter_roster, "infra_labs": infra_labs})
         response.cache_control.private = True
         response.cache_control.no_store = True
@@ -617,7 +427,7 @@ def register(
         access = data.get("access", {})
         if (("enabled" in data and type(enabled) is not bool)
                 or not isinstance(access, dict)
-                or any(key not in ("packet", "infra") or type(value) is not bool for key, value in access.items())
+                or any(key != "infra" or type(value) is not bool for key, value in access.items())
                 or not isinstance(visibility, dict)
                 or any(key not in SCENARIOS or type(value) is not bool for key, value in visibility.items())
                 or (enabled is None and not visibility and not access)):
@@ -645,30 +455,18 @@ def register(
         if error:
             return error
         data = json_object()
-        if data is None:
-            return jsonify(ok=False, error="A JSON object is required"), 400
-        enabled = store.set_class_access(class_id, bool(data.get("enabled")))
+        if data is None or type(data.get("enabled")) is not bool:
+            return jsonify(ok=False, error="Choose whether to enable Infra Sim"), 400
+        enabled = store.set_class_access(class_id, data["enabled"])
         return jsonify(ok=True, data={"class_id": class_id, "enabled": enabled})
 
-    @app.put("/api/network/teacher/classes/<class_id>/labs/<lab_id>")
-    def network_teacher_lab_assign(class_id, lab_id):
-        owned, error = teacher_class(class_id)
-        if error:
-            return error
-        teacher, _ = owned
-        try:
-            assignment = store.assign_lab(class_id, lab_id, teacher.get("email"))
-        except NetworkDataError as exc:
-            return jsonify(ok=False, error=str(exc)), 400
-        return jsonify(ok=True, data=assignment)
 
-    @app.delete("/api/network/teacher/classes/<class_id>/labs/<lab_id>")
-    def network_teacher_lab_unassign(class_id, lab_id):
-        owned, error = teacher_class(class_id)
-        if error:
-            return error
-        store.unassign_lab(class_id, lab_id)
-        return jsonify(ok=True)
+    def lab_access():
+        current = actor()
+        class_ids = [str(key) for key in get_user_class_ids(current.get("record"))
+                     if store.class_access(key, "infra")] if current["role"] == "student" else []
+        return {"available": may_open(current, "infra"), "role": current["role"], "class_ids": class_ids}
 
+    app.extensions["infra_lab_access"] = lab_access
     # Exposed for focused tests and operational diagnostics; not used by app.py.
     app.extensions["network_store"] = store

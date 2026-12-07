@@ -1,0 +1,91 @@
+/* Infra Sim shares The Lab's square, dark-blue surfaces. Loaded on demand. */
+.infra-library { color: var(--lab-text); }
+.infra-library [hidden], .wifi-workspace [hidden] { display: none !important; }
+.infra-library-grid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); align-items: start; gap: 18px; }
+.infra-heading { grid-column: 1/-1; margin: 4px 0 10px; }
+.infra-heading h1 { margin: 4px 0; font-size: clamp(28px,3vw,42px); }
+.infra-heading p { margin: 0; color: var(--lab-muted); }
+.infra-heading-icon { display: none; }
+.infra-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.infra-actions .btn { min-height: 44px; border-radius: 0; font-family: inherit; }
+.infra-library .network-hub-group { grid-column: span 6; min-width: 0; margin: 0; padding: 18px; border: 1px solid var(--lab-line); border-top: 2px solid var(--lab-blue); background: var(--lab-glass); }
+.infra-library #wifiSavedSection { grid-column: 1/-1; border-top-color: var(--lab-accent-red); }
+.infra-library .network-hub-group h3 { margin: 0 0 12px; }
+.infra-library summary { min-height: 44px; cursor: pointer; font-weight: 750; font-size: 16px; }
+.infra-library summary span { font-size: 12px; color: var(--lab-muted); margin-left: 8px; }
+.infra-library summary svg { width: 20px; height: 20px; vertical-align: middle; margin-right: 8px; }
+.infra-library .network-hub-empty { color: var(--lab-muted); font-size: 13px; line-height: 1.55; }
+.network-hub-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+#wifiSavedSites { grid-template-columns: repeat(auto-fill,minmax(240px,1fr)); }
+.network-hub-row { display: flex; min-width: 0; border: 1px solid var(--lab-line); background: var(--lab-panel-2); }
+.network-hub-row-open { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; min-height: 56px; padding: 14px; text-align: left; color: var(--lab-text); background: transparent; border: 0; border-radius: 0; font: inherit; cursor: pointer; }
+.network-hub-row-open:hover { background: color-mix(in srgb,var(--lab-blue) 10%,transparent); }
+.network-hub-row-main { display: grid; min-width: 0; gap: 5px; }
+.network-hub-row-main strong { font-size: 14px; overflow-wrap: anywhere; }
+.network-hub-row-main small { color: var(--lab-muted); font-size: 12px; line-height: 1.45; }
+.network-hub-row-main small:empty { display: none; }
+.network-hub-row-open > span:last-child:not(.network-hub-row-main) { font-size: 12px; flex: none; }
+.infra-delete { align-self: center; min-width: 44px; min-height: 44px; margin: 4px; }
+.wifi-starter-library-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.wifi-starter-catalog { padding-left: 24px; max-height: 240px; overflow: auto; }
+.wifi-starter-catalog li { padding: 8px 0; font-size: 13px; border-bottom: 1px solid var(--lab-line); }
+.wifi-starter-catalog small { margin-left: 12px; color: var(--lab-muted); }
+.wifi-starter-catalog [data-current="true"] { color: var(--lab-blue); }
+.wifi-labs-class { display: grid; gap: 6px; margin-bottom: 12px; }
+#infraRefresh { margin-bottom: 14px; min-height: 44px; }
+.infra-heading #infraRefresh { margin: 0; }
+.infra-lesson-list { margin-top: 14px; border-top: 1px solid var(--lab-line); padding-top: 10px; }
+.infra-library .infra-lesson-list > summary { font-size: 13px; min-height: 36px; }
+#wifiLabsList { grid-template-columns: repeat(auto-fit,minmax(230px,1fr)); }
+body.eagle-lab-mode .topbar-primary .brand > div:first-child { color: var(--lab-text); }
+#dash-eagle-lab > .teacher-dash-scroll { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 20px; }
+#dash-eagle-lab > .teacher-dash-view-hdr { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+#dash-eagle-lab .teacher-dash-view-hdr p { margin: 6px 0 0; font-size: 13px; }
+#dash-eagle-lab .teacher-dash-view-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#dash-eagle-lab .teacher-dash-view-actions > label { margin: 0; width: auto; }
+#dash-eagle-lab .teacher-dash-view-actions select { width: auto; min-width: 180px; max-width: 270px; margin: 0; min-height: 44px; }
+#dash-eagle-lab .teacher-dash-view-actions .btn { margin: 0; min-height: 44px; }
+.lab-settings-card { scroll-margin-top: 14px; padding: 22px; margin-bottom: 20px; border: 1px solid var(--theme-border,#34485e); border-top: 3px solid #6dcce0; background: var(--theme-panel,rgba(15,28,43,.9)); border-radius: 0; min-width: 0; }
+.lab-settings-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.lab-settings-heading h3 { margin: 5px 0; font-size: 24px; }
+.lab-settings-card p { color: var(--theme-text-dim); line-height: 1.5; font-size: 13px; }
+.lab-settings-card fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.lab-settings-disclosure { margin: 16px 0; border: 1px solid var(--theme-border,#34485e); padding: 0 14px; }
+.lab-settings-disclosure > summary { padding: 14px 0; cursor: pointer; font-weight: 700; min-height: 48px; }
+.lab-settings-scenarios { display: grid; grid-template-columns: repeat(auto-fit,minmax(250px,1fr)); gap: 8px 18px; padding: 12px 0; }
+.lab-settings-card input[type="checkbox"] { width: 20px; height: 20px; flex: none; accent-color: #329bb6; }
+.lab-settings-card .admin-setting-toggle { min-height: 48px; }
+#dash-eagle-lab .lab-settings-card label.admin-setting-toggle { display: flex; align-items: flex-start; gap: 12px; }
+#dash-eagle-lab .lab-settings-card label.admin-setting-toggle > span { flex: 1; min-width: 0; }
+#dash-eagle-lab .lab-settings-card label.admin-setting-toggle small { display: block; margin-top: 5px; line-height: 1.5; }
+#dash-eagle-lab .eagle-lab-class-policy { border-radius: 0; }
+.lab-settings-assignment { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; gap: 14px; padding: 18px 0; border-top: 1px solid var(--theme-border,#34485e); }
+.lab-settings-assignment > div:first-child { grid-column: 1/-1; }
+.lab-settings-assignment h4 { margin: 0; font-size: 16px; }
+.lab-settings-assignment p { margin: 5px 0; }
+.lab-settings-assignment label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; min-width: 0; }
+.lab-settings-assignment input[type="number"] { width: 95px; min-height: 44px; }
+.lab-settings-assignment .infra-actions { grid-column: 1/-1; }
+.lab-settings-assignment [data-lab-save-status] { grid-column: 1/-1; margin: 0; }
+.lab-settings-table { overflow-x: auto; margin: 10px 0 18px; }
+.lab-settings-table table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.lab-settings-table th,.lab-settings-table td { padding: 12px; border-bottom: 1px solid var(--theme-border,#34485e); white-space: nowrap; }
+.lab-settings-card .btn { min-height: 44px; border-radius: 0; font-family: inherit; }
+.infra-library :focus-visible,.lab-settings-card :focus-visible { outline: 2px solid #6dcce0; outline-offset: 3px; }
+.wifi-workspace { display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 560px; height: calc(100dvh - 205px); }
+.wifi-workspace .network-toolbar { min-height: 62px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--wifi-edge); }
+.wifi-workspace .network-title-field { min-width: 150px; max-width: 330px; flex: 1; display: grid; gap: 2px; }
+.wifi-workspace .network-title-field input { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--wifi-edge); border-radius: 0; font: inherit; font-weight: 700; }
+.wifi-workspace .network-toolbar-group { display: flex; gap: 6px; }
+.wifi-workspace .network-toolbar-end { margin-left: auto; align-items: center; }
+.wifi-workspace .network-save-state { min-width: 70px; font-size: 11px; text-align: right; }
+.wifi-workspace .network-icon-button { min-height: 44px; min-width: 44px; cursor: pointer; background: var(--wifi-raised); border: 1px solid var(--wifi-edge); color: var(--wifi-text); }
+@media (max-width:1350px) { #dash-eagle-lab > .teacher-dash-scroll { grid-template-columns: 1fr; } }
+@media (max-width:900px) {
+  #dash-eagle-lab > .teacher-dash-scroll { grid-template-columns: 1fr; }
+  .infra-library .network-hub-group { grid-column: 1/-1; }
+  .infra-heading { flex-wrap: wrap; }
+  .lab-settings-assignment { grid-template-columns: 1fr; }
+  .wifi-workspace { height: calc(100dvh - 190px); min-height: 650px; }
+}
+@media (prefers-reduced-motion:reduce) { .infra-library * { scroll-behavior: auto; transition: none; } }

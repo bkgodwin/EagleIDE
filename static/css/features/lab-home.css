@@ -45,7 +45,6 @@
     color: var(--lab-muted);
     box-shadow: none;
   }
-  body.eagle-lab-mode #wikiHomeBtn,
   body.eagle-lab-mode #wikiBookmarksBtn,
   body.eagle-lab-mode #wikiReturnBtn {
     display: none !important;

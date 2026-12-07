@@ -16,7 +16,7 @@ async function homeChecks(browser,origin) {
      {headers:{'X-Teacher-Token':'fixture-teacher'},data:{assigned:true,submissions:1}});
   assert.equal(setting.status(),200,await setting.text());
   await page.goto(origin+'/fixture/classroom/student',{waitUntil:'domcontentloaded'});
-  await $('#wifiLabsFolder summary').click();await $('[data-wifi-lab="infra-lab-01"]').click();
+  await $('#wifiLabsFolder').waitFor();if(!await $('#wifiLabsFolder').evaluate(n=>n.open))await $('#wifiLabsFolder summary').click();await $('[data-wifi-lab="infra-lab-01"]').click();
   await $('#wifiStarterChecklist').waitFor();
   const stable=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const mark=async(x,y)=>{
@@ -81,20 +81,26 @@ async function homeChecks(browser,origin) {
   await teacher.evaluate(async()=>{
     const ctx=window.EagleIDE.getContext;
     window.EagleIDE.getContext=()=>({...ctx(),ADMIN_TOKEN:null,USER_TOKEN:null,TEACHER_TOKEN:'fixture-teacher',teacherClasses:[{id:'net-design',name:'Infra Design'}]});
-    await window.EagleFeatures.load('network');
+    await window.EagleFeatures.load('eagleLab');
     document.querySelector('#teacherDashboardModal').style.display='flex';
-    document.querySelectorAll('#teacherDashboardModal .teacher-dash-view').forEach(n=>n.classList.toggle('active',n.id==='dash-network'));
-    await window.NetworkSim.openTeacherPanel();
+    document.querySelectorAll('#teacherDashboardModal .teacher-dash-view').forEach(n=>n.classList.toggle('active',n.id==='dash-eagle-lab'));
+    await window.EagleLab.openTeacherPanel();
+    await window.EagleFeatures.load('labSettings');
+    await window.LabInfraSettings.open('net-design');
   });
   const card=teacher.locator('#networkTeacherInfraLabList article').first();
   assert.equal(await teacher.locator('#networkTeacherInfraLabList article').count(),5);
-  await card.locator('summary').click();
-  assert.match(await card.innerText(),/94%/);
-  await card.locator('[data-infra-lab-reset]').click();
-  await teacher.waitForFunction(()=>document.querySelector('#networkTeacherInfraLabList article td')?.textContent==='—');
+  await teacher.locator('#labInfraAssignments summary').click();
+  await teacher.locator('#labInfraProgress > summary').click();
+  await teacher.locator('#labInfraProgressContent table').first().waitFor();
+  const scores=teacher.locator('#labInfraProgressContent > details').first();
+  await scores.locator('summary').click();
+  assert.match(await scores.innerText(),/94%/);
+  await scores.locator('[data-infra-lab-reset]').click();
+  await teacher.waitForFunction(()=>document.querySelector('#labInfraProgressContent details td')?.textContent==='—');
   await card.locator('[data-infra-lab-allowance]').fill('0');
   await card.locator('[data-infra-lab-save]').click();
-  await teacher.waitForFunction(()=>document.querySelector('[data-infra-lab-allowance]')?.value==='0' && !document.querySelector('[data-infra-lab-allowance]').disabled);
+  await teacher.waitForFunction(()=>document.querySelector('[data-lab-save-status]')?.textContent==='Assignment saved.');
   const report=await teacher.request.get(origin+'/api/network/teacher/classes/net-design',{headers:{'X-Teacher-Token':'fixture-teacher'}}).then(r=>r.json());
   assert.equal(report.data.infra_labs[0].students[0].attempts,0);
   assert.equal(report.data.infra_labs[0].submissions,0);
@@ -117,8 +123,8 @@ async function rackChecks(browser,origin) {
   await api('/api/network/teacher/classes/net-design/infra-labs/infra-lab-02','PUT',{assigned:true,submissions:0},th);
   { const p='/api/network/wifi-labs/infra-lab-02?class_id=net-design'; let d=await api(p,'POST'); if(d.site.equipment.some(e=>e.kind==='rack')) { if(!d.progress.assessment.submitted)d=await api(p.replace('?','/submit?'),'POST',{revision:d.revision,attempt_id:d.attempt_id});await api(p.replace('?','/next?'),'POST',{revision:d.revision,attempt_id:d.attempt_id});} }
   await page.goto(origin+'/fixture/classroom/student',{waitUntil:'domcontentloaded'});
-  await $('#wifiLabsFolder summary').click();await $('[data-wifi-lab="infra-lab-02"]').click();await $('#wifiStarterChecklist').waitFor();
-  const mark=async(x,y)=>{const p=await $('#wifiObjects').evaluate((svg,[x,y])=>new DOMPoint(x,y).matrixTransform(svg.getScreenCTM()).toJSON(),[x,y]);await page.mouse.click(p.x,p.y)};
+  await $('#wifiLabsFolder').waitFor();if(!await $('#wifiLabsFolder').evaluate(n=>n.open))await $('#wifiLabsFolder summary').click();await $('[data-wifi-lab="infra-lab-02"]').click();await $('#wifiStarterChecklist').waitFor();
+  const mark=async(x,y)=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const p=await $('#wifiObjects').evaluate((svg,[x,y])=>new DOMPoint(x,y).matrixTransform(svg.getScreenCTM()).toJSON(),[x,y]);await page.mouse.click(p.x,p.y)};
   const focused=async selector=>{
     try {await page.waitForFunction(s=>Boolean(document.querySelector(s)?.hasAttribute('data-wifi-starter-focus')),selector);}
     catch(error) {
@@ -154,7 +160,7 @@ async function rackChecks(browser,origin) {
   let draft=await api(lab,'POST');if(draft.site.equipment.some(d=>d.kind==='rack')){if(!draft.progress.assessment.submitted)draft=await api(lab.replace('?','/submit?'),'POST',{revision:draft.revision,attempt_id:draft.attempt_id});draft=await api(lab.replace('?','/next?'),'POST',{revision:draft.revision,attempt_id:draft.attempt_id});} const site=await page.request.get(origin+'/fixture/lab5').then(r=>r.json());
   draft=await api(lab,'PUT',{site,revision:draft.revision,attempt_id:draft.attempt_id,evidence:[]});
   draft=await api(lab.replace('?','/answer?'),'POST',{revision:draft.revision,attempt_id:draft.attempt_id,question:'q1',choice:'2'});
-  await page.reload({waitUntil:'domcontentloaded'});await $('#wifiLabsFolder summary').click();await $('[data-wifi-lab="infra-lab-05"]').click();
+  await page.reload({waitUntil:'domcontentloaded'});await $('#wifiLabsFolder').waitFor();if(!await $('#wifiLabsFolder').evaluate(n=>n.open))await $('#wifiLabsFolder summary').click();await $('[data-wifi-lab="infra-lab-05"]').click();
   await $('#wifiStarterChecklist').waitFor();assert.match(await $('#wifiStarterTip').innerText(),/SFP2/);
   await $('[data-wifi-tool=cable]').click();await $('#wifiCableMedia').selectOption('fiber');await mark(16.5,3);
   await $('.wifi-starter-picker [data-recommended]').waitFor();assert.equal(await $('.wifi-starter-picker [data-recommended]').getAttribute('data-value'),'switch:SFP2');await $('.wifi-starter-picker [data-recommended]').click();
@@ -205,7 +211,7 @@ async function teacherCatalogChecks(browser,origin) {
   assert.equal(assigned.status(),200);
   await page.goto(origin+'/fixture/classroom/teacher',{waitUntil:'domcontentloaded'});
   const $=s=>page.locator(s);
-  await $('#wifiLabsFolder summary').click();
+  await $('#wifiLabsFolder').waitFor();if(!await $('#wifiLabsFolder').evaluate(n=>n.open))await $('#wifiLabsFolder summary').click();
   assert.equal(await $('[data-wifi-lab]').count(),5);
   await $('#wifiLabsClass').selectOption('net-design');
   assert.match(await $('[data-wifi-lab="infra-lab-01"]').innerText(),/Enabled for students/);
@@ -224,10 +230,10 @@ async function teacherCatalogChecks(browser,origin) {
   assert.match(await $('.wifi-lab-assessment').innerText(),/Teacher preview/);
   await $('#wifiSiteBack').click();
   const disabled=await page.request.put(origin+'/api/network/teacher/classes/net-review/settings',
-    {headers,data:{access:{infra:false,packet:false}}});
+    {headers,data:{access:{infra:false}}});
   assert.equal(disabled.status(),200);
   await page.reload({waitUntil:'domcontentloaded'});
-  await $('#wifiLabsFolder summary').click();
+  await $('#wifiLabsFolder').waitFor();if(!await $('#wifiLabsFolder').evaluate(n=>n.open))await $('#wifiLabsFolder summary').click();
   await $('#wifiLabsClass').selectOption('net-review');
   assert.match(await $('[data-wifi-lab="infra-lab-02"]').innerText(),/Assigned · Infra Sim access is off/);
   assert.equal(await $('[data-wifi-lab]').count(),5);

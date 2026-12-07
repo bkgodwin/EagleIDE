@@ -26,7 +26,7 @@
         '<strong>Patch inside the rack.</strong> Open the rack and select its <strong>Cable</strong> tool. Patch router ETH1 to switch ETH1. Hover a front patch-panel port to see the label of the device connected to its rear. Patch the two front ports to switch ETH2 and ETH3 to complete the desktop and AP circuits.',
         '<strong>Check the desktop.</strong> Use <strong>Select</strong> and click the desktop. Its inspector should show a DHCP address. Set <strong>Ping target</strong> to the router and press <strong>Start Ping</strong>.',
         '<strong>Try Wi-Fi.</strong> Place a Mobile Phone near the access point. Select it and check the associated AP, signal, and IPv4 address in its inspector.',
-        '<strong>Keep a project file.</strong> Choose <strong>Download Project</strong> to keep an editable snapshot. Use <strong>Open Project File</strong> in Network Lab to open it as a new draft.',
+        '<strong>Keep a project file.</strong> Choose <strong>Download Project</strong> to keep an editable snapshot. Use <strong>Open Project File</strong> in The Lab → Infra Sim to open it as a new draft.',
         '<strong>Add Internet service if needed.</strong> Place an ISP Demarcation on a wall. Start the cable at the handoff and click the rack. Confirm the selected router WAN port, connect, and try the simulated Internet ping.',
       ],
     },

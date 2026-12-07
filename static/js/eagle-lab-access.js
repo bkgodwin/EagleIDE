@@ -9,22 +9,21 @@
   }
   async function refresh(config, force = false) {
     const ctx = window.EagleIDE?.getContext?.() || {};
-    const token = ctx.ADMIN_TOKEN || ctx.TEACHER_TOKEN || ctx.USER_TOKEN || '';
+    const token = ctx.ADMIN_TOKEN || ctx.WIKI_MANAGER_TOKEN || ctx.TEACHER_TOKEN || ctx.USER_TOKEN || '';
     config = config || ctx.currentConfig;
-    const nextScope=JSON.stringify([token,!!config?.eagle_lab_enabled,!!ctx.currentTeacher?.is_coteacher,(ctx.studentClasses||[]).map(item=>item.id)]);
+    const nextScope=JSON.stringify([token,!!config?.eagle_lab_enabled,config?.infra_sim_enabled,config?.network_sim_enabled,config?.infra_sim_guest_enabled,!!ctx.currentTeacher?.is_coteacher,(ctx.studentClasses||[]).map(item=>item.id)]);
     if (token !== identity || nextScope !== scope) {
       scope=nextScope;
       identity = token; generation++; pending = null; lastCheck = 0;
       access = {available:false, class_ids:[], role:'guest'}; paint();
     }
-    if (!token || (!ctx.ADMIN_TOKEN && !config?.eagle_lab_enabled)) {
-      access = {available:!!ctx.ADMIN_TOKEN, class_ids:[], role:ctx.ADMIN_TOKEN?'admin':'guest'};
-      paint(); return access;
+    if(config && !ctx.ADMIN_TOKEN && !config.eagle_lab_enabled && !(config.infra_sim_enabled ?? config.network_sim_enabled)) {
+      access={available:false,class_ids:[],role:token?'student':'guest'};paint();return access;
     }
     if (pending) return pending;
     if (!force && Date.now() - lastCheck < 15000) { paint(); return access; }
     const version = generation;
-    const headers = ctx.ADMIN_TOKEN ? {'X-Admin-Token':token} : ctx.TEACHER_TOKEN&&!ctx.currentTeacher?.is_coteacher ? {'X-Teacher-Token':token} : {'X-User-Token':token};
+    const headers = ctx.ADMIN_TOKEN ? {'X-Admin-Token':token} : ctx.WIKI_MANAGER_TOKEN ? {'X-Wiki-Manager-Token':token} : ctx.TEACHER_TOKEN&&!ctx.currentTeacher?.is_coteacher ? {'X-Teacher-Token':token} : {'X-User-Token':token};
     const request = (async () => {
       try {
         const response = await fetch('/api/eagle-lab/access', {headers, cache:'no-store', signal:AbortSignal.timeout(8000)});

@@ -33,10 +33,11 @@
   }
 
   function context() { return window.EagleIDE?.getContext?.() || {}; }
-  function sessionKey() { const ctx=context(); return ctx.ADMIN_TOKEN || ctx.TEACHER_TOKEN || ctx.USER_TOKEN || ''; }
+  function sessionKey() { const ctx=context(); return ctx.ADMIN_TOKEN || ctx.WIKI_MANAGER_TOKEN || ctx.TEACHER_TOKEN || ctx.USER_TOKEN || ''; }
   function headers(json = false) {
     const ctx = context(), result = {};
     if (ctx.ADMIN_TOKEN) result['X-Admin-Token'] = ctx.ADMIN_TOKEN;
+    else if (ctx.WIKI_MANAGER_TOKEN) result['X-Wiki-Manager-Token'] = ctx.WIKI_MANAGER_TOKEN;
     else if (ctx.TEACHER_TOKEN) result[ctx.currentTeacher?.is_coteacher?'X-User-Token':'X-Teacher-Token'] = ctx.TEACHER_TOKEN;
     else if (ctx.USER_TOKEN) result['X-User-Token'] = ctx.USER_TOKEN;
     if (json) result['Content-Type'] = 'application/json';
@@ -89,19 +90,27 @@
   }
 
   function showMode({push=true}={}) {
-    document.body.classList.remove('wiki-mode','network-mode','external-tool-mode');
+    document.body.classList.remove('wiki-mode','external-tool-mode');
     document.body.classList.add('eagle-lab-mode');
     $('eagleLabViewBtn')?.setAttribute('aria-current','page');
     $('wikiViewBtn')?.setAttribute('aria-current','false');
-    $('networkViewBtn')?.setAttribute('aria-current','false');
     $('ideViewBtn')?.setAttribute('aria-current','false');
     if(push && location.pathname!=='/lab') history.pushState({eagleView:'eagle-lab'},'', '/lab');
   }
-  async function show({push=true}={}) {
+  async function show({push=true,tab}={}) {
     if(window.ExternalTools?.active?.() && !window.ExternalTools.leave()) return;
     showMode({push});
     state.classId=populateClassSelect($('eagleLabClassSelect'),state.classId||preferredClassId());
-    paintTabs();await loadLab();
+    const access=await window.EagleLabAccess?.refresh?.();
+    if($('labTabInfra'))$('labTabInfra').hidden=!access?.infra_available;
+    const visitor=!sessionKey()||!!context().WIKI_MANAGER_TOKEN;
+    ['labTabReports','eagleLabDiagramBtn','eagleLabManualBtn'].forEach(id=>{if($(id))$(id).hidden=visitor;});
+    if(tab==='infra'&&access?.infra_available)state.tab='infra';
+    if(visitor){
+      state.tab='infra';
+      if(!access?.infra_available){$('networkHubTools').hidden=true;$('networkLoading').hidden=false;$('networkLoading').textContent='Infra Sim is not enabled for this account.';}
+    }
+    paintTabs();await Promise.all([loadLab(),selectTab(tab||state.tab)]);
   }
   function paintTabs() {
     document.querySelectorAll('[data-lab-tab]').forEach(button => {
@@ -114,12 +123,24 @@
     const button=document.querySelector(`[data-lab-tab="${tab}"]`);
     if(!button||button.hidden)return;
     if(state.tab!==tab){state.scrolls??={};state.scrolls[state.tab]=$('labPageScroll')?.scrollTop||0;}
+    if(state.tab==='infra'&&tab!=='infra')window.EagleInfra?.suspend();
     state.tab=tab;paintTabs();
+    if(location.pathname==='/lab'){
+      const url=new URL(location.href);
+      if(tab==='infra')url.searchParams.set('tab','infra');else url.searchParams.delete('tab');
+      if(url.href!==location.href)history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+    }
+    window.dispatchEvent(new CustomEvent('lab-tab-changed',{detail:{tab}}));
     if($('labPageScroll'))$('labPageScroll').scrollTop=state.scrolls?.[tab]||0;
     if(focus)button.focus({preventScroll:true});
     state.report?.save?.();
     const generation=++state.tabGeneration,session=sessionKey();
+    if(tab==='data-center')refreshServerStatus();
     if(tab==='manual')window.LabManual?.open({fullPage:true,container:$('labManualMount'),onClose:()=>selectTab('reports')});
+    if(tab==='infra'){
+      try{await window.EagleFeatures.load('infraSim');if(generation===state.tabGeneration&&session===sessionKey())await window.EagleInfra.show();}
+      catch(error){if(generation===state.tabGeneration)$('networkLoading').textContent=error.message;}
+    }
     if(tab==='simulator'){
       const mount=$('labSimulatorMount');
       try{
@@ -137,7 +158,13 @@
     if($('eagleLabStatus'))$('eagleLabStatus').textContent='Loading server catalog…';
     try {
       const query=new URLSearchParams({status:'deferred'});if(classId)query.set('class_id',classId);
-      const data=await api(`/api/eagle-lab/bootstrap?${query}`);
+      const access=window.EagleLabAccess?.get?.();
+      const serverAccess=access?.server_available!==false && (!classId || access.role!=='student' || access.server_class_ids?.includes(classId));
+      const data=serverAccess?await api(`/api/eagle-lab/bootstrap?${query}`):{servers:[],class_id:classId};
+      if(!serverAccess&&classId&&(context().USER_TOKEN||context().TEACHER_TOKEN)){
+        const policy=await api(`/api/eagle-lab/classes/${encodeURIComponent(classId)}/diagram-settings`);
+        data.diagram_code_only=policy.code_only;
+      }
       if(load!==state.labLoad||classId!==state.classId)return;
       state.bootstrap=data;state.classId=data.class_id||state.classId;
       if(classes().length)populateClassSelect($('eagleLabClassSelect'),state.classId);
@@ -147,7 +174,7 @@
       if(state.tab==='data-center'&&!data.servers?.length)selectTab('reports');
       renderServers();
       // The authorized catalog paints before the bounded status request begins.
-      refreshServerStatus(load,state.classId);
+      if(state.tab==='data-center')refreshServerStatus(load,state.classId);
       if(!classId)await loadReports(load);
     } catch(error) {
       if(load!==state.labLoad)return;
@@ -478,18 +505,22 @@
     if (!classId) {
       $('eagleLabTeacherRules').disabled = true;
       $('eagleLabTeacherStatus').textContent = 'Create a class before setting lab rules.';
+      window.EagleFeatures.load('labSettings').then(()=>window.LabInfraSettings.open('')).catch(()=>{});
       return;
     }
     state.teacherSession=original;
+    window.EagleFeatures.load('labSettings').then(()=>{
+      if(request===state.teacherLoad&&original===sessionKey())window.LabInfraSettings.open(classId);
+    }).catch(error=>{if(request===state.teacherLoad)$('labInfraStatus').textContent=error.message;});
     if (state.teacherClassId !== classId) $('eagleLabTeacherRules').disabled = true;
-    $('eagleLabTeacherStatus').textContent='Refreshing server availability…';
-    try{const data=await api(`/api/eagle-lab/teacher/classes/${encodeURIComponent(classId)}`);if(request!==state.teacherLoad||original!==sessionKey()||$('eagleLabTeacherClassSelect').value!==classId)return;state.teacherData=data;state.teacherClassId=classId;renderTeacher();}catch(error){if(request===state.teacherLoad)$('eagleLabTeacherStatus').textContent=error.message;}
+    $('eagleLabTeacherStatus').textContent='Loading class settings…';
+    try{const data=await api(`/api/eagle-lab/teacher/classes/${encodeURIComponent(classId)}?status=deferred`);if(request!==state.teacherLoad||original!==sessionKey()||$('eagleLabTeacherClassSelect').value!==classId)return;state.teacherData=data;state.teacherClassId=classId;renderTeacher();}catch(error){if(request===state.teacherLoad)$('eagleLabTeacherStatus').textContent=error.message;}
   }
   function renderTeacher(){
     const data=state.teacherData||{},draft=state.teacherDrafts.get(state.teacherClassId),rule=draft||data.rule||{};
     $('eagleLabTeacherCodeOnly').checked=!!rule.diagram_code_only;
     $('eagleLabTeacherEnabled').checked=!!rule.enabled;$('eagleLabTeacherCredentials').checked=!!rule.show_credentials;
-    $('eagleLabTeacherServers').innerHTML=(data.servers||[]).map(server=>`<label class="eagle-lab-teacher-server"><input type="checkbox" data-teacher-server="${esc(server.id)}" ${(rule.server_ids||[]).includes(server.id)?'checked':''}><span class="eagle-lab-teacher-server-icon" aria-hidden="true">▤</span><span><strong>${esc(server.hostname)}</strong><small>${esc(server.ip)}:${Number(server.port)||8006}</small></span><span class="eagle-lab-state ${esc(server.status||'checking')}">${esc(server.status||'checking')}</span></label>`).join('')||'<p>No servers have been enrolled by the administrator.</p>';
+    $('eagleLabTeacherServers').innerHTML=(data.servers||[]).map(server=>`<label class="eagle-lab-teacher-server"><input type="checkbox" data-teacher-server="${esc(server.id)}" ${(rule.server_ids||[]).includes(server.id)?'checked':''}><span class="eagle-lab-teacher-server-icon" aria-hidden="true">▤</span><span><strong>${esc(server.hostname)}</strong><small>${esc(server.ip)}:${Number(server.port)||8006}</small></span><span class="eagle-lab-state ${esc(server.status||'checking')}">${esc(server.status==='up'?'Online':server.status==='down'?'Offline':'Configured')}</span></label>`).join('')||'<p>No servers have been enrolled by the administrator.</p>';
     const reserved = $('eagleLabTeacherReserved');
     reserved.innerHTML = '<option value="">None</option>' + (data.servers || []).map(server =>
       `<option value="${esc(server.id)}">${esc(server.hostname)} · ${esc(server.ip)}</option>`).join('');
@@ -512,7 +543,7 @@
     $('eagleLabTeacherEnd').value = hours.end;
     $('eagleLabTeacherZone').value = hours.timeZone;
     $('eagleLabTeacherRules').disabled = false;
-    $('eagleLabTeacherStatus').textContent=draft?'Unsaved changes · refresh keeps your edits':data.globally_enabled?'':'The Lab is globally disabled. You can still save class rules.';
+    $('eagleLabTeacherStatus').textContent=draft?'Unsaved changes · refresh keeps your edits':data.globally_enabled?'':'Data Center is disabled school-wide. You can still save class settings.';
   }
   async function saveTeacher(){
     if(state.teacherSaving||!state.teacherClassId||state.teacherClassId!==$('eagleLabTeacherClassSelect').value)return;
@@ -742,6 +773,8 @@
       ['eagleLabTeacherEnabled','eagleLabTeacherCredentials'].forEach(id=>{if($(id))$(id).checked=false;});
     });
     window.addEventListener('eagle-lab-access-updated',event=>{
+      if($('labTabInfra'))$('labTabInfra').hidden=!event.detail.infra_available;
+      if(!event.detail.infra_available&&state.tab==='infra'){window.WifiSite?.suspend();selectTab('reports');}
       if(event.detail.available)return;
       closeWorkspace();state.bootstrap=null;state.labLoad++;
       if($('eagleLabServerGrid'))$('eagleLabServerGrid').innerHTML='<div class="eagle-lab-empty">The Lab is not enabled for your current classes.</div>';
@@ -772,7 +805,7 @@
       if(state.workspace===workspace&&workspace.session===sessionKey())event.source?.postMessage(result,'*');
     });
     window.addEventListener('eagle-context-updated',()=>{if(state.workspace&&state.workspace.session!==sessionKey())closeWorkspace(false);if(state.detail&&state.detail.session!==sessionKey()){state.detail.root.remove();state.detail=null;}document.querySelectorAll('.eagle-lab-credentials').forEach(item=>item.closest('.modal')?.remove());});
-    [$('wikiViewBtn'),$('wikiHomeBtn'),$('ideViewBtn'),$('networkViewBtn'),$('eagleLabViewBtn')].forEach(button=>button?.addEventListener('click',()=>closeWorkspace()));
+    [$('wikiViewBtn'),$('ideViewBtn'),$('eagleLabViewBtn')].forEach(button=>button?.addEventListener('click',()=>closeWorkspace()));
     window.addEventListener('popstate',()=>{closeWorkspace();state.report?.close?.();window.LabManual?.close();});
     window.addEventListener('beforeunload',event=>{if(state.report?.dirty?.()){event.preventDefault();event.returnValue='';}});
     $('eagleLabManualCard')?.addEventListener('click',openManual);$('eagleLabViewBtn')?.addEventListener('click',()=>show());$('eagleLabClassSelect')?.addEventListener('change',async event=>{const previous=state.classId;if(state.report&&!await state.report.close()){event.target.value=previous;return;}await closeWorkspace();state.classId=event.target.value;state.bootstrap=null;state.assignments=[];renderReports();$('eagleLabServerGrid')?.replaceChildren();if($('labTabDataCenter'))$('labTabDataCenter').hidden=true;loadLab();});$('eagleLabSearch')?.addEventListener('input',event=>{state.search=event.target.value;renderServers();});$('eagleLabRefreshBtn')?.addEventListener('click',()=>refreshServerStatus());$('eagleLabServerGrid')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-server]');if(card)openServer(card.dataset.labServer);});$('eagleLabReportList')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-report]');if(card)openReportById(card.dataset.labReport,state.assignments.find(item=>item.id===card.dataset.labReport));});
@@ -783,14 +816,15 @@
     $('eagleLabAdminServers')?.addEventListener('click',event=>{const edit=event.target.closest('[data-admin-edit]'),remove=event.target.closest('[data-admin-delete]'),move=event.target.closest('[data-admin-move]');if(edit)openAdminEditor(edit.dataset.adminEdit);if(remove&&!state.adminOrdering)deleteAdminServer(remove.dataset.adminDelete);if(move)reorderAdminServer(move.dataset.adminMove,state.adminServers.findIndex(item=>item.id===move.dataset.adminMove)+Number(move.dataset.direction));});
     $('eagleLabAdminServers')?.addEventListener('change',event=>{const select=event.target.closest('[data-admin-position]');if(select)reorderAdminServer(select.dataset.adminPosition,Number(select.value));});
     window.addEventListener('eagle-context-updated',()=>{if(state.editorSession!==sessionKey()&&$('eagleLabServerDialog')?.open){$('eagleLabServerDialog').close();resetAdminForm();}});
+    $('settingsOpenInfraBtn')?.addEventListener('click',()=>{$('adminSettingsModal').style.display='none';show({tab:'infra'});});
     $('eagleLabTeacherClassSelect')?.addEventListener('change',()=>openTeacherPanel());
     $('eagleLabTeacherRules')?.addEventListener('change',captureTeacherDraft);
     $('eagleLabTeacherHours')?.addEventListener('input',captureTeacherDraft);
     $('eagleLabTeacherRefreshBtn')?.addEventListener('click',openTeacherPanel);
     $('eagleLabTeacherSaveBtn')?.addEventListener('click',saveTeacher);
     window.addEventListener('eagle-context-updated',()=>{if(state.report&&state.report.session!==sessionKey()){state.report.cancel();state.report=null;}if(state.teacherSession!==sessionKey()){state.teacherDrafts.clear();state.teacherData=null;state.teacherClassId='';state.teacherSession=sessionKey();}if(!sessionKey()){state.bootstrap=null;state.assignments=[];state.adminServers=[];state.teacherData=null;document.querySelectorAll('.eagle-lab-detail').forEach(item=>item.closest('.modal')?.remove());}});
-    [$('wikiViewBtn'),$('ideViewBtn'),$('networkViewBtn')].forEach(button=>button?.addEventListener('click',()=>state.report?.save?.()));window.addEventListener('eagle-context-updated',()=>{refreshAvailability();const ctx=context(),scope=JSON.stringify([sessionKey(),ctx.currentStudentClassId,ctx.currentTeacherClassId]);if(document.body.classList.contains('eagle-lab-mode')&&state.contextScope!==scope){state.contextScope=scope;state.classId=populateClassSelect($('eagleLabClassSelect'),preferredClassId());loadLab();}});window.addEventListener('pagehide',()=>state.report?.save?.());
+    [$('wikiViewBtn'),$('ideViewBtn')].forEach(button=>button?.addEventListener('click',()=>state.report?.save?.()));window.addEventListener('eagle-context-updated',()=>{refreshAvailability();const ctx=context(),scope=JSON.stringify([sessionKey(),ctx.currentStudentClassId,ctx.currentTeacherClassId]);if(document.body.classList.contains('eagle-lab-mode')&&state.contextScope!==scope){state.contextScope=scope;state.classId=populateClassSelect($('eagleLabClassSelect'),preferredClassId());loadLab();}});window.addEventListener('pagehide',()=>state.report?.save?.());
   }
   function initialize(){if(state.initialized)return;state.initialized=true;state.uiSession=sessionKey();attach();refreshAvailability();}
-  window.EagleLab={diagramContext:()=>({classId:state.classId,codeOnly:!!state.bootstrap?.diagram_code_only}),show,selectTab,applyConfig,refreshAvailability,openTeacherPanel,openReportById,loadAdmin,getState:()=>state};initialize();
+  window.EagleLab={api,diagramContext:()=>({classId:state.classId,codeOnly:!!state.bootstrap?.diagram_code_only}),show,selectTab,applyConfig,refreshAvailability,openTeacherPanel,openReportById,loadAdmin,getState:()=>state};initialize();
 })();

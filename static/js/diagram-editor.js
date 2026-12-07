@@ -291,7 +291,7 @@
           '.lab-report-overlay,.lab-section-editor,.lab-report-grading,.lab-diagram-library,.eagle-lab-workspace'
         )
       ].map((el) => ({ el, hidden: el.hidden, inert: el.inert }));
-      const modes = ['wiki-mode', 'network-mode', 'eagle-lab-mode', 'external-tool-mode'],
+      const modes = ['wiki-mode', 'eagle-lab-mode', 'external-tool-mode'],
         previousModes = modes.filter((c) => document.body.classList.contains(c)),
         previousURL = location.pathname + location.search + location.hash;
       const restore = () => {

@@ -285,7 +285,7 @@
       $('wifiStarterHeading').textContent = step?.title || (assessed ? progress.assessment.submitted ? 'Lab submitted' : 'Ready to submit' : 'Studio ready');
       $('wifiStarterGoal').textContent = step?.goal || (assessed ? progress.assessment.submitted ? 'Review the score and feedback below. Start another attempt if your allowance permits.' : 'Review the objective and question totals below, then submit this attempt for grading.' : guest
         ? 'Download a copy of your studio before leaving, or repeat the lessons.'
-        : 'Your studio is saved. Try a scenario or start your own design from Network Lab.');
+        : 'Your studio is saved. Try a scenario or start your own design from The Lab → Infra Sim.');
       checks.innerHTML = step?.tasks.map(item => `<li data-checked="${done(item.id)}"${item === task ? ' aria-current="step"' : ''}>
         <span aria-hidden="true">${done(item.id) ? '✓' : '○'}</span><span><span class="sr-only">${done(item.id) ? 'Complete. ' : ''}</span>${escape(item.label)}</span></li>`).join('') || '';
       $('wifiStarterRackHeading').textContent = step?.title || '';
