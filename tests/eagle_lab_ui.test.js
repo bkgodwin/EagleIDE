@@ -36,7 +36,8 @@ test('teacher composer exposes only report controls for lab report assignments',
 });
 
 function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexpected submission'); }) {
-  const events = {}, closeButtons = [{}, {}], submit = {remove(){}}, status = {}, submitStatus = {};
+  const events = {}, closeButtons = [{}, {}], submit = {remove(){this.removed=true;}}, submitOther={remove(){this.removed=true;}}, status = {}, submitStatus = {};
+  const submitButtons=[submit,submitOther];
   const field = { value: 'My observation' };
   const page = { addEventListener(name, callback) { events[name] = callback; } };
   const overlay = {
@@ -51,7 +52,7 @@ function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexp
       if (selector === '.lab-report-progress') return {querySelector:()=>({})};
       return field;
     },
-    querySelectorAll(selector) { return selector.includes('[data-report-close]') ? closeButtons : selector === '[data-report-print]' ? [] : [submit, field]; },
+    querySelectorAll(selector) { return selector.includes('[data-report-close]') ? closeButtons : selector === '[data-report-submit]' ? submitButtons : ['[data-report-print]','[data-report-reset]'].includes(selector) ? [] : [...submitButtons, field]; },
     remove() { this.isConnected = false; },
   };
   const ctx = { USER_TOKEN: 'session-one', currentConfig: { eagle_lab_enabled: true } };
@@ -87,7 +88,7 @@ function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexp
   sandbox.window.LabReportContent.mount = () => {};
   sandbox.window.LabReportContent.floating = () => {};
   vm.runInNewContext(lab, sandbox);
-  return { api: sandbox.window.EagleLab, overlay, field, status, events, closeButtons, submit, submitStatus, ctx, windowEvents, sent, sandbox };
+  return { api: sandbox.window.EagleLab, overlay, field, status, events, closeButtons, submit, submitButtons, submitStatus, ctx, windowEvents, sent, sandbox };
 }
 
 for (const changed of ['classId','workspace']) test(`a delayed report does not reopen after its ${changed} changes`,async()=>{
@@ -183,8 +184,9 @@ test('a conflicting draft still allows submission and a failed submission can be
 
   fixture.field.value = 'Latest observation';
   fixture.events.input();
-  await fixture.submit.onclick();
+  await fixture.submitButtons[1].onclick();
   assert.equal(submitted[1].quizResponses[0].answer, 'Latest observation');
+  assert.ok(fixture.submitButtons.every(button=>button.removed));
   assert.equal(fixture.overlay.isConnected, true);
   assert.match(fixture.status.textContent, /Submitted/);
   assert.equal(fixture.sent.length, 1);
@@ -212,4 +214,21 @@ test('a draft save whose response was lost recovers from the matching server rev
   fixture.events.input();
   assert.equal(await report.save(), true);
   assert.equal(fixture.sent.at(-1).revision, 1);
+});
+
+test('report action copies share one submission and remain disabled until it finishes',async()=>{
+  let finish,calls=0;
+  const fixture=reportFixture(async()=>{},async()=>{
+    calls++;await new Promise(resolve=>finish=resolve);
+    return{ok:true,json:async()=>({ok:true})};
+  });
+  await fixture.api.openReportById('assignment',{name:'Shared controls'});
+  const pending=fixture.submitButtons[0].onclick();
+  for(let i=0;i<20&&!finish;i++)await Promise.resolve();
+  assert.equal(typeof finish,'function');
+  assert.ok(fixture.submitButtons.every(button=>button.disabled));
+  await fixture.submitButtons[1].onclick();
+  assert.equal(calls,1);
+  finish();await pending;
+  assert.ok(fixture.submitButtons.every(button=>button.removed));
 });

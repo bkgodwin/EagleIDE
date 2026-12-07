@@ -89,6 +89,7 @@ try{
   await tc.request.post(base+'/api/assignments/folders',{headers:teacherHeaders,data:{classId:'agenda-class',action:'move',folderId:(await folder.json()).folders[0].id,assignmentId:report.id}});
   const {page:student,context:sc}=await account({userToken:'agenda-student',currentUser:{email:'student@example.test',name:'Jamie Lee',role:'student'}});
   await student.locator('#eagleLabReportList details summary').filter({hasText:'Hardware labs'}).waitFor();
+  await student.locator('#eagleLabReportList details summary').filter({hasText:'Hardware labs'}).click();
   await student.locator(`#eagleLabReportList [data-lab-report="${report.id}"]`).click();
   const form=student.locator('#eagleLabReportWorkspace .lab-report-fullscreen');await form.waitFor();
   assert.match(await form.locator('.lab-report-description').innerText(),/Save your findings for the next lesson/);
@@ -131,7 +132,7 @@ try{
   assert.equal(await form.evaluate(el=>el.scrollWidth<=innerWidth),true);
   const panel=await form.locator('.lab-report-window').boundingBox();assert.ok(panel.x>=0&&panel.x+panel.width<=391);
   await screenshot(student,'report-full-page-mobile');await student.setViewportSize({width:1500,height:1000});
-  await form.getByRole('button',{name:'Close for now'}).click();await form.waitFor({state:'detached'});
+  await form.getByRole('button',{name:'Close for now'}).first().click();await form.waitFor({state:'detached'});
   let releaseStatus;
   const statusGate=new Promise(resolve=>releaseStatus=resolve);
   await student.route('**/api/eagle-lab/bootstrap*',async route=>{await statusGate;await route.continue();});
@@ -143,16 +144,16 @@ try{
   assert.match(await form.locator('[data-report-question=notes]').inputValue(),/link light/);
   await form.locator('[data-response-image]').scrollIntoViewIfNeeded();
   await form.locator('[data-response-image] img').waitFor({state:'visible'});
-  await form.getByRole('button',{name:'Submit report',exact:true}).click();
+  await form.getByRole('button',{name:'Submit report',exact:true}).first().click();
   await form.getByText('Submitted',{exact:true}).waitFor();
-  await printPreview(student,form.getByRole('button',{name:'Print completed report',exact:true}),'report-completed-print');
-  await form.getByRole('button',{name:'Close for now'}).click();
+  await printPreview(student,form.getByRole('button',{name:'Print completed report',exact:true}).first(),'report-completed-print');
+  await form.getByRole('button',{name:'Close for now'}).first().click();
   await tc.request.post(base+'/api/assignments/update',{headers:teacherHeaders,data:{assignmentId:report.id,active:false}});
   await student.locator('#labReportsRefresh').click();
   await student.locator(`#eagleLabReportList [data-lab-report="${report.id}"]`).click();
   assert.equal(await form.locator('[data-report-submit]').count(),0);
   assert.equal(await form.locator('[data-report-question=notes]').isDisabled(),true);
-  await form.getByRole('button',{name:'Close for now'}).click();
+  await form.getByRole('button',{name:'Close for now'}).first().click();
   await teacher.locator('#ideViewBtn').click();await teacher.locator('#roleMenuBtn').click();await teacher.locator('#teacherDashboardBtn').click();
   await teacher.locator('[data-view=dash-assignments]').click();await teacher.locator('#teacherAssignmentsClassSelect').selectOption('agenda-class');
   await teacher.locator('#assignmentLibrarySearch').fill('Hardware investigation');
@@ -175,8 +176,8 @@ try{
   await grade.locator('.quiz-manual-score[data-question-id=photo]').fill('4');
   await grade.locator('.quiz-score-save-status[data-question-id=photo]').getByText('Saved',{exact:true}).waitFor();
   await screenshot(teacher,'report-grading');
-  await printPreview(teacher,grade.getByRole('button',{name:'Print completed report',exact:true}),'report-teacher-print');
-  await printPreview(teacher,grade.getByRole('button',{name:'Print blank report',exact:true}),'report-blank-print');
+  await printPreview(teacher,grade.getByRole('button',{name:'Print completed report',exact:true}).first(),'report-teacher-print');
+  await printPreview(teacher,grade.getByRole('button',{name:'Print blank report',exact:true}).first(),'report-blank-print');
   assert.deepEqual(errors,[]);
   await tc.close();await sc.close();
   console.log('PASS: author image/video uploads, folders, full-page desktop/mobile, autosave recovery, image responses, submission, closed report, grading and both print layouts');

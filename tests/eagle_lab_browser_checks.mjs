@@ -144,7 +144,7 @@ try{
   await page.locator('textarea[data-report-question="written"]').fill('Observations from outside the LAN');
   await page.locator('[data-report-question="blank"]').fill('8006');
   await page.locator('[data-report-question="steps"][data-step="0"]').check();
-  await page.getByRole('button',{name:'Close for now'}).click();
+  await page.getByRole('button',{name:'Close for now'}).first().click();
   await page.locator('.lab-report-overlay').waitFor({state:'detached'});
   await page.getByRole('button',{name:'Open report',exact:true}).click();
   assert.equal(await page.locator('textarea[data-report-question="written"]').inputValue(),'Observations from outside the LAN');
@@ -212,13 +212,13 @@ try{
     const {left,right}=document.querySelector('.lab-report-window').getBoundingClientRect();
     return left>=8&&right<=innerWidth-8;
   });
-  await report.getByRole('button', {name:'Submit report'}).click();
+  await report.getByRole('button', {name:'Submit report'}).first().click();
   await report.getByText(/Complete every response/).waitFor();
   draft = {...draft, revision:draft.revision + 1, responses:[]};
   await report.locator('[data-report-question="steps"][data-step="1"]').check();
   await report.getByText(/Draft changed in another session/).waitFor();
   page.once('dialog', dialog => dialog.accept());
-  await report.getByRole('button', {name:'Submit report'}).click();
+  await report.getByRole('button', {name:'Submit report'}).first().click();
   await report.waitFor({state:'detached'});
   assert.equal(submission.assignmentId, assignmentId);
   assert.equal(submission.quizResponses[0].answer, 'Observations from outside the LAN');
