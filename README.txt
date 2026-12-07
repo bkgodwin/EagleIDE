@@ -44,12 +44,12 @@ Optional External Tools (empty and disabled by default):
   users.json. Back up these together with the server stopped or SQLite backup API.
   Existing registrations keep new permissions off until edited/tested/reapproved.
 
-Native Eagle Lab (disabled by default):
-- Administrators enable Eagle Lab in Settings > Eagle Lab and enroll each local
+Native The Lab (disabled by default):
+- Administrators enable The Lab in Settings > The Lab and enroll each local
   Proxmox VE server by RFC1918 IPv4 address, HTTPS port, username, and password.
   Credentials are encrypted at rest in lab_data/secret.key + catalog.json; back
   up both together and restrict the directory to the EagleIDE service account.
-- Class owners open Dashboard > Eagle Lab to enable the section per class, choose
+- Class owners open Dashboard > The Lab to enable the section per class, choose
   which enrolled PVE servers students can see, and decide whether students may
   reveal the enrolled credentials. Removing a server safely removes it from all
   class selections without changing accounts, classes, assignments, or PVE data.
@@ -73,7 +73,8 @@ Native Eagle Lab (disabled by default):
   or a password a student already knows. Do not expose PVE itself publicly.
 - Teachers can create the Lab report assignment type with written responses,
   fill-in-the-blank answers, and procedure checklists. Students open the report
-  as one continuous window above Eagle Lab. Drafts autosave, survive closing and
+  below the report cards on The Lab home page, or in a floating window beside a
+  server console. Drafts autosave, survive closing and
   reopening, detect edits from another session, and are removed after submission.
 - Upgrades are additive: existing assignments default to the standard type, the
   feature starts disabled, and lab data lives in new ignored runtime paths. For a
@@ -120,7 +121,7 @@ Workspace data and classroom accounts:
 13. Troubleshooting
 14. Network Deployment
 15. Optional Network Simulator
-16. Native Eagle Lab
+16. Native The Lab
 
 ================================================================================
                            1. SYSTEM REQUIREMENTS
@@ -1316,11 +1317,18 @@ See docs/NETWORK_SIMULATOR.md for the full illustrated workflow, device
 capabilities, lab descriptions, command reference, and operations notes.
 
 ================================================================================
-                         16. NATIVE EAGLE LAB
+                         16. NATIVE THE LAB
 ================================================================================
 
-Eagle Lab is a native EagleIDE section for locally hosted Proxmox VE servers.
-It is off by default. See "Native Eagle Lab" near the beginning of this file for
+The Lab is the hands-on workspace for lab reports, simulations and class servers.
+Its home page focuses on searchable lab reports. Selecting one opens a full-width
+report directly below its cards, with autosave and portrait printing. Site navigation
+and the Lab tabs remain available while working. Tabs retain your open report and
+manual search. Simulator keeps your personal saved diagrams and returns to the same
+tab after editing. Data Center appears when the class has assigned servers; every
+authorized server is shown as Checking before its status is known, then updated
+in place. Lab Manual has its own searchable reference tab.
+It is off by default. See "Native The Lab" near the beginning of this file for
 deployment, classroom access, credential storage, and lab-report instructions.
 
 ================================================================================
@@ -1445,11 +1453,11 @@ personal information; deleted file/record contents are not copied into the log.
 See static/docs/data-cleanup.html for defaults, exact scope, failure handling,
 deleted-account limitations, deployment and operator instructions.
 
-EAGLE LAB DIAGRAMS
+THE LAB DIAGRAMS
 
-Open Diagram Tool below Lab Manual to create diagrams saved to your account.
+Open the Simulator tab in The Lab to create diagrams saved to your account.
 Teachers can also add diagram instructions or diagram response questions to lab
-reports, with an optional starting diagram. Students use Enter Diagram Tool,
+reports, with an optional starting diagram. Students use Enter Simulator,
 then Done to return to the report or the same open server connection. Changes
 autosave; Reset to starting diagram is undoable.
 
@@ -1558,7 +1566,7 @@ come first, then classes, functions and procedural code. Indentation uses tabs. 
 different contents are preserved by creating a numbered copy. Return to blocks
 restores your diagram and the same server session; text changes in the IDE stay
 in its file and do not change the blocks. Teachers can enable Focus diagrams on
-Python blocks in the per-class Eagle Lab settings to simplify the menu/toolbar.
+Python blocks in the per-class The Lab settings to simplify the menu/toolbar.
 UE5 presets include editable common
 Blueprint, material and landscape nodes with links to Epic's references.
 Select rack equipment and use Front/Back on the canvas or in Properties. Selecting

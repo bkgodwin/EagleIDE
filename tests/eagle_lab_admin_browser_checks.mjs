@@ -33,7 +33,7 @@ const server=http.createServer(async(req,res)=>{
     return json(res,{ok:false},404);
   }
   const admin=url.pathname!=='/student';res.writeHead(200,{'Content-Type':'text/html'});
-  res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/static/css/main.css"></head><body class="${admin?'':'eagle-lab-mode'}" style="margin:0;min-height:100vh;overflow:auto"><button id="eagleLabViewBtn">Eagle Lab</button>${admin?panel+dialog:main}<script src="/context.js${admin?'?admin=1':''}"></script><script src="/static/js/lab-report-content.js"></script><script src="/static/js/eagle-lab.js"></script><script src="/static/js/lab-manual.js"></script><script src="/static/js/lab-report-editor.js"></script><script src="/init.js"></script></body></html>`);
+  res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/static/css/main.css"></head><body class="${admin?'':'eagle-lab-mode'}" style="margin:0;min-height:100vh;overflow:auto"><button id="eagleLabViewBtn">The Lab</button>${admin?panel+dialog:main}<script src="/context.js${admin?'?admin=1':''}"></script><script src="/static/js/lab-report-content.js"></script><script src="/static/js/eagle-lab.js"></script><script src="/static/js/lab-manual.js"></script><script src="/static/js/lab-report-editor.js"></script><script src="/init.js"></script></body></html>`);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
 try{
@@ -56,6 +56,6 @@ try{
     await page.keyboard.press('Escape');await page.locator('#eagleLabServerDialog').waitFor({state:'hidden'});
   }
   await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Enroll server',exact:true}).click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await page.locator('#eagleLabServerDialog').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
-  await page.keyboard.press('Escape');await page.goto(base+'/student');await page.locator('[data-lab-server]').first().waitFor();assert.deepEqual(await page.locator('[data-lab-server] h3').allTextContents(),servers.map(item=>item.hostname));assert.deepEqual(errors,[]);
+  await page.keyboard.press('Escape');await page.goto(base+'/student');await page.locator('[data-lab-tab="data-center"]').click();await page.locator('[data-lab-server]').first().waitFor();assert.deepEqual(await page.locator('[data-lab-server] h3').allTextContents(),servers.map(item=>item.hostname));assert.deepEqual(errors,[]);
   console.log('PASS: edit dialog, blank enrollment, failed-save recovery, preserved secrets, reorder/reload/student order, Escape, desktop/mobile and themes.');
 }finally{await browser?.close();server.closeAllConnections();server.close();}

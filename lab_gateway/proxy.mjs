@@ -109,7 +109,7 @@ export function createGateway({domain, portalOrigin, authorize, upstreamRequest 
         const ticket=new URLSearchParams(Buffer.concat(chunks).toString('utf8')).get('ticket');
         if(!/^[A-Za-z0-9_-]{40,64}$/.test(ticket||''))return fail(res,403,'Invalid launch.');
         const access=await grant(req,ticket);
-        if(!access)return fail(res,403,'Launch expired or access was revoked. Reconnect in Eagle Lab.');
+        if(!access)return fail(res,403,'Launch expired or access was revoked. Reconnect in The Lab.');
         if(pathMode){
           if(req.headers.origin!==access.portal_origin)return fail(res,403,'Launch origin denied.');
           profileFor(access);
@@ -120,7 +120,7 @@ export function createGateway({domain, portalOrigin, authorize, upstreamRequest 
       }
       if(!originOkay(req))return fail(res,403,'Origin denied.');
       const access=await grant(req);
-      if(!access)return fail(res,403,'Unlock this server in Eagle Lab, then reconnect.');
+      if(!access)return fail(res,403,'Unlock this server in The Lab, then reconnect.');
       if(pathMode){
         if(req.headers.origin&&req.headers.origin!=='null'&&req.headers.origin!==access.portal_origin)return fail(res,403,'Origin denied.');
         res.setHeader('Access-Control-Allow-Origin','null');res.setHeader('Vary','Origin');
@@ -130,7 +130,7 @@ export function createGateway({domain, portalOrigin, authorize, upstreamRequest 
         }
       }
       if(!await waitForTransfer(access.session,res)){if(!res.destroyed)return fail(res,429,'Too many lab connections.');return;}
-      if(!await grant(req))return fail(res,403,'Lab access changed while waiting. Reconnect in Eagle Lab.');
+      if(!await grant(req))return fail(res,403,'Lab access changed while waiting. Reconnect in The Lab.');
       const upstreamPath=pathMode?pathParts(req).path:req.url;
       if(pathMode&&upstreamPath==='/_eagle/state'&&req.method==='POST'){
         const chunks=[];let bytes=0;for await(const chunk of req){bytes+=chunk.length;if(bytes>131072)return fail(res,413,'PVE state is too large.');chunks.push(chunk);}
@@ -195,7 +195,7 @@ export function createGateway({domain, portalOrigin, authorize, upstreamRequest 
       upstream.on('error',()=>{if(!res.headersSent)fail(res,502,'PVE is unavailable. Check its LAN connection.');else res.destroy();});
       let uploaded=0;req.on('data',chunk=>{uploaded+=chunk.length;if(uploaded>MAX_UPLOAD){upstream.destroy();req.destroy();}});
       req.on('aborted',()=>upstream.destroy());req.pipe(upstream);
-    }catch{if(!res.headersSent)fail(res,503,'Lab authorization is unavailable. Reconnect in Eagle Lab.');else res.destroy();}
+    }catch{if(!res.headersSent)fail(res,503,'Lab authorization is unavailable. Reconnect in The Lab.');else res.destroy();}
   }
   const server=http.createServer(handler);
   server.requestTimeout=30*60*1000;server.headersTimeout=15000;

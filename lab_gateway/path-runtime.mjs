@@ -22,7 +22,7 @@ function runtime(config) {
     const xhr=new NativeXHR();open.call(xhr,'POST',origin+prefix+'_eagle/state',!sync);
     xhr.withCredentials=false;xhr.setRequestHeader('Content-Type','text/plain;charset=UTF-8');
     send.call(xhr,JSON.stringify(change));
-    if(sync&&xhr.status!==200)throw new Error('PVE session could not be saved. Reconnect in Eagle Lab.');
+    if(sync&&xhr.status!==200)throw new Error('PVE session could not be saved. Reconnect in The Lab.');
   }
   Object.defineProperty(document,'cookie',{configurable:true,
     get:()=>[...cookie].map(([key,value])=>key+'='+value).join('; '),

@@ -165,7 +165,7 @@ Required runtime components:
 |       |-- wifi-site-network.js Infra Sim network settings in equipment inspectors
 |       |-- wifi-site-structure.js Wall openings and background image tools
 |       |-- wifi-site-example.js Complete wired campus sample
-|       |-- eagle-lab.js         Native PVE lab section, admin/teacher controls, and report window
+|       |-- eagle-lab.js         The Lab tabs, in-page reports, keyed server cards and admin/teacher controls
 |       |-- eagle-lab-access.js  Lightweight eager class entitlement check for Lab navigation
 |       |-- lab-report-content.js Escaped copy commands, authenticated images, floating windows
 |       |-- lab-report-editor.js Teacher report sections, image attachments, and live preview
@@ -269,7 +269,7 @@ Network Lab shares one landing page for Packet Sim and Infra Sim. The feature lo
 
 Built-in Infra Sim scenarios live in `wifi_scenarios.py`, with complex site geometry in `wifi_school.py`, `wifi_stadium.py`, `wifi_industrial.py`, `wifi_motel.py`, `wifi_office_park.py`, `wifi_hospital.py`, and `wifi_small_sites.py`. Keep starter layouts and briefs behind the scenario routes. Insert new scenarios into the catalog from smaller, simpler sites through larger campuses with more demanding network requirements. Scenario starters and the Northfield example open with the floor plan locked. The network catalog stores class visibility overrides; signed-in students can start a scenario when any eligible class shows it. Starting a scenario creates a private, numbered attempt under the existing Wi-Fi site save lock. Preserve scenario IDs and revision-checked autosave on private work so students can continue after the starter is hidden.
 
-`eagle_lab_features.py` registers the native Eagle Lab section independently of
+`eagle_lab_features.py` registers the native The Lab section independently of
 the generic external-tool gateway. It accepts RFC1918 IPv4 PVE endpoints only,
 probes their HTTPS version route server-side, and requires both the off-by-default
 global switch and a class-owner rule for student access. Admins enroll servers;
@@ -337,8 +337,18 @@ eight probe workers, at most 100 in-flight/queued probes, revision-keyed 15-seco
 results, and a 4.5-second whole-request wait. Never poll or remount a live console
 to update catalog status. Teacher class-rule drafts are session/class scoped;
 refresh and late saves must retain newer edits.
+`/api/eagle-lab/bootstrap?status=deferred` returns the same authorized catalog and
+class metadata with neutral checking states, without queuing or waiting for probes.
+The browser paints every granted server before requesting ordinary status results;
+updates retain keyed buttons and reject superseded class/account/load responses.
+Never infer an online state from enrollment. Refresh uses the same bounded probe pool.
+The landing feature loads only report content, manual, authoring and tab controllers.
+The `labDiagramPreview` lazy feature loads shared geometry only for visible report
+previews/printing; the `labDiagrams` feature adds the Simulator editor on demand.
+Both paths must use identical asset URLs so shared scripts load exactly once.
 
-Reports opened from the Eagle Lab sidebar fill the page, with folder navigation,
+
+Reports opened from The Lab catalog fill the in-page workspace below its cards, with folder grouping,
 completion progress, revision-checked autosave and print controls. They do not
 require a server session. Teacher-owned assignment folders supply the student
 report grouping through a membership-checked read-only catalog. Closed reports
@@ -352,11 +362,17 @@ Keep the background interactive and retain dirty report close/unload protections
 conflicts preserve both drafts and allow explicit submission of the answers shown
 in the open window. Report text is escaped; `{text}` creates a copy button, never
 executable markup.
-The full-page report and Lab Manual share a collapsible sidebar with bounded
-description excerpts and the manual pinned below its scrolling report list.
-`LabReportContent.documentView` keeps background controls inert and follows the
-visual viewport during touch-keyboard changes; dispose it on every close/account
-change. Console reports/manuals retain their floating controls and offer no print
+The Lab uses persistent primary site navigation and a second roving-focus tab bar:
+Lab reports (home), Data Center (only when the selected class has authorized servers),
+Simulator, and Lab Manual. `features/lab-home.css` owns this responsive layout.
+Reports remain mounted below their searchable cards when tabs or site sections change;
+autosave and dirty-close protections still apply. Embedded reports/manuals never call
+`LabReportContent.documentView` or make the site shell inert. `LabManual.open` accepts
+an optional container. `LabDiagram.openLibrary` also accepts a container, retaining
+personal diagrams in the Simulator tab without a modal focus trap. The full-screen
+Simulator editor still uses `documentView` and restores the mounted library/report
+or the exact console iframe on Done. Dispose document views on every editor/account
+exit; never unmount an active console during diagram editing. Console reports/manuals retain their floating controls and offer no print
 buttons. Full-page print uses the named `eagle-lab-report` portrait page so wiki
 landscape rules cannot override it. Preserve command borders without relying on
 printed backgrounds and keep blank image-response space together across pages.
@@ -592,7 +608,7 @@ restore report/console layers while keeping their PVE iframe mounted; never use
 the normal navigation button that disconnects the server. Return to blocks saves
 IDE edits and restores the diagram; full IDE edits stay in the file, while typing
 in the diagram source pane updates blocks when valid.
-The teacher Eagle Lab class rule `diagram_code_only` limits the palette and hides
+The teacher The Lab class rule `diagram_code_only` limits the palette and hides
 unneeded diagram tools, without deleting non-code elements from existing work.
 Class members read it through the protected diagram-settings route; only the
 existing class-owner settings route changes it. Omitted values preserve the rule.
@@ -632,7 +648,7 @@ Report save failures retain the edited diagram in the parent report with a visib
 warning. Nested document views reference-count background inert state and release
 viewport, input and account listeners on every exit.
 
-The lazy `labDiagrams` feature also supplies My diagrams under Lab Manual. Personal
+The lazy `labDiagrams` feature supplies personal saved diagrams in the Simulator tab. Personal
 documents live in `lab_data/diagrams/<account hash>/`, independently of reports and
 classes, with 40 documents/account, 150 nodes/240 wires, 32 bends/wire and a 192 KB
 document cap. Combined report starters cap at 384 KB; draft/final responses cap at
@@ -1143,7 +1159,7 @@ Checked-in seed/reference data is limited to files such as `challenges.csv` and 
 - `background_assets/` (administrator IDE/home backgrounds and per-class home backgrounds)
 - `wiki_data/` (SQLite catalog, Markdown, media, drafts, and revisions) and `wiki_backups/`
 - `network_data/` (class access, lab assignments/progress, and per-account saved topologies and Wi-Fi sites)
-- `lab_data/` (atomic native Eagle Lab catalog plus its local Fernet key) and
+- `lab_data/` (atomic native The Lab catalog plus its local Fernet key) and
   `assignments/.lab-reports/` (hashed-account, revisioned report drafts)
 - `challenge_scores.json` and `leaderboard.csv`
 - `classroom_events.json` and `classroom_signals.json`
@@ -1415,6 +1431,12 @@ Run node tests/wifi_guided_labs_browser_checks.js. It completes the home lab,
 checks scoring and teacher controls, switches teacher class-access indicators,
 opens unassigned and class-free previews, and verifies rack guidance and a two-wing
 backbone at desktop and narrow widths in both themes. It never targets a live class.
+
+`tests/the_lab_browser_checks.mjs` starts its own synthetic `--lab` fixture using
+the EAGLE_LAB_* options above. It checks deferred stable server cards, report
+autosave/printing inside the home page, lazy previews, Simulator save/return, manual
+search, stale opens, keyboard tab focus, narrow light/dark layouts, class grants
+and floating console windows with the same iframe, in Chromium or WebKit.
 
 Run the automated suite from the repository root:
 

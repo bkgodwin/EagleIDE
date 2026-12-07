@@ -90,27 +90,21 @@ try{
   const {page:student,context:sc}=await account({userToken:'agenda-student',currentUser:{email:'student@example.test',name:'Jamie Lee',role:'student'}});
   await student.locator('#eagleLabReportList details summary').filter({hasText:'Hardware labs'}).waitFor();
   await student.locator(`#eagleLabReportList [data-lab-report="${report.id}"]`).click();
-  const form=student.locator('.lab-report-fullscreen');await form.waitFor();
+  const form=student.locator('#eagleLabReportWorkspace .lab-report-fullscreen');await form.waitFor();
   assert.match(await form.locator('.lab-report-description').innerText(),/Save your findings for the next lesson/);
-  const excerpt=await form.locator(`[data-lab-report="${report.id}"] .eagle-lab-report-excerpt`).innerText();
+  const excerpt=await student.locator(`[data-lab-report="${report.id}"] .eagle-lab-report-excerpt`).innerText();
   assert.ok(excerpt.startsWith('Investigate the physical network.')&&excerpt.length<=180);
   assert.doesNotMatch(excerpt,/Autosaves while you work/);
-  const toggle=form.getByRole('button',{name:'Toggle report sidebar'});
-  await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'false');
-  assert.equal(await form.locator('.lab-report-navigation').evaluate(el=>el.inert),true);
-  await toggle.click();await student.keyboard.press('Escape');
-  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
-  await toggle.click();
+  assert.equal(await student.locator('.app-shell').evaluate(el=>el.inert),false);
   await form.locator('[data-report-question=notes]').fill('Draft retained when opening the manual.');
-  await form.locator('[data-report-manual]').click();
+  await student.locator('[data-lab-tab=manual]').click();
   const manual=student.locator('.lab-manual-overlay.lab-report-fullscreen');await manual.waitFor();
-  assert.equal(await student.locator('.lab-report-fullscreen').count(),1);
+  assert.equal(await student.locator('.lab-report-fullscreen').count(),2);
   assert.equal(await manual.locator('[data-float-minimize]').count(),0);
-  assert.equal(await manual.locator('[data-report-manual]').getAttribute('data-report-manual'),'');
   await manual.locator('.lab-manual-search input').fill('network');
   await manual.locator('[data-chapter=network]').click();
   await screenshot(student,'manual-full-page');
-  await manual.locator(`[data-lab-report="${report.id}"]`).click();await form.waitFor();
+  await student.locator('[data-lab-tab=reports]').click();await form.waitFor();
   assert.equal(await form.locator('[data-report-question=notes]').inputValue(),'Draft retained when opening the manual.');
   assert.equal(await form.locator('[data-float-minimize]').count(),0);
   assert.equal(await form.locator('[data-report-question]').count(),5); // two checklist steps
@@ -134,20 +128,18 @@ try{
     await screenshot(student,'report-full-page-'+(light?'light':'dark'));
   }
   await student.setViewportSize({width:390,height:844});
-  assert.equal(await toggle.getAttribute('aria-expanded'),'true'); // explicit preference survives resizing
-  await form.getByRole('button',{name:'Hide report sidebar'}).click();
   assert.equal(await form.evaluate(el=>el.scrollWidth<=innerWidth),true);
-  const panel=await form.locator('.lab-report-window').boundingBox();assert.ok(panel.y>=0&&panel.y+panel.height<=845);
+  const panel=await form.locator('.lab-report-window').boundingBox();assert.ok(panel.x>=0&&panel.x+panel.width<=391);
   await screenshot(student,'report-full-page-mobile');await student.setViewportSize({width:1500,height:1000});
   await form.getByRole('button',{name:'Close for now'}).click();await form.waitFor({state:'detached'});
   let releaseStatus;
   const statusGate=new Promise(resolve=>releaseStatus=resolve);
   await student.route('**/api/eagle-lab/bootstrap*',async route=>{await statusGate;await route.continue();});
-  const refreshedReports=student.waitForResponse(response=>response.url()===base+'/api/assignments');
-  await student.locator('#eagleLabRefreshBtn').click();await refreshedReports;
+  await student.evaluate(()=>{window.__pendingLab=EagleLab.show();});
+  await student.locator('[data-lab-tab=reports]').click();
   await student.locator(`#eagleLabReportList [data-lab-report="${report.id}"]`).click();
-  await form.waitFor();assert.equal(await student.locator('#eagleLabRefreshBtn').isDisabled(),true,'Reports open while server probes are pending');
-  releaseStatus();await student.waitForFunction(()=>!document.querySelector('#eagleLabRefreshBtn').disabled);await student.unroute('**/api/eagle-lab/bootstrap*');
+  await form.waitFor();assert.equal(await student.locator('#eagleLabRefreshBtn').getAttribute('aria-busy'),'true','Reports open while the server catalog is pending');
+  releaseStatus();await student.evaluate(()=>window.__pendingLab);await student.waitForFunction(()=>!document.querySelector('#eagleLabRefreshBtn').disabled);await student.unroute('**/api/eagle-lab/bootstrap*');
   assert.match(await form.locator('[data-report-question=notes]').inputValue(),/link light/);
   await form.locator('[data-response-image]').scrollIntoViewIfNeeded();
   await form.locator('[data-response-image] img').waitFor({state:'visible'});
@@ -156,7 +148,7 @@ try{
   await printPreview(student,form.getByRole('button',{name:'Print completed report',exact:true}),'report-completed-print');
   await form.getByRole('button',{name:'Close for now'}).click();
   await tc.request.post(base+'/api/assignments/update',{headers:teacherHeaders,data:{assignmentId:report.id,active:false}});
-  await student.locator('#eagleLabRefreshBtn').click();
+  await student.locator('#labReportsRefresh').click();
   await student.locator(`#eagleLabReportList [data-lab-report="${report.id}"]`).click();
   assert.equal(await form.locator('[data-report-submit]').count(),0);
   assert.equal(await form.locator('[data-report-question=notes]').isDisabled(),true);

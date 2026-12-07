@@ -1,4 +1,4 @@
-"""Encrypted, additive persistence for the native Eagle Lab section."""
+"""Encrypted, additive persistence for the native The Lab section."""
 
 from __future__ import annotations
 
@@ -115,9 +115,9 @@ class EagleLabStore:
         try:
             raw = json.loads(self.catalog_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
-            raise EagleLabDataError("Eagle Lab storage is unavailable") from exc
+            raise EagleLabDataError("The Lab storage is unavailable") from exc
         if not isinstance(raw, dict) or not isinstance(raw.get("servers", []), list) or not isinstance(raw.get("class_rules", {}), dict):
-            raise EagleLabDataError("Eagle Lab storage is invalid")
+            raise EagleLabDataError("The Lab storage is invalid")
         raw.setdefault("schema_version", SCHEMA_VERSION)
         raw.setdefault("servers", [])
         raw.setdefault("class_rules", {})

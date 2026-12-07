@@ -67,7 +67,7 @@ class LabGateway:
                     or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
                     or parsed.path or parsed.query or parsed.fragment
                     or parsed.hostname == self.domain or parsed.hostname.endswith("." + self.domain)):
-                raise ValueError("Eagle Lab requires an HTTPS portal origin and a distinct proxy domain")
+                raise ValueError("The Lab requires an HTTPS portal origin and a distinct proxy domain")
             internal = urlsplit(self.internal_url)
             if internal.scheme != "http" or internal.hostname not in {"127.0.0.1", "localhost", "::1"} or internal.username or internal.password or internal.path not in {"", "/"}:
                 raise ValueError("Lab gateway authorization must use a loopback HTTP URL")
@@ -127,7 +127,7 @@ class LabGateway:
             current = self.actor(request)
             server = self.store.get_server(server_id)
             if not server or not self.class_access(current, class_id):
-                return jsonify(ok=False, error="Eagle Lab access required"), 403
+                return jsonify(ok=False, error="The Lab access required"), 403
             if current["role"] != "admin" and server_id not in self.store.permitted_server_ids(self.store.class_rule(class_id), current["role"]):
                 return jsonify(ok=False, error="Server is unavailable for this class"), 403
             headers = {key: request.headers[key] for key in AUTH_HEADERS if request.headers.get(key)}
@@ -226,14 +226,14 @@ class LabGateway:
             with process.stdout as output:
                 for line in output:
                     print(line.rstrip(), flush=True)
-                    if line.strip() in {"EagleIDE single-address gateway listening.", "Eagle Lab PVE gateway listening on loopback."}:
+                    if line.strip() in {"EagleIDE single-address gateway listening.", "The Lab PVE gateway listening on loopback."}:
                         ready.set()
 
         threading.Thread(target=read_status, daemon=True).start()
         atexit.register(self.close)
         if not ready.wait(5) or process.poll() is not None:
             self.close()
-            raise RuntimeError("Eagle Lab gateway could not start; check the configured listener and Node.js")
+            raise RuntimeError("The Lab gateway could not start; check the configured listener and Node.js")
 
     def close(self):
         if self.process and self.process.poll() is None:

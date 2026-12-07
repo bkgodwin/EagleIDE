@@ -72,6 +72,26 @@ class EagleLabStoreTests(unittest.TestCase):
 
 
 class EagleLabRouteTests(unittest.TestCase):
+    def test_deferred_catalog_is_immediate_scoped_and_does_not_probe(self):
+        self.config['eagle_lab_enabled'] = True
+        first = self.store.save_server({'hostname': 'Assigned', 'ip': '10.0.0.2', 'password': 'private-one'})
+        other = self.store.save_server({'hostname': 'Other class', 'ip': '10.0.0.3', 'password': 'private-two'})
+        self.store.set_class_rule('class-a', {'enabled': True, 'server_ids': [first['id']]})
+        route = '/api/eagle-lab/bootstrap?class_id=class-a&status=deferred'
+        with patch('eagle_lab_features._probe') as probe:
+            response = self.client.get(route, headers=self.student_headers)
+            self.assertEqual(response.status_code, 200)
+            servers = response.json['data']['servers']
+            self.assertEqual([s['id'] for s in servers], [first['id']])
+            self.assertEqual(servers[0]['status'], 'checking')
+            self.assertNotIn('password', servers[0])
+            self.assertNotIn('username', servers[0])
+            self.assertNotIn(other['id'], response.text)
+            self.assertEqual(self.client.get(route).status_code, 401)
+            self.student['class_ids'] = []
+            self.assertEqual(self.client.get(route, headers=self.student_headers).status_code, 403)
+            probe.assert_not_called()
+
     def test_python_only_setting_is_owned_per_class_and_student_metadata_is_scoped(self):
         url='/api/eagle-lab/teacher/classes/class-a'
         self.assertEqual(self.client.put(url,headers=self.student_headers,json={'diagram_code_only':True}).status_code,401)

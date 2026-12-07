@@ -75,6 +75,7 @@ jobs:
           node --check tests/lab_diagrams_browser_checks.mjs
           node --check tests/diagram_python_browser_checks.mjs
           node --check tests/eagle_lab_polish_browser_checks.mjs
+          node --check tests/the_lab_browser_checks.mjs
           node --check tests/eagle_lab_console_browser_checks.mjs
           node --check tests/eagle_lab_admin_browser_checks.mjs
           node --check static/js/admin-cleanup.js

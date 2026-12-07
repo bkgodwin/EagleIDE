@@ -628,7 +628,7 @@ def _normalize_config_partial(partial: Dict[str, Any]) -> Dict[str, Any]:
         normalized["guest_ide_access_enabled"] = bool(normalized["guest_ide_access_enabled"])
     if "eagle_lab_enabled" in normalized:
         if not isinstance(normalized["eagle_lab_enabled"], bool):
-            raise ValueError("Eagle Lab must be enabled or disabled with a boolean")
+            raise ValueError("The Lab must be enabled or disabled with a boolean")
     if "ai_notebook_feedback_enabled" in normalized:
         if not isinstance(normalized["ai_notebook_feedback_enabled"], bool):
             raise ValueError("Notebook AI feedback must be enabled or disabled with a boolean")

@@ -335,7 +335,7 @@
       <label><span data-question-label>Instructions</span><textarea name="question" rows="6" maxlength="20000" required></textarea></label>
       <p class="lab-editor-help">Wrap commands or multiple lines in {curly braces} to make them click-to-copy. Add an image at the cursor, then move its marker anywhere in the text.</p>
       <div class="lab-editor-attachments"></div>
-      <div data-diagram-author hidden><button class="btn secondary" type="button" data-diagram-edit>Enter Diagram Tool</button><p data-diagram-help class="lab-editor-help"></p></div>
+      <div data-diagram-author hidden><button class="btn secondary" type="button" data-diagram-edit>Enter Simulator</button><p data-diagram-help class="lab-editor-help"></p></div>
       <div data-media class="lab-upload-drop" hidden><p>Drop your file here</p><button type="button" class="btn secondary" data-media-button>Upload file</button><input type="file" data-media-file hidden><small data-media-help></small><label>Image description / video caption<input name="mediaAlt" maxlength="200"></label></div>
       <label data-points>Points<input name="points" type="number" min="1" max="10000" required></label>
       <label data-answers>Accepted answers · one per line<textarea name="answers" rows="3"></textarea><small>Matched without case or surrounding whitespace.</small></label>

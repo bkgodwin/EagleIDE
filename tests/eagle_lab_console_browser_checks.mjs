@@ -154,7 +154,7 @@ try{
     active:document.activeElement.className,
   }))}));
   await lxc.getByRole('button',{name:'Copy',exact:true}).click();
-  await lxc.getByText('Copied for Eagle Lab',{exact:true}).waitFor();
+  await lxc.getByText('Copied for The Lab',{exact:true}).waitFor();
   const copied=await page.evaluate(()=>LabReportContent.readClipboard());
   assert.equal(copied,await lxc.evaluate(()=>term.getSelection()));
   if(ipad && engine==='chromium'){

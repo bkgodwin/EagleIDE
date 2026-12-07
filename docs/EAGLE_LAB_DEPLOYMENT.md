@@ -1,4 +1,4 @@
-# Embedded Eagle Lab deployment
+# Embedded The Lab deployment
 
 Students use EagleIDE's existing public HTTPS address to reach PVE servers on
 the EagleIDE host's LAN. The embedded workspace carries PVE management on HTTPS
@@ -48,14 +48,14 @@ workflows are not covered by the browser fixture.
 
 ## Administrator and teacher setup
 
-1. Enable Eagle Lab in Settings → Eagle Lab.
+1. Enable The Lab in Settings → The Lab.
 2. Enroll the node's RFC1918 IPv4 address, PVE HTTPS port, PVE username/password,
    and certificate policy. Self-signed upstream TLS can be trusted per node;
    traffic remains encrypted. Use a valid PVE certificate when verification is on.
 3. Set an optional **4–12 digit student server PIN**. Blank on edit preserves it;
    Remove existing PIN clears it. Only password hashes are stored. Provide each
    student/group only its assigned PIN.
-4. In Dashboard → Eagle Lab, the class owner selects student servers and decides
+4. In Dashboard → The Lab, the class owner selects student servers and decides
    whether students can reveal credentials. Use **Student access hours** to set
    meeting days and a daily start and end time in the class time zone. Use
    **Reserve a teacher server** to hide one enrolled server from students in that
@@ -101,7 +101,7 @@ to PVE.
 - Graphical VMs: use noVNC's clipboard panel when the PVE version and guest
   support it. The console's Paste button transfers text to the guest clipboard
   and sends Ctrl+V. Shift+V shortcuts retain Shift for guest terminal emulators.
-  Received guest clipboard text is available to Eagle Lab.
+  Received guest clipboard text is available to The Lab.
   Guest clipboard integration remains a guest/PVE capability. A
   configured serial terminal is an alternative for text work.
 - WSS console connections preserve binary frames, subprotocols and query tickets

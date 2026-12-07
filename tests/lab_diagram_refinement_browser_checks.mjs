@@ -64,6 +64,7 @@ async function account(teacher = false) {
   page.on('dialog', (d) => d.accept());
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.locator('#eagleLabViewBtn').click();
+  await page.evaluate(() => EagleFeatures.load('labDiagramPreview'));
   await page.waitForFunction(() => window.LabReportEditor && window.LabDiagramModel);
   await page.evaluate(() => LabDiagramModel.ready());
   return { page, context };

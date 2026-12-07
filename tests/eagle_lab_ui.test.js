@@ -10,10 +10,12 @@ const content = fs.readFileSync(path.join(root, 'static/js/lab-report-content.js
 const core = fs.readFileSync(path.join(root, 'static/js/app-core.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
-test('native lab view is lazy loaded and keeps only the Eagle Lab name', () => {
+test('The Lab is lazy loaded with reports and class-scoped workspace tabs', () => {
   assert.match(html, /id="eagleLabView"/);
-  assert.match(html, /class="eagle-lab-name">Eagle Lab</);
-  assert.doesNotMatch(html, /Eagle Lab[^<]*(motto|empower|innovate)/i);
+  assert.match(html, /class="eagle-lab-name">The Lab</);
+  assert.doesNotMatch(html, /Eagle Lab|Diagram Tool/);
+  assert.match(html, /data-lab-tab="data-center"[^>]+hidden/);
+  assert.match(html, /id="eagleLabReportWorkspace"/);
   assert.doesNotMatch(html, /<script[^>]+eagle-lab\.js/);
 });
 
@@ -58,7 +60,8 @@ function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexp
   const sandbox = {
     window: { EagleIDE: { getContext: () => ctx }, addEventListener(name, fn) { (windowEvents[name] ||= []).push(fn); } },
     document: {
-      getElementById: id => id === 'eagleLabReportList' ? {addEventListener() {}, replaceChildren() {}} : null,
+      getElementById: id => id === 'eagleLabReportList' ? {addEventListener() {}, replaceChildren() {}, querySelectorAll:()=>[], querySelector:()=>null} : null,
+      querySelector:()=>null,
       addEventListener() {},
       createElement: () => overlay,
       body: { append(element) { element.isConnected = true; }, classList: { contains: () => false } },

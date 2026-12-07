@@ -63,6 +63,7 @@ async function account(teacher = false) {
   page.on('dialog', (d) => d.accept());
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.locator('#eagleLabViewBtn').click();
+  await page.evaluate(() => EagleFeatures.load('labDiagramPreview'));
   await page.waitForFunction(() => window.LabReportEditor && window.LabDiagramModel);
   await page.evaluate(() => LabDiagramModel.ready());
   return { page, context };
@@ -103,6 +104,7 @@ try {
       body: '<input aria-label="Console work" value="Server work retained">'
     })
   );
+  await page.locator('[data-lab-tab="data-center"]').click();
   await page.locator('[data-lab-server]').first().click();
   await page.getByRole('button', { name: 'Connect to PVE' }).click();
   await page.locator('.eagle-lab-workspace').waitFor();
