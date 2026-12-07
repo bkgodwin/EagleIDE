@@ -197,8 +197,9 @@
   const panels = [];
   function lightMode() { return document.body.classList.contains('light-mode'); }
   function apply(cm, preferences = saved) {
+    if (cm.getOption?.('labReportDark')) preferences = {scheme:'eagle-dark',backgrounds:{dark:'',light:''}};
     const wrapper = cm.getWrapperElement();
-    const p = palette(preferences, lightMode());
+    const p = palette(preferences, cm.getOption?.('labReportDark') ? false : lightMode());
     const normalized = normalize(preferences);
     const legacy = !!schemes[normalized.scheme]?.legacy;
     if (wrapper.dataset.editorLegacy !== String(legacy)) {

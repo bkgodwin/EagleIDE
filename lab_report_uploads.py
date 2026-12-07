@@ -130,7 +130,8 @@ def register(app, eagle, base_dir):
                 reason = eagle.assignment_workflow.submission_error(eagle, assignment, student)
                 limit = eagle.assignment_workflow.attempt_limit(eagle, assignment, account, "quiz")
                 sub = next((s for s in assignment.get("submissions", []) if s.get("email", "").lower() == account.lower()), {})
-                if reason or (limit > 0 and sub.get("quizSubmissionCount", 0) >= limit):
+                import lab_exams
+                if reason or (not lab_exams.enabled(assignment) and limit > 0 and sub.get("quizSubmissionCount", 0) >= limit):
                     return jsonify(ok=False, error=reason or "Maximum report submissions reached"), 403
             else:
                 return jsonify(ok=False, error="Student or teacher practice access required"), 403

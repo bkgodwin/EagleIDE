@@ -1,0 +1,43 @@
+.eagle-lab-report-card.is-exam { border:2px solid #d79e34; background:linear-gradient(145deg,rgba(170,110,10,.15),transparent); }
+.is-exam .lab-report-card-type,.lab-exam-card-score { color:#c99124; font-weight:700; }
+.lab-exam-card-score { display:block; margin:8px 0; font-size:.85rem; }
+.lab-report-options { border:0; padding:8px 0; display:grid; gap:10px; }
+.lab-report-options label { display:flex; align-items:start; gap:12px; padding:12px; border:1px solid var(--border-color,#5b6574); border-radius:6px; }
+.lab-report-options input { width:auto!important; margin-top:4px; }
+.lab-coding { width:100%; min-width:0; color-scheme:dark; background:#1e2229; color:#dde4ed; border:1px solid #4b5563; border-radius:8px; overflow:hidden; }
+.lab-coding header { display:flex; gap:10px; align-items:center; padding:8px 12px; background:#171b21; color:#dde4ed; }
+.lab-coding header strong { margin-right:auto; }
+.lab-coding .CodeMirror { height:380px; min-height:300px; font-size:14px; line-height:1.55; text-align:left; }
+.lab-coding textarea { background:#1e2229!important; color:#dde4ed!important; font-family:monospace; min-height:360px; tab-size:4; }
+.lab-coding-shell { border-top:1px solid #4b5563; }
+.lab-coding-shell pre { height:130px; overflow:auto; margin:0; padding:12px; white-space:pre-wrap; overflow-wrap:anywhere; background:#10151c; color:#dde4ed; user-select:text; }
+.lab-coding-shell form { display:flex; gap:8px; padding:8px; }
+.lab-coding-shell input { min-width:0; flex:1; background:#1e2229!important; color:#dde4ed!important; }
+.lab-coding-shell button { background:#26364a; color:#fff; border:1px solid #657185; padding:6px 12px; }
+.lab-report-question:has(.lab-coding) { width:100%; max-width:none; display:block; }
+.lab-report-question:has(.lab-coding) .lab-report-prompt { margin:14px 0; }
+.lab-report-page:has(.lab-coding),.lab-report-document:has(.lab-coding) { max-width:none!important; }
+.lab-exam-document { position:fixed!important; inset:0!important; width:100vw!important; height:100dvh!important; z-index:100000!important; margin:0!important; background:var(--bg-color,#151b25); }
+.lab-exam-document.lab-report-fullscreen { display:flex!important; overflow:hidden; }
+.lab-exam-document>.lab-report-navigation { display:none; }
+.lab-exam-document .lab-report-window { position:relative!important; inset:auto!important; width:100%; max-width:none; height:100%; max-height:100%; min-height:0; border:2px solid #d79e34; }
+.lab-exam-document .lab-report-page { flex:1; min-height:0; overflow:auto; }
+.lab-exam-active { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.lab-exam-active .lab-coding,.lab-exam-active .lab-coding * { -webkit-user-select:text; user-select:text; }
+.lab-exam-active .lab-copy-text { pointer-events:none; cursor:default; }
+.lab-exam-active .lab-copy-text>span { display:none; }
+.lab-exam-active .lab-diagram-editor { z-index:100005; }
+.lab-exam-active .eagle-completion-popup { z-index:100020; --workspace-popup:#202630; --workspace-foreground:#dde4ed; }
+.lab-exam-paused { visibility:hidden!important; pointer-events:none!important; }
+.lab-exam-gate { position:fixed; inset:0; z-index:2147483000; display:grid; place-items:center; padding:24px; background:#10151cf5; color:#e7edf5; }
+.lab-exam-gate[hidden] { display:none; }
+.lab-exam-gate>div { max-width:620px; display:grid; gap:20px; border:2px solid #d79e34; padding:32px; border-radius:12px; background:#1e2632; }
+.lab-exam-gate small { line-height:1.6; }
+.lab-exam-review { z-index:100010; }
+.lab-exam-review .modal-content { width:min(1200px,96vw); max-height:94dvh; overflow:auto; }
+.lab-exam-review header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.lab-exam-roster { padding:18px 0; border-bottom:1px solid #637083; }
+.lab-exam-roster>div { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.lab-exam-composer { display:block; margin:8px 0; }
+@media(max-width:700px) { .lab-coding .CodeMirror { height:340px; } .lab-exam-gate>div { padding:20px; } }
+@media print { .lab-exam-active .app-shell,.lab-exam-active .lab-report-overlay,.lab-exam-gate { display:none!important; } }

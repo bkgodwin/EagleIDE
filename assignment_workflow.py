@@ -247,6 +247,9 @@ def submission_error(eagle, assignment, user):
     email = str(user.get("email") or "").lower()
     if not eagle._user_in_class(eagle._find_user(email) or user, assignment.get("targetClassId")):
         return "This assignment is not assigned to your class"
+    import lab_exams
+    if lab_exams.enabled(assignment):
+        return lab_exams.access_error(assignment, email) or None
     state = student_state(eagle, assignment, email)
     if not state["canSubmit"]:
         return state["submissionWindowMessage"] if not state["submissionWindowOpen"] else "Assignment is locked or its deadline has passed"
@@ -814,6 +817,9 @@ def override_score(eagle):
         response["pointsEarned"] = score if score is not None else fallback
         sub["quizScore"] = sum(r.get("pointsEarned", 0) or 0 for r in sub.get("quizResponses", []))
         sub["totalScore"] = (sub.get("codeScore") or 0) + sub["quizScore"]
+        import lab_exams
+        if lab_exams.enabled(assignment):
+            lab_exams.sync_grade(assignment, sub)
         if not eagle._save_assignment(assignment):
             return jsonify(ok=False, error="Failed to save score"), 500
         return jsonify(ok=True, pointsEarned=response["pointsEarned"], quizScore=sub["quizScore"], totalScore=sub["totalScore"])

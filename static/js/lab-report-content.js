@@ -20,7 +20,7 @@
       throw error;
     }
   }
-  function headers(student=false) { const c=ctx(); return c.ADMIN_TOKEN?{'X-Admin-Token':c.ADMIN_TOKEN}:c.TEACHER_TOKEN?{[student&&c.currentTeacher?.is_coteacher?'X-User-Token':'X-Teacher-Token']:c.TEACHER_TOKEN}:{'X-User-Token':c.USER_TOKEN||''}; }
+  function headers(student=false) { const c=ctx(); return {...(c.ADMIN_TOKEN?{'X-Admin-Token':c.ADMIN_TOKEN}:c.TEACHER_TOKEN?{[student&&c.currentTeacher?.is_coteacher?'X-User-Token':'X-Teacher-Token']:c.TEACHER_TOKEN}:{'X-User-Token':c.USER_TOKEN||''}),...window.LabExams?.headers()}; }
   const imagePattern = /!\[([^\]\n]{0,200})\]\(lab-image:([a-f0-9]{32})\)/g;
   const contentPattern = new RegExp(imagePattern.source + '|' + /\{([^{}]{1,20000})\}/.source, 'g');
 
@@ -64,7 +64,7 @@
     return /^[a-f0-9]{32}$/.test(id || '') ? `<figure class="lab-report-image" data-response-image="${id}"><span role="status">Image loading…</span><img alt="Student uploaded image" hidden decoding="async"></figure>` : '';
   }
   function sections(questions, {answers={}, preview=false, previewId="preview", readOnly=false, scores=null}={}) {
-    const labels = {written:'Written response', fill_blank:'Short answer', procedure:'Checklist', image_upload:'Image response',diagram_response:'Diagram response'};
+    const labels = {written:'Written response', fill_blank:'Short answer', procedure:'Checklist', image_upload:'Image response',diagram_response:'Diagram response',coding_response:'Coding response · manually graded',multiple_choice:'Multiple choice'};
     return questions.map((question, index) => {
       if (question.type === 'text_box') {
         return `<section class="lab-report-question lab-report-text-box">${render(question.question)}</section>`;
@@ -80,7 +80,13 @@
       const field = `data-report-question="${esc(question.id)}" ${preview || readOnly ? 'disabled' : ''}`;
       const answer = answers[question.id];
       let control;
-      if(question.type==='diagram_response'){
+      if(question.type==='coding_response'){
+        const source=typeof answer==='string'?answer:(question.starterCode||'');
+        control=`<div class="lab-coding" data-language="${question.codeLanguage==='javascript'?'javascript':'python'}" data-preview="${preview}"><header><strong>${question.codeLanguage==='javascript'?'JavaScript':'Python'}</strong><button class="btn run" type="button" data-code-run ${preview||readOnly?'disabled':''}>Run</button><button class="btn secondary" type="button" data-code-stop disabled>Stop</button></header><textarea aria-labelledby="${label}" maxlength="20000" spellcheck="false" ${field}>\n${esc(source)}</textarea><section class="lab-coding-shell" aria-label="Program shell"><header><strong>Shell</strong><button type="button" data-code-clear>Clear</button></header><pre aria-live="polite" aria-label="Program output" tabindex="0"></pre><form><input aria-label="Program input" maxlength="8000" autocomplete="off" disabled><button type="submit" data-code-send disabled>Send</button></form></section></div>`;
+      } else if(question.type==='multiple_choice'){
+        const selected=question.multiSelect?(Array.isArray(answer)?answer:[]):[answer];
+        control=`<fieldset class="lab-report-options"><legend>${question.multiSelect?'Select all correct answers':'Select one answer'}</legend>${(question.options||[]).map((option,i)=>`<label><input type="${question.multiSelect?'checkbox':'radio'}" name="report-${esc(question.id)}" value="${i}" ${field} ${selected.includes(i)?'checked':''}><span>${esc(option)}</span></label>`).join('')}</fieldset>`;
+      } else if(question.type==='diagram_response'){
         control=diagramMarkup(answer,{questionId:question.id,response:true,readOnly,preview,starter:question.diagram||blankDiagram()});
       } else if (question.type === 'procedure') {
         control = '<p class="lab-report-check-hint">Select every checkbox in this checklist to receive credit for this section.</p>';
@@ -95,7 +101,7 @@
         control = `<textarea aria-labelledby="${label}" maxlength="20000" placeholder="Record your observations…" ${field}>\n${esc(answer)}</textarea>`;
       }
       const score = scores && Object.hasOwn(scores, question.id) ? scores[question.id] : null;
-      const grading = scores ? `<div class="lab-report-score"><label>Score for section ${index+1}<input type="number" class="quiz-manual-score" data-question-id="${esc(question.id)}" data-max="${Number(question.points)||0}" value="${esc(score?.manualScore ?? score?.pointsEarned ?? '')}" min="0" max="${Number(question.points)||0}" step="any"></label><span> / ${Number(question.points)||0} points</span><span class="quiz-score-save-status" data-question-id="${esc(question.id)}" role="status"></span></div>` : '';
+      const grading = scores ? `<div class="lab-report-score"><label>Score for section ${index+1}<input type="number" class="quiz-manual-score" data-question-id="${esc(question.id)}" data-max="${Number(question.points)||0}" value="${esc(['written','written_code','coding_response','image_upload','diagram_response'].includes(question.type)&&score?.manualScore===null?'':score?.manualScore ?? score?.pointsEarned ?? '')}" min="0" max="${Number(question.points)||0}" step="any"></label><span> / ${Number(question.points)||0} points</span><span class="quiz-score-save-status" data-question-id="${esc(question.id)}" role="status"></span></div>` : '';
       return `<section class="lab-report-question" data-report-section="${esc(question.id)}">
         <div class="lab-report-question-meta"><span>Section ${index+1} · ${labels[question.type] || labels.written}</span><span>${Number(question.points) || 0} points</span></div>
         <div class="lab-report-prompt" id="${label}">${render(question.question)}</div>${control}${grading}
@@ -104,6 +110,7 @@
   }
 
   function mount(root, {assignmentId='',classId='',student=false,livePreview=false,teacherPreview=false,studentEmail='',uploads=false,eager=false}={}) {
+    const disposeCoding=window.LabReportCoding?.mount(root,{assignmentId,teacherPreview});
     const original=identity(), abort=new AbortController(), urls=new Map(), figures=new Set(), queue=[];
     const requested = new WeakSet();
     let active=0,closed=false,uploadCount=0,readyResolve;
@@ -186,6 +193,7 @@
     const previewObserver = livePreview ? new MutationObserver(()=>{syncImages();syncDiagrams();}) : null;
     previewObserver?.observe(root, {childList:true});
     async function copy(event) {
+      if(window.LabExams?.isActive())return;
       const button=event.target.closest?.('[data-lab-copy]');if(!button||!root.contains(button))return;
       event.preventDefault(); // A copy command inside a checklist must not toggle its checkbox.
       const status=root.querySelector('[data-copy-status]');
@@ -224,7 +232,7 @@
       drop.addEventListener('dragover',drag);drop.addEventListener('dragleave',leave);drop.addEventListener('drop',dropped);drop.addEventListener('keydown',key);
       uploadCleanups.push(()=>{drop.removeEventListener('dragover',drag);drop.removeEventListener('dragleave',leave);drop.removeEventListener('drop',dropped);drop.removeEventListener('keydown',key);});
     });
-    const dispose=()=>{closed=true;diagramEditor?.dispose();diagramObserver?.disconnect();queue.length=0;abort.abort();observer?.disconnect();previewObserver?.disconnect();urls.forEach(url=>URL.revokeObjectURL(url));urls.clear();uploadCleanups.forEach(fn=>fn());root.removeEventListener('click',copy);root.removeEventListener('click',enterDiagram);readyResolve();};
+    const dispose=()=>{closed=true;disposeCoding?.();diagramEditor?.dispose();diagramObserver?.disconnect();queue.length=0;abort.abort();observer?.disconnect();previewObserver?.disconnect();urls.forEach(url=>URL.revokeObjectURL(url));urls.clear();uploadCleanups.forEach(fn=>fn());root.removeEventListener('click',copy);root.removeEventListener('click',enterDiagram);readyResolve();};
     dispose.ready=Promise.all([ready,diagramsReady]);dispose.pendingUploads=()=>uploadCount;
     return dispose;
   }

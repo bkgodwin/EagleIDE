@@ -186,6 +186,11 @@
     points.value = existing.points || 10;
     answers.value = (existing.acceptedAnswers || []).join('\n');
     steps.value = (existing.steps || []).join('\n');
+    form.elements.starterCode.value=existing.starterCode||'';
+    form.elements.codeLanguage.value=existing.codeLanguage||'python';
+    form.elements.options.value=(existing.options||[]).join('\n');
+    form.elements.multiSelect.checked=!!existing.multiSelect;
+    form.elements.correctAnswers.value=(existing.multiSelect?existing.correctAnswers||[]:[existing.correctAnswer??0]).map(i=>i+1).join(', ');
     form.querySelector('button[type=submit]').textContent = action;
     document.body.append(modal);
 
@@ -195,6 +200,12 @@
     let timer, previousMarkers;
     const getQuestion = () => ({
       ...existing, type:type.value,
+      starterCode:type.value==='coding_response'?form.elements.starterCode.value:undefined,
+      codeLanguage:form.elements.codeLanguage.value,
+      options:type.value==='multiple_choice'?lines(form.elements.options):[],
+      multiSelect:form.elements.multiSelect.checked,
+      correctAnswers:form.elements.correctAnswers.value.split(/[ ,]+/).filter(Boolean).map(v=>Number(v)-1),
+      correctAnswer:Number(form.elements.correctAnswers.value.split(/[ ,]+/)[0])-1,
       diagram:['diagram','diagram_response'].includes(type.value)?diagram:undefined,
       mediaId:['image','video'].includes(type.value)?mediaId:undefined,
       mediaAlt:form.elements.mediaAlt.value,
@@ -236,6 +247,8 @@
       mediaFile.accept=type.value==='video'?'video/mp4,video/webm':'image/jpeg,image/png';
       form.querySelector('[data-media-help]').textContent=type.value==='video'?'MP4 / WebM · up to 50 MB':'JPEG / PNG · up to 5 MB';
       form.querySelector('[data-media-button]').textContent=mediaId?'Replace '+type.value:'Upload '+type.value;
+      form.querySelector('[data-coding]').hidden=type.value!=='coding_response';
+      form.querySelector('[data-choice]').hidden=type.value!=='multiple_choice';
       form.querySelector('[data-answers]').hidden = type.value !== 'fill_blank';
       form.querySelector('[data-steps]').hidden = type.value !== 'procedure';
       form.querySelector('[data-question-label]').textContent = isText ? 'Text box content' : 'Instructions';
@@ -309,6 +322,7 @@
         status.textContent = 'Use 1–20,000 characters for this section, including image references.';
         return;
       }
+      if(q.type==='multiple_choice' && (q.options.length<2||q.options.length>20||q.options.some(o=>o.length>1000)||!q.correctAnswers.length||(!q.multiSelect&&q.correctAnswers.length!==1)||new Set(q.correctAnswers).size!==q.correctAnswers.length||q.correctAnswers.some(i=>!Number.isInteger(i)||i<0||i>=q.options.length))){status.textContent='Add 2–20 options and select valid correct option numbers. Single choice needs one correct option.';return;}
       if (q.type === 'procedure' && (!q.steps.length || q.steps.length > 50 || q.steps.some(step => step.length > 500))) {
         status.textContent = 'Add 1–50 steps of at most 500 characters.';
         return;
@@ -331,12 +345,14 @@
   const SECTION_EDITOR = `<section class="modal-content" role="dialog" aria-modal="true">
     <header class="workspace-modal-header"><div><h3></h3></div><button type="button" class="btn secondary" data-cancel>Cancel</button></header>
     <div class="lab-section-editor-grid"><form>
-      <label>Section type<select name="type"><option value="written">Written response</option><option value="fill_blank">Fill in the blank</option><option value="procedure">Procedure checklist</option><option value="diagram">Diagram instruction</option><option value="diagram_response">Student diagram response</option><option value="image_upload">Student image upload</option><option value="image">Image</option><option value="video">Video</option><option value="text_box">Text box</option></select></label>
+      <label>Section type<select name="type"><option value="written">Written response</option><option value="coding_response">Coding response</option><option value="multiple_choice">Multiple choice</option><option value="fill_blank">Fill in the blank</option><option value="procedure">Procedure checklist</option><option value="diagram">Diagram instruction</option><option value="diagram_response">Student diagram response</option><option value="image_upload">Student image upload</option><option value="image">Image</option><option value="video">Video</option><option value="text_box">Text box</option></select></label>
       <label><span data-question-label>Instructions</span><textarea name="question" rows="6" maxlength="20000" required></textarea></label>
       <p class="lab-editor-help">Wrap commands or multiple lines in {curly braces} to make them click-to-copy. Add an image at the cursor, then move its marker anywhere in the text.</p>
       <div class="lab-editor-attachments"></div>
       <div data-diagram-author hidden><button class="btn secondary" type="button" data-diagram-edit>Enter Simulator</button><p data-diagram-help class="lab-editor-help"></p></div>
       <div data-media class="lab-upload-drop" hidden><p>Drop your file here</p><button type="button" class="btn secondary" data-media-button>Upload file</button><input type="file" data-media-file hidden><small data-media-help></small><label>Image description / video caption<input name="mediaAlt" maxlength="200"></label></div>
+      <div data-coding hidden><label>Language<select name="codeLanguage"><option value="python">Python</option><option value="javascript">JavaScript</option></select></label><label>Starter code (optional)<textarea name="starterCode" rows="8" maxlength="20000" spellcheck="false"></textarea></label><small>Leave blank for an empty editor. Coding responses are manually graded.</small></div>
+      <div data-choice hidden><label>Answer options · one per line<textarea name="options" rows="5"></textarea></label><label><input type="checkbox" name="multiSelect"> Allow multiple selections</label><label>Correct option numbers (starting at 1, separated by commas)<input name="correctAnswers" placeholder="1, 3"></label><small>Multi-select earns full credit only when the selected set matches exactly.</small></div>
       <label data-points>Points<input name="points" type="number" min="1" max="10000" required></label>
       <label data-answers>Accepted answers · one per line<textarea name="answers" rows="3"></textarea><small>Matched without case or surrounding whitespace.</small></label>
       <label data-steps>Checklist steps · one per line<textarea name="steps" rows="6"></textarea><small>Every checkbox must be selected for credit. Maximum 50 steps, 500 characters per step.</small></label>

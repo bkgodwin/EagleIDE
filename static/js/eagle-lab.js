@@ -42,7 +42,7 @@
   function context() { return window.EagleIDE?.getContext?.() || {}; }
   function sessionKey() { const ctx=context(); return ctx.ADMIN_TOKEN || ctx.WIKI_MANAGER_TOKEN || ctx.TEACHER_TOKEN || ctx.USER_TOKEN || ''; }
   function headers(json = false) {
-    const ctx = context(), result = {};
+    const ctx = context(), result = {...window.LabExams?.headers()};
     if (ctx.ADMIN_TOKEN) result['X-Admin-Token'] = ctx.ADMIN_TOKEN;
     else if (ctx.WIKI_MANAGER_TOKEN) result['X-Wiki-Manager-Token'] = ctx.WIKI_MANAGER_TOKEN;
     else if (ctx.TEACHER_TOKEN) result[ctx.currentTeacher?.is_coteacher?'X-User-Token':'X-Teacher-Token'] = ctx.TEACHER_TOKEN;
@@ -251,7 +251,7 @@
   function reportLinks(activeId='',shelves=false) {
     const catalog=state.reportFolders||{},groups=catalog.folders||[],membership=catalog.assignments||{};
     const description=item=>String(item.task||'').replace(/!\[[^\]]*\]\(lab-(?:image|video):[^)]+\)/g,'').replace(/[{}]/g,'').replace(/\s+/g,' ').trim().slice(0,180);
-    const cards=items=>items.map((item,index)=>`<button class="eagle-lab-report-card" type="button" data-lab-report="${esc(item.id)}" title="${esc(item.name)}" ${item.id===activeId?'aria-current="page"':''}><span class="lab-report-card-top"><span class="lab-report-card-symbol" aria-hidden="true">▧</span><span class="lab-report-card-type">LAB REPORT</span><span class="lab-report-card-arrow" aria-hidden="true">↗</span></span><strong>${esc(item.name)}</strong><span class="eagle-lab-report-excerpt">${esc(description(item))}</span><span class="lab-report-card-open">${item.id===activeId?"Currently open":"Open report"} <span aria-hidden="true">→</span></span></button>`).join('');
+    const cards=items=>items.map((item,index)=>`<button class="eagle-lab-report-card ${item.examMode?'is-exam':''}" type="button" data-lab-report="${esc(item.id)}" title="${esc(item.name)}" ${item.id===activeId?'aria-current="page"':''}><span class="lab-report-card-top"><span class="lab-report-card-symbol" aria-hidden="true">▧</span><span class="lab-report-card-type">${item.examMode?'EXAM':'LAB REPORT'}</span><span class="lab-report-card-arrow" aria-hidden="true">↗</span></span><strong>${esc(item.name)}</strong><span class="eagle-lab-report-excerpt">${esc(description(item))}</span>${item.examMode?`<span class="lab-exam-card-score">${item.exam?.bestScore!=null?'Highest score: '+item.exam.bestScore+' / '+item.exam.totalPoints:''}${item.exam?.gradingPending?' · In progress — awaiting teacher grading':item.exam?.status==='active'?'In progress':item.exam?.status==='paused'?'Paused — teacher approval required':item.exam?.open||item.examOpen?' · Open':' · Closed'}</span>`:''}<span class="lab-report-card-open">${item.id===activeId?"Currently open":"Open report"} <span aria-hidden="true">→</span></span></button>`).join('');
     const shelf=(items,name,key="unfiled")=>shelves?`<div class="lab-report-shelf-group"><div class="lab-report-shelf" id="lab-shelf-${esc(key)}" data-report-shelf="${esc(key)}" role="region" tabindex="0" aria-label="${esc(name)}">${cards(items)}</div><input class="lab-report-scrollbar" data-shelf-scroll type="range" role="scrollbar" min="0" max="0" value="0" step="1" aria-orientation="horizontal" aria-controls="lab-shelf-${esc(key)}" aria-label="Scroll ${esc(name)}" hidden></div>`:cards(items);
     const folders=groups.map(folder=>{
       const items=state.assignments.filter(a=>membership[a.id]===folder.id);
@@ -330,7 +330,7 @@
       if(event.target.closest('[data-report-diagrams]'))openDiagramLibrary();
     });
     root.addEventListener('keydown',event=>{
-      if(event.key==='Escape'&&!root.classList.contains('is-navigation-collapsed')){
+      if(!event.defaultPrevented&&event.key==='Escape'&&!event.target.closest?.('.CodeMirror')&&!root.classList.contains('is-navigation-collapsed')){
         state.reportNavCollapsed=true;update();root.querySelector('header [data-report-nav-toggle]')?.focus();
       }
     });
@@ -561,7 +561,7 @@
     finally{state.teacherSaving=false;$('eagleLabTeacherSaveBtn').disabled=false;}
   }
 
-  function reportResponses(questions, root, partial=true){const responses=[],missing=[];questions.forEach((question,index)=>{if(['text_box','image','video','diagram'].includes(question.type))return;let answer;if(question.type==='procedure'){answer=(question.steps||[]).map((_,step)=>!!root.querySelector(`[data-report-question="${CSS.escape(question.id)}"][data-step="${step}"]`)?.checked);if(!partial&&!answer.every(Boolean))missing.push(index+1);}else{answer=root.querySelector(`[data-report-question="${CSS.escape(question.id)}"]`)?.value||'';if(question.type==='diagram_response'){try{answer=answer?JSON.parse(answer):null;}catch{answer=null;}if(!partial&&!answer?.nodes?.length&&!answer?.wires?.length)missing.push(index+1);}else if(!partial&&!answer.trim())missing.push(index+1);}responses.push({questionId:question.id,questionType:question.type,answer});});return{responses,missing};}
+  function reportResponses(questions, root, partial=true){const responses=[],missing=[];questions.forEach((question,index)=>{if(['text_box','image','video','diagram'].includes(question.type))return;let answer;if(question.type==='multiple_choice'){const fields=[...root.querySelectorAll(`[data-report-question="${CSS.escape(question.id)}"]:checked`)];answer=question.multiSelect?fields.map(f=>Number(f.value)):(fields.length?Number(fields[0].value):null);if(!partial&&(answer===null||Array.isArray(answer)&&!answer.length))missing.push(index+1);}else if(question.type==='procedure'){answer=(question.steps||[]).map((_,step)=>!!root.querySelector(`[data-report-question="${CSS.escape(question.id)}"][data-step="${step}"]`)?.checked);if(!partial&&!answer.every(Boolean))missing.push(index+1);}else{answer=root.querySelector(`[data-report-question="${CSS.escape(question.id)}"]`)?.value||'';if(question.type==='diagram_response'){try{answer=answer?JSON.parse(answer):null;}catch{answer=null;}if(!partial&&!answer?.nodes?.length&&!answer?.wires?.length)missing.push(index+1);}else if(!partial&&!answer.trim())missing.push(index+1);}responses.push({questionId:question.id,questionType:question.type,answer});});return{responses,missing};}
   function reportButtons(fullPage,teacherPreview,readOnly) {
     const icons={close:'M5 5l14 14M19 5L5 19',print:'M6 8V3h12v5M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1',reset:'M4 10a8 8 0 1 1 1 8M4 4v6h6',submit:'M5 12l4 4L19 6'};
     const button=(text,attribute,icon,primary=false)=>`<button class="btn ${primary?'run':'secondary'} lab-report-command" type="button" ${attribute}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><path d="${icons[icon]}"/></svg><span>${text}</span></button>`;
@@ -573,6 +573,7 @@
     const openingWorkspace=state.workspace,openingClass=state.classId;
     const openingTabGeneration=state.tabGeneration;
     if(state.reportOpening)return;
+    if(state.report?.assignmentId===assignmentId&&window.LabExams?.isPaused()){state.report.cancel();state.report=null;}
     if (state.report?.root.isConnected && state.report.assignmentId === assignmentId) {
       if(state.report.root.classList?.contains('lab-report-embedded')){showMode();await selectTab('reports');}
       state.report.restore();
@@ -586,6 +587,7 @@
     try{
       if (state.report?.root.isConnected && !await state.report.close()) return;
       if (reportSession !== sessionKey()) return;
+      if(assignment.examMode&&!teacherPreview){if(!await window.LabExams.begin(assignment))return;}
       const [quizData,draft] = teacherPreview
         ? await api(draftUrl).then(data => { assignment.name=data.name; assignment.task=data.task; return [data,data.draft]; })
         : await Promise.all([api(`/api/lab-reports/${encodeURIComponent(assignmentId)}/report`),api(draftUrl)]);
@@ -594,28 +596,30 @@
       assignment.name=quizData.name||assignment.name;assignment.task=quizData.task??assignment.task;
       let readOnly=!!quizData.readOnly;
       const questions=quizData.quiz?.questions||[], saved=Object.fromEntries((quizData.savedResponses||[]).map(item=>[item.questionId,item.answer])), drafted=Object.fromEntries((draft.responses||[]).map(item=>[item.questionId,item.answer]));
-      const embedded=fullPage&&!!$('eagleLabReportWorkspace');
+      const embedded=fullPage&&!!$('eagleLabReportWorkspace')&&!quizData.examMode;
       if(embedded){showMode();await selectTab('reports');}
       const answers={...saved,...drafted},overlay=document.createElement('div');overlay.className='lab-report-overlay';
       const content=window.LabReportContent, prose=value=>content?.render(value)||`<div class="lab-report-prose">${esc(value)}</div>`;
       overlay.className='lab-report-overlay'+(fullPage?' lab-report-fullscreen':'')+(embedded?' lab-report-embedded':'');
       overlay.innerHTML=`${fullPage&&!embedded?reportNavigation(assignmentId):''}
         <section class="lab-report-window ${fullPage?'lab-report-document':'has-report-drag'}" role="${fullPage?'region':'dialog'}" tabindex="0" aria-label="${esc(assignment.name)}">
-          <header><div><span class="lab-report-eyebrow">LAB REPORT · ${teacherPreview?'TEACHER PRACTICE':'AUTOSAVE'}</span><h2>${esc(assignment.name)}</h2><span class="lab-report-save-state" role="status">${esc(readOnly?quizData.readOnlyReason||'Submitted report':draft.updated_at?'Draft restored':'Ready')}</span></div>
+          <header><div><span class="lab-report-eyebrow">LAB REPORT · ${quizData.examMode?'EXAM MODE':teacherPreview?'TEACHER PRACTICE':'AUTOSAVE'}</span><h2>${esc(assignment.name)}</h2><span class="lab-report-save-state" role="status">${esc(readOnly?quizData.readOnlyReason||'Submitted report':draft.updated_at?'Draft restored':'Ready')}</span></div>
           <div class="lab-report-window-tools">${fullPage&&!embedded?'<button class="btn secondary lab-report-nav-toggle" data-report-nav-toggle type="button" aria-label="Toggle report sidebar" aria-controls="labReportNavigation">☰ <span>Reports</span></button>':''}${fullPage?reportButtons(fullPage,teacherPreview,readOnly):'<button class="btn secondary" data-report-close type="button" aria-label="Close report">✕</button>'}${fullPage?'':'<button class="btn secondary lab-report-minimize" data-float-minimize type="button" aria-label="Minimize report" title="Minimize report" aria-expanded="true"><span aria-hidden="true">▤</span></button>'}</div></header>
-          ${fullPage?'<p class="lab-report-top-status" data-report-status-top aria-hidden="true"></p>':''}
+          ${teacherPreview&&assignment.examMode?'<button class="btn run" type="button" data-exam-dashboard>Exam dashboard · access and attempts</button>':''}${fullPage?'<p class="lab-report-top-status" data-report-status-top aria-hidden="true"></p>':''}
           <div class="lab-report-progress"><span data-report-progress-text></span><progress max="100" value="0" aria-label="Report completion"></progress></div>
           <div class="lab-report-page">${fullPage?'':'<p class="lab-report-hint">Drag to move. On touch screens, use two fingers to scroll.</p>'}<div class="lab-report-description">${prose(assignment.task||'')}</div>${content.sections(questions,{answers,readOnly})}</div>
           <div class="lab-report-actions"><p data-report-status role="status"></p><span data-copy-status role="status" aria-live="polite"></span>${reportButtons(fullPage,teacherPreview,readOnly)}</div>
           ${fullPage?'':`<button type="button" class="lab-report-resize" data-float-resize aria-label="Resize report with arrow keys" title="Drag or use arrow keys to resize">◢</button><button type="button" class="lab-report-restore" data-float-restore aria-label="Restore ${esc(assignment.name)}" title="Restore report"><span aria-hidden="true">▤</span></button>`}
         </section>`;
+      overlay.querySelector('[data-exam-dashboard]')?.addEventListener?.('click',()=>window.LabExams.teacherReview(assignment));
       const panel=overlay.querySelector('.lab-report-window'),progress=overlay.querySelector('.lab-report-progress');
       if(fullPage&&!embedded)window.LabManual?.close();
       const disposeNavigation=attachReportNavigation(overlay);
       (embedded?$('eagleLabReportWorkspace'):document.body).append(overlay);if(embedded)$('labReportPlaceholder').hidden=true;let revision=Number(draft.revision||0),timer=null,saveChain=Promise.resolve(),conflicted=false;const saveState=overlay.querySelector('.lab-report-save-state');
       const disposeDocument=fullPage&&!embedded?content.documentView(overlay):null;
       const disposeContent=content?.mount(overlay,{assignmentId,student:!teacherPreview,teacherPreview,uploads:!readOnly}),floating=!fullPage&&content?.floating(overlay,{topRightOffset:()=> (state.workspace?.root.querySelector('.eagle-lab-workspace-toolbar')?.getBoundingClientRect().bottom || 0) + 8});
-      const dispose=()=>{clearTimeout(timer);disposeContent?.();disposeNavigation?.();disposeDocument?.();floating?.dispose?.();overlay.remove();if(embedded&&$('labReportPlaceholder'))$('labReportPlaceholder').hidden=false;};
+      let disposeExam;
+      const dispose=()=>{clearTimeout(timer);disposeExam?.();disposeContent?.();disposeNavigation?.();disposeDocument?.();floating?.dispose?.();overlay.remove();if(embedded&&$('labReportPlaceholder'))$('labReportPlaceholder').hidden=false;};
       let savedOkay=true,submitting=false,editVersion=0,savedVersion=0;
       const conflictMessage = teacherPreview ? 'Practice changed in another session. Reset my practice starts again.'
         : 'Draft changed in another session. You can submit the answers shown here.';
@@ -682,7 +686,7 @@
       }
       page.addEventListener('input', () => edited(700));
       page.addEventListener('change', () => edited(250));
-      const close=async()=>{if(submitting)return false;if(disposeContent?.pendingUploads?.()){setReportStatus('Wait for your image upload to finish.');return false;}if(!await save()||!savedOkay)return false;dispose();if(state.report?.root===overlay)state.report=null;renderReports();return true;};overlay.querySelectorAll('[data-report-close],[data-report-back]').forEach(button=>button.onclick=close);
+      const close=async()=>{if(quizData.examMode&&!readOnly){window.LabExams.pause('leave');return false;}if(submitting)return false;if(disposeContent?.pendingUploads?.()){setReportStatus('Wait for your image upload to finish.');return false;}if(!await save()||!savedOkay)return false;dispose();if(state.report?.root===overlay)state.report=null;renderReports();return true;};overlay.querySelectorAll('[data-report-close],[data-report-back]').forEach(button=>button.onclick=close);
       submitButtons.forEach(button=>button.onclick = async () => {
         if (submitting || reportSession !== sessionKey()) return;
         if(disposeContent?.pendingUploads?.()){setReportStatus('Wait for your image upload to finish before submitting.');return;}
@@ -691,7 +695,7 @@
           setReportStatus(`Complete every response and checklist step in sections ${missing.join(', ')}.`);
           return;
         }
-        if (!confirm('Submit the answers shown in this lab report?')) return;
+        if (!quizData.examMode && !confirm('Submit the answers shown in this lab report?')) return;
         // Give autosave a chance to preserve the latest edits if final submission fails.
         // A draft conflict or failed draft write must never veto an explicit submission.
         const pendingSave = save();
@@ -711,6 +715,7 @@
           if (!savedOkay && !conflicted) timer = setTimeout(save, 700);
           return;
         }
+        if(quizData.examMode){disposeExam?.();disposeExam=null;window.LabExams.finished();dispose();state.report=null;await loadReports();return;}
         submitting=false;readOnly=true;savedOkay=true;savedVersion=editVersion;
         overlay.querySelectorAll('textarea,input,[data-upload-image]').forEach(field=>field.disabled=true);
         submitButtons.forEach(button=>button.remove());
@@ -746,6 +751,7 @@
         } catch (error) { setReportStatus(error.message); }
         finally { submitting=false; fields.forEach(field => field.disabled=false); }
       });
+      if(quizData.examMode&&!teacherPreview)disposeExam=window.LabExams.mount(overlay,()=>({revision,responses:reportResponses(questions,overlay,true).responses}));
       state.report={root:overlay,assignmentId,save,close,restore:()=>floating?floating.restore(true):panel.querySelector('h2')?.scrollIntoView({block:'nearest'}),dirty:()=>!savedOkay||!!disposeContent?.pendingUploads?.(),session:reportSession,cancel:dispose};
       if(embedded){renderReports();overlay.scrollIntoView({block:'start'});panel.focus({preventScroll:true});}
       if(state.workspace)state.report.restore();

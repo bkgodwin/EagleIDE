@@ -31,3 +31,5 @@
 @import url("features/site-shell.css?v=20261207-public");
 @import url("legacy.css?v=20260929-ai-queue-history-2");
 @import url("features/workspace-writing.css");
+
+@import url("features/lab-exams.css");
