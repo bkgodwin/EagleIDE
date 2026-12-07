@@ -93,7 +93,7 @@ test('nearby port selection resolves the closest visible connector rather than o
   n.view = 'rear';
   assert.equal(M.hitPort(d, { x: n.x + p.x, y: n.y + p.y }, 12), undefined);
   const svg = M.svg(d, { interactive: true, unitsPerPixel: 2 });
-  assert.match(svg, /data-port-hit=""[^>]*r="24"/);
+  assert.match(svg, /data-port-hit=""[^>]*r="44"/);
 });
 
 test('segment dragging projects onto its perpendicular, preserves endpoints and handles diagonals', () => {
@@ -149,7 +149,7 @@ test('adding a bend projects onto the clicked segment and enforces the existing 
     w = M.connect(d, ps[0], ps[1]);
   const svg = M.svg(d, { interactive: true, selectedWire: w.id });
   assert.match(svg, /data-wire-segment="0"/);
-  assert.match(svg, /data-wire-end-hit=""[^>]*r="16"/);
+  assert.match(svg, /data-wire-end-hit=""[^>]*r="26"/);
 });
 
 test('program containers use a subtle tint and expose plain filled parameters for reading mode', () => {

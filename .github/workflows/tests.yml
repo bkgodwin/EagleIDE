@@ -43,7 +43,7 @@ jobs:
           python -m py_compile app.py sandbox_worker.py sandbox_policy.py sandbox_containment.py external_tools.py tool_store.py tool_gateway.py tool_storage.py
           python -m py_compile data_cleanup.py cleanup_store.py cleanup_files.py cleanup_accounts.py cleanup_wiki.py
           python -m py_compile eagle_lab_features.py eagle_lab_store.py eagle_lab_gateway.py lab_reports.py lab_report_media.py
-          python -m py_compile lab_diagrams.py diagram_python.py diagram_python_import.py
+          python -m py_compile lab_diagrams.py diagram_python.py diagram_python_import.py diagram_electrical.py
           node --check lab_gateway/proxy.mjs
           node --check lab_gateway/server.mjs
           node --check lab_gateway/bridges.mjs
@@ -56,6 +56,8 @@ jobs:
           node --check static/js/lab-report-editor.js
           node --check static/js/lab-manual.js
           node --check static/js/diagram-wire-view.js
+          node --check static/js/diagram-electrical.js
+          node --check static/js/diagram-electrical-art.js
           node --check static/js/diagram-cables.js
           node --check static/js/diagram-rack.js
           node --check static/js/diagram-model.js
@@ -65,6 +67,7 @@ jobs:
           node --check static/js/diagram-routing.js
           node --check static/js/diagram-editor.js
           node --check tests/diagram_wire_view_browser_checks.mjs
+          node --check tests/diagram_electrical_browser_checks.mjs
           node --check tests/diagram_cables_browser_checks.mjs
           node --check tests/diagram_rack_browser_checks.mjs
           node --check tests/lab_diagrams_browser_checks.mjs

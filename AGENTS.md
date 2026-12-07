@@ -80,6 +80,7 @@ Required runtime components:
 |-- lab_report_media.py          Bounded private report illustrations and class-checked reads
 |-- lab_report_uploads.py        Private videos and student/question-bound response images
 |-- lab_diagrams.py              Bounded diagram validation, personal CAS storage, and account routes
+|-- diagram_electrical.py        Strict electrical states, NM conductors, AC styles and breaker mounting validation
 |-- external_tools.py            Generic tool registration, class grants, scoped launch sessions, and workspace routes
 |-- tool_store.py                Bounded atomic private tool catalog and network policy
 |-- tool_storage.py              Account/tool SQLite profiles, quotas and atomic chunked saves
@@ -172,6 +173,8 @@ Required runtime components:
 |       |-- diagram-rack.js       Shared rack/equipment chassis, EIA mount alignment and physical jack artwork
 |       |-- diagram-cables.js     Solid/striped cable identities and bounded self-contained SVG strokes
 |       |-- diagram-wire-view.js  Short patch cords, transparent crossing gaps and Clean/Detailed wire presentation
+|       |-- diagram-electrical.js Ideal split-phase continuity, switching, selective faults, lamp loads and NM cable rules
+|       |-- diagram-electrical-art.js Native electrical devices, exposed conductors, realistic panels and breaker cases
 |       |-- diagram-model.js     Shared safe SVG artwork, ports, rack/socket geometry, and physical snapping
 |       |-- diagram-editor.js    Lazy fullscreen diagram canvas, personal menu, autosave and device recovery
 |       |-- lab-manual.js        Local searchable Linux/PVE/networking/hosting reference
@@ -361,6 +364,36 @@ the initial bootstrap supplies a class if account restoration has not yet done s
 Reject report opens after their class, server workspace or account changes.
 
 Lab diagrams are validated version 1 JSON documents, never uploaded SVG/HTML.
+Electrical diagrams add bounded optional `switchState`, `amps`, `watts` node
+fields and `conductors` (2 or 3 insulated wires plus bare ground) on NM cables.
+`diagram_electrical.py` validates the same fields as `diagram-electrical.js`;
+keep their defaults, mirrored breaker port positions and bay occupancy identical.
+Load both electrical browser modules before the model in both lazy paths.
+The US electrical palette includes a duplex alias under Rack equipment / Power.
+An NM cable connects entry ports. Its breakout ports are visible only while that
+jacket exists; users separately connect black/white/bare copper/red leads to screw
+terminals. Three-way pairs and 240 V outlets default to three insulated conductors.
+Removing a jacket/device also removes its now-detached conductor connections.
+Panel breakers use B1–B12 (two columns, six rows); two-pole breakers occupy successive
+rows on one side. Left load terminals face left, right load terminals face right.
+Browser simulation is a deterministic, bounded ideal 120/240 V split-phase graph.
+Neutral/ground bond exists at the main panel. Switch contacts, common/traveler
+selection, independent conductor continuity and lamp wattage determine power.
+Fault-path traversal trips the affected branch rather than all same-phase breakers;
+unprotected service faults trip the main. State is `on` / `off` / `tripped`;
+reset is tripped→off→on, immediately retripping an unrepaired fault. All changes
+use normal undo/autosave. Read-only and export rendering settle only their clone.
+The fixed 100 A main also sums lamp current per leg after branch fault isolation.
+This models connectivity, ideal voltage and lamp-load overloads, not NEC compliance,
+wire ampacity, impedance, thermal curves, GFCI/AFCI or a full analog circuit solver.
+AC ports on rack gear and wall outlets always draw black solid cords at least
+4 units wide, retaining the existing routes and using opposite-device endpoint
+tags. DC PC connectors keep their independent colors. Longer Clean-view trunks
+use a darker 3.6-unit stroke. Socket hit areas are 44 screen pixels across and
+nearest-port resolution uses 24 px mouse / 30 px touch; preserve dense-port ties.
+Keep header status dimensions stable while wiring and block WebKit compatibility
+clicks retargeted outside the canvas after a touch redraw; a new pointerdown clears
+the guard and keyboard activation remains available.
 Python block source is generated as text and runs through the existing restricted
 runner, either in the diagram shell or after an explicit handoff to the IDE.
 `static/diagram-catalog.json` defines symbol sizes, physical ports, rack heights
@@ -607,6 +640,13 @@ exclusions, crossing masks, both views, source immutability and trace endpoints.
 options for a fully wired adjacent pair and long runs, native hover/touch pinning,
 keyboard clearing, bend materialization/reset, base-SVG retention, view-matched
 SVG/PNG export and tablet themes in Chromium and WebKit.
+`diagram_electrical.test.js` checks conductor continuity, three-way truth tables,
+selective short/ground faults, double reset, 240 V, mounting and AC labels/styles.
+`test_diagram_electrical.py` covers strict bounded fields, account-save roundtrips,
+mount conflicts, NM breakout rules and browser/server parity. The opt-in
+`diagram_electrical_browser_checks.mjs` uses EAGLE_LAB_* fixture options to build
+an actual circuit with mouse/touch wiring, operate switches with pointer/keyboard,
+trip and reset a breaker, inspect larger connector hits, and check tablet themes.
 `tests/diagram_cables.test.js` covers the complete style cycle, all 24 strands,
 compact bounds, expansion fallback, stripe masks, labels and escaped server names.
 `tests/diagram_cables_browser_checks.mjs` uses the EAGLE_LAB_* fixture options for a

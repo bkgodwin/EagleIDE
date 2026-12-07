@@ -142,6 +142,31 @@
     }
     const pointers = new Map(),
       readOnly = !!options.readOnly;
+    // WebKit can retarget the compatibility click after a canvas redraw.
+    let canvasTouchClick = 0;
+    root.addEventListener(
+      'pointerdown',
+      () => {
+        canvasTouchClick = 0;
+      },
+      true
+    );
+    root.addEventListener(
+      'click',
+      (event) => {
+        if (
+          canvasTouchClick &&
+          !canvas.contains(event.target) &&
+          performance.now() - canvasTouchClick < 500 &&
+          event.detail !== 0
+        ) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          canvasTouchClick = 0;
+        }
+      },
+      true
+    );
     const style = {
       color: '#2563eb',
       width: 1,
@@ -155,6 +180,7 @@
     };
     function message(text) {
       status.textContent = text;
+      status.title = text;
     }
     function changed() {
       version++;
@@ -554,6 +580,10 @@
           ?.focus({ preventScroll: true });
       else if (focus?.wire)
         svg.querySelector(`[data-wire="${CSS.escape(focus.wire)}"]`)?.focus({ preventScroll: true });
+      else if (focus?.electricalToggle)
+        svg
+          .querySelector(`[data-electrical-toggle="${CSS.escape(focus.electricalToggle)}"]`)
+          ?.focus({ preventScroll: true });
       traceSignature = '';
       applyTrace();
     }
@@ -565,6 +595,10 @@
       render();
     }
     function attachProperties() {
+      inspector.querySelector('[data-electrical-action]')?.addEventListener('click', () => {
+        mutate(() => M.electrical.toggle(doc, selected));
+        properties();
+      });
       inspector.querySelectorAll('[data-property]').forEach((input) => {
         const apply = (refresh = true) => {
           const key = input.dataset.property,
@@ -609,7 +643,10 @@
                   'fenceHeight',
                   'labelOffsetX',
                   'labelOffsetY',
-                  'labelRotation'
+                  'labelRotation',
+                  'amps',
+                  'conductors',
+                  'watts'
                 ].includes(key)
                   ? Number(value)
                   : value;
@@ -645,7 +682,10 @@
           const n = doc.nodes.find((n) => n.id === selected),
             p = doc.nodes.find((v) => v.id === $('[name=mountParent]').value);
           if (!p) throw Error('Choose a mounting target');
-          if (p.kind === 'rack') {
+          if (p.kind === 'us_panel') {
+            const target = M.electrical.mount(n, p, Number($('[name=mountSlot]').value));
+            M.move(doc, n, target.x, target.y);
+          } else if (p.kind === 'rack') {
             const u = Number($('[name=mountSlot]').value);
             if (!Number.isInteger(u) || u < 1 || u > p.rackUnits + 1 - M.catalog()[n.kind].rackSize)
               throw Error('Choose a valid bottom U');
@@ -741,10 +781,14 @@
       const n = doc.nodes.find((n) => n.id === selected),
         w = doc.wires.find((n) => n.id === selected),
         item = n || w || style;
+      const fixedCable = w && ['ac', 'romex'].includes(M.electrical.cable(doc, w));
       const accent =
-        !n ||
-        ['Flowchart', 'Programming', 'Blueprint', 'Networking', 'Text'].includes(M.catalog()[n.kind].group) ||
-        ['cloud', 'access_point'].includes(n.kind);
+        !fixedCable &&
+        (!n ||
+          ['Flowchart', 'Programming', 'Blueprint', 'Networking', 'Text'].includes(
+            M.catalog()[n.kind].group
+          ) ||
+          ['cloud', 'access_point'].includes(n.kind));
       const label = (name, body) => `<label>${name}${body}</label>`,
         prop = (key, value, type = 'text', extra = '') =>
           `<input data-property="${key}" type="${type}" value="${esc(value)}" ${extra}>`;
@@ -759,10 +803,12 @@
               )
             : '<p>Select an element to edit it. Add a symbol from the palette. These settings apply to new wires.</p>') +
         (accent ? label(n ? 'Accent color' : 'Line color', prop('color', item.color, 'color')) : '') +
-        (!n
+        (!n && !fixedCable
           ? `<label class="diagram-property-check"><input type="checkbox" data-property="autoColor" ${item.autoColor ? 'checked' : ''}>${w ? 'Automatic cable color' : 'Alternate rack cable colors'}</label>`
           : '');
-      if (!n)
+      if (fixedCable)
+        inspector.innerHTML += `<p>${M.electrical.cable(doc, w) === 'ac' ? 'AC cables stay black and thick. Each end is labeled with the opposite device name.' : 'NM cable jackets expose separate conductors. Connect those conductors to device terminals.'}</p>`;
+      if (!n && !fixedCable)
         inspector.innerHTML +=
           label(
             'Cable pattern',
@@ -772,6 +818,25 @@
             ? label('Second color', prop('color2', item.color2 || '#ffffff', 'color'))
             : '');
       if (n) {
+        if (M.electrical.kind(n)) {
+          const s = M.electrical.solve(doc).status.get(n.id);
+          inspector.innerHTML += `<p class="diagram-electrical-help">${n.kind === 'us_panel' ? '120/240 V main service; neutral bonded to ground. Drag breakers into the 12 bays.' : 'Connect NM entries, then wire each exposed conductor to a labeled screw terminal.'} ${n.kind === 'us_three_way' ? 'Common switches between T1 and T2; neither position is inherently off.' : ''}</p>`;
+          if (n.switchState !== undefined)
+            inspector.innerHTML += `<button type="button" data-electrical-action>${n.kind === 'us_three_way' ? 'Connect common to traveler ' + (n.switchState === 'on' ? '2' : '1') : n.switchState === 'tripped' ? 'Tripped · reset to OFF' : n.switchState === 'on' ? 'Switch to OFF' : 'Switch to ON'}</button>`;
+          if (n.kind === 'us_light')
+            inspector.innerHTML += label(
+              'Lamp power (watts)',
+              prop('watts', n.watts, 'number', 'min="1" max="2400"')
+            );
+          if (M.electrical.breaker(n))
+            inspector.innerHTML += label(
+              'Breaker rating (A)',
+              `<select data-property="amps">${[15, 20, 30, 40, 50, 60].map((v) => `<option ${v === n.amps ? 'selected' : ''}>${v}</option>`).join('')}</select>`
+            );
+          if (s?.fault) inspector.innerHTML += `<p role="status">${esc(s.fault)}</p>`;
+          if (['us_light', 'us_duplex', 'us_240'].includes(n.kind))
+            inspector.innerHTML += `<p role="status">${s.volts} V at load · ${s.grounded ? 'Ground connected' : 'Ground open'}</p>`;
+        }
         if (n.kind === 'rack' || M.catalog()[n.kind].rackSize)
           inspector.innerHTML += `<div class="diagram-view-choice" role="group" aria-label="Equipment view"><button type="button" data-equipment-view="front" aria-pressed="${n.view === 'front'}">Front</button><button type="button" data-equipment-view="rear" aria-pressed="${n.view === 'rear'}">Back</button></div><p>${n.kind === 'rack' ? 'Switch all mounted equipment. ' : ''}Back shows power and rear I/O. Both views share the same wiring.</p>`;
         if (n.kind === 'fence')
@@ -805,24 +870,40 @@
             )
             .join('');
         const rack = !!M.catalog()[n.kind].rackSize,
+          electricalBreaker = M.electrical.breaker(n),
           mounts = M.catalog().motherboard.mounts.filter((m) => m.kind === n.kind),
           parents = doc.nodes.filter(
-            (p) => p.id !== n.id && (rack ? p.kind === 'rack' : mounts.length && p.kind === 'motherboard')
+            (p) =>
+              p.id !== n.id &&
+              (electricalBreaker
+                ? p.kind === 'us_panel'
+                : rack
+                  ? p.kind === 'rack'
+                  : mounts.length && p.kind === 'motherboard')
           );
         if (parents.length)
           inspector.innerHTML +=
             label(
-              rack ? 'Mount in rack' : 'Mount on motherboard',
+              electricalBreaker
+                ? 'Install in breaker panel'
+                : rack
+                  ? 'Mount in rack'
+                  : 'Mount on motherboard',
               `<select name="mountParent">${parents.map((p) => `<option value="${esc(p.id)}">${esc(p.label || p.kind)}</option>`).join('')}</select>`
             ) +
             label(
-              rack ? 'Bottom U' : 'Socket',
-              rack
-                ? '<input name="mountSlot" type="number" min="1" max="42" value="1">'
+              electricalBreaker ? 'Breaker position' : rack ? 'Bottom U' : 'Socket',
+              rack || electricalBreaker
+                ? `<input name="mountSlot" type="number" min="1" max="${electricalBreaker ? 12 : 60}" value="1">`
                 : `<select name="mountSlot">${mounts.map((m) => `<option value="${m.id}">${m.id}</option>`).join('')}</select>`
             ) +
             `<button type="button" data-mount>Snap into place</button><p>${n.parent ? 'Mounted · ' + esc(n.slot) : 'Or drag close to the matching slot.'}</p>`;
       } else {
+        if (w && M.electrical.cable(doc, w) === 'romex')
+          inspector.innerHTML += label(
+            'NM cable conductors',
+            `<select data-property="conductors"><option value="2" ${w.conductors === 2 ? 'selected' : ''}>2 insulated + bare ground</option><option value="3" ${w.conductors === 3 ? 'selected' : ''}>3 insulated + bare ground (red)</option></select>`
+          );
         if (w)
           inspector.innerHTML +=
             label('Label text size', prop('fontSize', w.fontSize || 14, 'number', 'min="10" max="96"')) +
@@ -935,7 +1016,7 @@
       return M.hitPort(
         doc,
         p,
-        ((event.pointerType === 'touch' ? 23 : 16) * view.w) / Math.max(1, canvas.clientWidth),
+        ((event.pointerType === 'touch' ? 30 : 24) * view.w) / Math.max(1, canvas.clientWidth),
         owner
       );
     }
@@ -1202,6 +1283,15 @@
     }
     canvas.addEventListener('pointerdown', (event) => {
       if (event.target.closest('.diagram-trace-info')) return;
+      const electricalControl = event.target.closest('[data-electrical-toggle]');
+      if (electricalControl && event.button !== 1 && tool === 'select' && !draftWire && !reconnect) {
+        event.preventDefault();
+        if (!readOnly) {
+          mutate(() => M.electrical.toggle(doc, electricalControl.dataset.electricalToggle));
+          properties();
+        }
+        return;
+      }
       hoverWire = '';
       const patch = event.target.closest('[data-patch-label]');
       if (patch && event.button !== 1) {
@@ -1250,7 +1340,13 @@
         wireEnd = event.target.closest('[data-wire-end]')?.dataset.wireEnd,
         wireId = wire?.dataset.wire,
         bundle = event.target.closest('[data-bundle]')?.dataset.bundle;
-      if (bundle && near && near.distance <= (6 * view.w) / Math.max(1, canvas.clientWidth)) bundle = null;
+      if (
+        bundle &&
+        near &&
+        near.distance <=
+          ((event.pointerType === 'touch' ? 26 : 20) * view.w) / Math.max(1, canvas.clientWidth)
+      )
+        bundle = null;
       if (bundle) {
         bundle = M.wireTools.bundleAt(doc, p, (16 * view.w) / Math.max(1, canvas.clientWidth)) || bundle;
         const ids = bundle.split(',');
@@ -1659,7 +1755,10 @@
     canvas.addEventListener('auxclick', (e) => {
       if (e.button === 1) e.preventDefault();
     });
-    canvas.addEventListener('pointerup', (e) => end(e));
+    canvas.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') canvasTouchClick = performance.now();
+      end(e);
+    });
     canvas.addEventListener('pointercancel', (e) => end(e, true));
     canvas.addEventListener(
       'wheel',
@@ -1682,6 +1781,18 @@
     }
     function key(event) {
       if (disposed) return;
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('[data-electrical-toggle]')) {
+        event.preventDefault();
+        if (!readOnly)
+          mutate(() =>
+            M.electrical.toggle(
+              doc,
+              event.target.closest('[data-electrical-toggle]').dataset.electricalToggle
+            )
+          );
+        properties();
+        return;
+      }
       if (event.target.closest('.diagram-port-editor')) {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -2034,6 +2145,7 @@
         'Text',
         'Networking',
         'Rack equipment',
+        'US electrical',
         'Computer hardware',
         'Blueprint'
       ];
@@ -2042,12 +2154,16 @@
         Text: 'T',
         Networking: '⌘',
         'Rack equipment': '▤',
+        'US electrical': 'ϟ',
         'Computer hardware': '▦',
         Programming: '{ }',
         Blueprint: 'ƒ'
       };
       const tree = {};
-      for (const [k, c] of Object.entries(M.catalog())) {
+      for (const [k, c] of Object.entries(M.catalog()).flatMap(([k, c]) => [
+        [k, c],
+        ...(c.aliases || []).map((a) => [k, { ...c, ...a }])
+      ])) {
         if (codeOnly && c.group !== 'Programming') continue;
         if (c.group === 'Programming' && programLevel === 'basic' && !c.code?.basic) continue;
         if (!(c.label + ' ' + c.group + ' ' + c.subcategory + ' ' + k).toLowerCase().includes(q)) continue;

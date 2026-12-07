@@ -15,6 +15,7 @@ from pathlib import Path
 from flask import jsonify, request
 from diagram_python import clean_program, validate_graph, check_source
 from diagram_python_import import parse_program
+import diagram_electrical
 
 CATALOG = json.loads((Path(__file__).parent / 'static' / 'diagram-catalog.json').read_text(encoding='utf-8'))
 MAX_BYTES = 192_000
@@ -57,7 +58,7 @@ def ports(node):
         return [{'id': side + str(i), 'x': 0 if side == 'in' else kind['w'], 'y': 55 + i * 26,
                  'label': label, 'media': 'signal'}
                 for side, key in [('in', 'inputs'), ('out', 'outputs')] for i, label in enumerate(node[key])]
-    return kind['ports']
+    return diagram_electrical.ports(node, kind['ports'], kind['w'])
 
 
 def size(node):
@@ -138,6 +139,7 @@ def validate(raw):
         if source.get('parent'):
             node['parent'] = identifier(source['parent'])
             node['slot'] = text(source.get('slot', ''), 30)
+        diagram_electrical.clean_node(node, source, number)
         by_id[node['id']] = node
         result['nodes'].append(node)
     validate_graph(result['nodes'], CATALOG)
@@ -156,6 +158,8 @@ def validate(raw):
                 raise ValueError('Equipment does not fit in this rack')
             slots = [(parent['id'], f'U{i}') for i in range(u, u + height)]
             node['x'], node['y'] = parent['x'] + CATALOG['rack']['mountX'], round(parent['y'] + CATALOG['rack']['mountY'] + (parent['rackUnits'] + 1 - u - height) * CATALOG['rack']['unitHeight'], 2)
+        elif parent['kind'] == 'us_panel' and diagram_electrical.breaker(node):
+            slots = diagram_electrical.mount(node, parent, CATALOG)
         elif parent['kind'] == 'motherboard':
             mount = next((m for m in CATALOG['motherboard']['mounts'] if m['id'] == node['slot'] and m['kind'] == node['kind']), None)
             if not mount:
@@ -223,7 +227,9 @@ def validate(raw):
         ]:
             if key in source:
                 wire[key] = number(source[key], low, high)
+        diagram_electrical.clean_wire(wire, source, by_id, CATALOG)
         result['wires'].append(wire)
+    diagram_electrical.validate_breakouts(result, CATALOG)
     if len(json.dumps(result, ensure_ascii=False).encode('utf-8')) > MAX_BYTES:
         raise ValueError('Diagram exceeds the 192 KB limit')
     return result
