@@ -3,8 +3,12 @@
   'use strict';
 
   const $ = id => document.getElementById(id);
-  function setDataCenterVisible(visible) {
-    ['labTabDataCenter','labDataCenterCard'].forEach(id=>{if($(id))$(id).hidden=!visible;});
+  function setDataCenterAvailable(available) {
+    ['labTabDataCenter','labDataCenterCard'].forEach(id=>{
+      const button=$(id);if(!button)return;
+      button.hidden=false;button.disabled=!available;
+      button.title=available?'':'Data Center requires access from your class.';
+    });
   }
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const state = { initialized:false, bootstrap:null, classId:'', search:'', assignments:[], adminServers:[], adminOrdering:false, adminSaving:false, teacherData:null, teacherClassId:'', teacherDrafts:new Map(), teacherVersion:0, teacherSaving:false, labLoad:0, reportOpening:false, report:null, workspace:null, tab:'reports', reportSearch:'', tabGeneration:0, reportFolderOpen:new Set() };
@@ -121,7 +125,7 @@
   }
   async function selectTab(tab,{focus=false}={}) {
     const button=document.querySelector(`[data-lab-tab="${tab}"]`);
-    if(!button||button.hidden)return;
+    if(!button||button.hidden||button.disabled)return;
     if(state.tab!==tab){state.scrolls??={};state.scrolls[state.tab]=$('labPageScroll')?.scrollTop||0;}
     if(state.tab==='infra'&&tab!=='infra')window.EagleInfra?.suspend();
     state.tab=tab;document.body.classList.toggle('lab-infra-fullscreen',tab==='infra');paintTabs();
@@ -170,7 +174,7 @@
       if(classes().length)populateClassSelect($('eagleLabClassSelect'),state.classId);
       if(data.class_id&&!classes().length){const select=$('eagleLabClassSelect');select.innerHTML=`<option value="${esc(data.class_id)}">${esc(data.class_name||'Class')}</option>`;select.hidden=false;}
       $('eagleLabPreview').hidden=!data.admin_preview;
-      setDataCenterVisible(!!data.servers?.length);
+      setDataCenterAvailable(!!data.servers?.length);
       if(state.tab==='data-center'&&!data.servers?.length)selectTab('reports');
       renderServers();
       // The authorized catalog paints before the bounded status request begins.
@@ -181,7 +185,7 @@
       state.bootstrap=null;
       if($('eagleLabStatus'))$('eagleLabStatus').textContent=error.message;
       if($('eagleLabServerGrid'))$('eagleLabServerGrid').innerHTML=`<div class="eagle-lab-empty">${esc(error.message)}</div>`;
-      setDataCenterVisible(false);
+      setDataCenterAvailable(false);
       if(state.tab==='data-center')selectTab('reports');
     } finally {await reports;if(load===state.labLoad)$('eagleLabRefreshBtn')?.removeAttribute('aria-busy');}
   }
@@ -193,7 +197,7 @@
       const data=await api(`/api/eagle-lab/bootstrap?class_id=${encodeURIComponent(classId)}`);
       if(!current())return;
       state.bootstrap=data;renderServers();
-      setDataCenterVisible(!!data.servers?.length);
+      setDataCenterAvailable(!!data.servers?.length);
       if(state.tab==='data-center'&&!data.servers?.length)selectTab('reports');
     }catch(error){if(current()&&$('eagleLabStatus'))$('eagleLabStatus').textContent=error.message;}
     finally{if(current()&&button)button.disabled=false;}
@@ -754,7 +758,7 @@
     document.querySelectorAll('[data-lab-tab]').forEach(button=>button.addEventListener('click',()=>selectTab(button.dataset.labTab)));
     document.querySelector('.lab-tabs')?.addEventListener('keydown',event=>{
       if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
-      const tabs=[...document.querySelectorAll('[data-lab-tab]')].filter(button=>!button.hidden),index=tabs.indexOf(event.target);
+      const tabs=[...document.querySelectorAll('[data-lab-tab]')].filter(button=>!button.hidden&&!button.disabled),index=tabs.indexOf(event.target);
       if(index<0)return;event.preventDefault();
       const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
       selectTab(tabs[next].dataset.labTab,{focus:true});
@@ -765,7 +769,7 @@
     $('labReportsRefresh')?.addEventListener('click',()=>loadReports());
     window.addEventListener('eagle-context-updated',()=>{
       if(state.uiSession===sessionKey())return;
-      state.uiSession=sessionKey();state.shelfResize?.disconnect();state.tabGeneration++;state.tab='reports';state.reportSearch='';state.reportFolderOpen.clear();state.scrolls={};paintTabs();setDataCenterVisible(false);state.labLoad++;state.teacherLoad=(state.teacherLoad||0)+1;
+      state.uiSession=sessionKey();state.shelfResize?.disconnect();state.tabGeneration++;state.tab='reports';state.reportSearch='';state.reportFolderOpen.clear();state.scrolls={};paintTabs();setDataCenterAvailable(false);state.labLoad++;state.teacherLoad=(state.teacherLoad||0)+1;
       state.bootstrap=null;state.assignments=[];state.adminServers=[];state.classId='';
       state.teacherData=null;state.teacherDrafts.clear();state.teacherClassId='';
       if ($('eagleLabTeacherRules')) $('eagleLabTeacherRules').disabled = true;
@@ -809,7 +813,7 @@
     [$('wikiViewBtn'),$('ideViewBtn'),$('eagleLabViewBtn')].forEach(button=>button?.addEventListener('click',()=>closeWorkspace()));
     window.addEventListener('popstate',()=>{closeWorkspace();state.report?.close?.();window.LabManual?.close();});
     window.addEventListener('beforeunload',event=>{if(state.report?.dirty?.()){event.preventDefault();event.returnValue='';}});
-    $('eagleLabManualCard')?.addEventListener('click',openManual);$('eagleLabViewBtn')?.addEventListener('click',()=>show({tab:'reports'}));$('eagleLabClassSelect')?.addEventListener('change',async event=>{const previous=state.classId;if(window.WifiSite?.canResume()){if(!await window.WifiSite.leave()){event.target.value=previous;return;}if($('networkLibrary'))$('networkLibrary').hidden=false;}if(state.report&&!await state.report.close()){event.target.value=previous;return;}await closeWorkspace();state.classId=event.target.value;state.bootstrap=null;state.assignments=[];renderReports();$('eagleLabServerGrid')?.replaceChildren();setDataCenterVisible(false);loadLab();if(state.tab==='infra')window.EagleInfra?.show({force:true});});$('eagleLabSearch')?.addEventListener('input',event=>{state.search=event.target.value;renderServers();});$('eagleLabRefreshBtn')?.addEventListener('click',()=>refreshServerStatus());$('eagleLabServerGrid')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-server]');if(card)openServer(card.dataset.labServer);});$('eagleLabReportList')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-report]');if(card)openReportById(card.dataset.labReport,state.assignments.find(item=>item.id===card.dataset.labReport));});
+    $('eagleLabManualCard')?.addEventListener('click',openManual);$('eagleLabViewBtn')?.addEventListener('click',()=>show({tab:'reports'}));$('eagleLabClassSelect')?.addEventListener('change',async event=>{const previous=state.classId;if(window.WifiSite?.canResume()){if(!await window.WifiSite.leave()){event.target.value=previous;return;}if($('networkLibrary'))$('networkLibrary').hidden=false;}if(state.report&&!await state.report.close()){event.target.value=previous;return;}await closeWorkspace();state.classId=event.target.value;state.bootstrap=null;state.assignments=[];renderReports();$('eagleLabServerGrid')?.replaceChildren();setDataCenterAvailable(false);loadLab();if(state.tab==='infra')window.EagleInfra?.show({force:true});});$('eagleLabSearch')?.addEventListener('input',event=>{state.search=event.target.value;renderServers();});$('eagleLabRefreshBtn')?.addEventListener('click',()=>refreshServerStatus());$('eagleLabServerGrid')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-server]');if(card)openServer(card.dataset.labServer);});$('eagleLabReportList')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-report]');if(card)openReportById(card.dataset.labReport,state.assignments.find(item=>item.id===card.dataset.labReport));});
     $('eagleLabServerForm')?.addEventListener('submit',saveAdminServer);$('eagleLabServerEnrollBtn')?.addEventListener('click',()=>openAdminEditor());
     $('eagleLabServerCancelBtn')?.addEventListener('click',closeAdminEditor);$('eagleLabServerDialogClose')?.addEventListener('click',closeAdminEditor);
     $('eagleLabServerDialog')?.addEventListener('cancel',event=>{event.preventDefault();closeAdminEditor();});

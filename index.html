@@ -349,7 +349,7 @@
       <a class="lab-wordmark" href="/lab" data-lab-home><span aria-hidden="true">▦</span> The Lab<span class="lab-wordmark-dot" aria-hidden="true"></span></a>
       <nav class="lab-tabs" role="tablist" aria-label="The Lab sections">
         <button type="button" id="labTabReports" role="tab" data-lab-tab="reports" aria-controls="labPanelReports" aria-selected="true">Lab reports<span id="labReportCount" class="lab-tab-count"></span></button>
-        <button type="button" id="labTabDataCenter" role="tab" data-lab-tab="data-center" aria-controls="labPanelDataCenter" aria-selected="false" tabindex="-1" hidden>Data Center</button>
+        <button type="button" id="labTabDataCenter" role="tab" data-lab-tab="data-center" aria-controls="labPanelDataCenter" aria-selected="false" tabindex="-1" disabled title="Data Center requires access from your class.">Data Center</button>
         <button type="button" id="eagleLabDiagramBtn" role="tab" data-lab-tab="simulator" aria-controls="labPanelSimulator" aria-selected="false" tabindex="-1">Simulator</button>
         <button type="button" id="labTabInfra" role="tab" data-lab-tab="infra" aria-controls="labPanelInfra" aria-selected="false" tabindex="-1" hidden>Infra Sim</button>
         <button type="button" id="eagleLabManualBtn" role="tab" data-lab-tab="manual" aria-controls="labPanelManual" aria-selected="false" tabindex="-1">Lab Manual</button>
@@ -364,7 +364,7 @@
           <div class="lab-hero-art" aria-hidden="true"><div class="lab-orbit"></div><div class="lab-art-tile lab-art-code">&lt;/&gt;</div><div class="lab-art-tile lab-art-nodes">○<span>──</span>□</div><div class="lab-art-tile lab-art-report">≡<span>✓</span></div><span class="lab-art-caption">Welcome to the lab</span></div>
         </header>
         <section class="lab-public-tools" aria-label="Lab tools">
-          <button type="button" id="labDataCenterCard" data-lab-open="data-center" hidden><strong>Data Center</strong><span>Connect to assigned Proxmox VE servers for Linux, virtualization, and service deployment labs.</span></button>
+          <button type="button" id="labDataCenterCard" data-lab-open="data-center" disabled title="Data Center requires access from your class."><strong>Data Center</strong><span>Connect to assigned Proxmox VE servers for Linux, virtualization, and service deployment labs.</span></button>
           <button type="button" data-lab-open="simulator"><strong>Simulator</strong><span>Build circuits, diagrams, and Python programs.</span></button>
           <button type="button" data-lab-open="infra"><strong>Infra Sim</strong><span>Design networks, practice cabling, and explore Wi-Fi coverage.</span></button>
           <button type="button" data-lab-open="manual"><strong>Lab Manual</strong><span>Find technical references and lab procedures.</span></button>
