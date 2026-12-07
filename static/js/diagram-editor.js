@@ -323,9 +323,9 @@
       };
       try {
         if (window.WikiReader?.showIDE(true) === false) throw Error('The IDE is not currently available.');
-        await ctx.openWorkspacePath(path);
+        if(!ctx.guestWorkspace)await ctx.openWorkspacePath(path);
         if (original !== auth()) return;
-        if (ctx.getCurrentFile()?.path !== path)
+        if (!ctx.guestWorkspace && ctx.getCurrentFile()?.path !== path)
           throw Error('The Python file is saved in Home but could not open. Reconnect and try again.');
         document.body.append(bar);
         window.addEventListener('eagle-context-updated', onContext);
@@ -2487,6 +2487,9 @@
     palette();
     properties();
     fit();
+    if(options.guest){
+      root.querySelectorAll('[data-retry],.diagram-saved-picker').forEach(element=>element.hidden=true);
+    }
     message(readOnly ? 'Read-only diagram' : options.savedMessage || 'Ready · autosave on');
     if (innerWidth < 1000) {
       root.classList.add('inspector-collapsed');
@@ -2507,7 +2510,30 @@
     canvas.focus({ preventScroll: true });
     return active;
   }
+  let guestDraft;
+  function guestMode(){const c=window.EagleIDE?.getContext?.()||{};return c.guestWorkspace??!(c.USER_TOKEN||c.TEACHER_TOKEN||c.ADMIN_TOKEN||c.WIKI_MANAGER_TOKEN);}
+  async function openGuestLibrary(container){
+    await M.ready();
+    if(library?.isConnected){if(library.dataset.guest==='true'){library.querySelector('h1').focus();return;}library.remove();library=null;}
+    const key=auth();
+    if(!guestDraft||guestDraft.key!==key)guestDraft={key,name:'Untitled diagram',document:M.empty()};
+    const root=document.createElement('section');root.className='lab-diagram-library lab-simulator-library';root.dataset.guest='true';
+    root.innerHTML='<header><div><span class="lab-report-eyebrow">THE LAB · PUBLIC WORKSPACE</span><h1 tabindex="-1">Simulator</h1><p>Build circuits, networks, and Python programs. Guest diagrams stay in memory and are not saved to an account.</p></div></header><div class="diagram-library-actions"><label>Diagram name<input data-guest-name maxlength="100"></label><button type="button" class="btn run" data-guest-diagram>Enter Simulator</button></div>';
+    (container||document.body).append(root);library=root;
+    root.querySelector('input').value=guestDraft.name;
+    root.querySelector('[data-guest-diagram]').onclick=async()=>{
+      guestDraft.name=root.querySelector('input').value.trim()||'Untitled diagram';
+      await open({title:guestDraft.name,document:guestDraft.document,guest:true,
+        savedMessage:'Temporary diagram · not saved to an account',
+        onChange:document=>{guestDraft.document=M.clone(document);},
+        onDone:document=>{guestDraft.document=M.clone(document);}});
+    };
+    root.querySelector('h1').focus({preventScroll:true});
+  }
+
   async function openLibrary({container=null}={}) {
+    if(guestMode())return openGuestLibrary(container);
+    if(library?.dataset.guest==='true'){library.remove();library=null;}
     await M.ready();
     if (library?.isConnected) {
       library.querySelector('h1').focus();

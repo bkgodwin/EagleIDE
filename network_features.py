@@ -63,25 +63,29 @@ def register(
         data = request.get_json(silent=True)
         return data if isinstance(data, dict) else None
 
+    def current_classes(current):
+        return [str(key) for key in get_user_class_ids(current.get("record")) if find_class(str(key))] if current["role"] == "student" else []
+
+    def guest_workspace(current):
+        return current["role"] == "guest" or (current["role"] == "student" and not current_classes(current))
+
     def allowed_modes(current):
-        role = current["role"]
-        if role == "admin":
-            return dict(infra=True)
-        modes = global_modes()
-        if role == "student":
-            grants = store.student_modes(get_user_class_ids(current.get("record")))
-            return {mode: enabled and grants[mode] for mode, enabled in modes.items()}
-        if role == "guest":
-            modes["infra"] = modes["infra"] and (config_provider() or {}).get("infra_sim_guest_enabled", True) is not False
-        return modes
+        # Public learning tools are independent of assessed classroom lab grants.
+        return {"infra": True}
 
     def may_open(current, mode=None):
-        modes = allowed_modes(current)
-        return modes[mode] if mode else any(modes.values())
+        return True
+
+    def may_open_labs(current, mode=None):
+        if current["role"] == "admin":
+            return True
+        if guest_workspace(current) or not global_modes()["infra"]:
+            return False
+        return current["role"] != "student" or store.student_modes(current_classes(current))["infra"]
 
     def recheck_wifi_access(original, scenario_id=None):
         current = actor()
-        return (current["role"] == original["role"] and current["email"] == original["email"] and may_open(current, "infra")
+        return (current["role"] == original["role"] and current["email"] == original["email"] and not guest_workspace(current) and may_open(current, "infra")
                 and (scenario_id is None or scenario_id in available_scenarios(current)))
 
     def access_denied(current):
@@ -101,9 +105,7 @@ def register(
         return response
 
     def available_scenarios(current):
-        if current["role"] == "student":
-            return store.student_scenarios(get_user_class_ids(current.get("record")), SCENARIOS)
-        return SCENARIOS if current["role"] in ("admin", "teacher", "guest") else ()
+        return SCENARIOS
 
     def teacher_class(class_id):
         teacher = require_teacher(request)
@@ -118,7 +120,7 @@ def register(
         return (teacher, classroom), None
 
 
-    guided_labs = register_guided_labs(app, store, actor=actor, may_open=may_open, teacher_class=teacher_class,
+    guided_labs = register_guided_labs(app, store, actor=actor, may_open=may_open_labs, teacher_class=teacher_class,
                                         get_user_class_ids=get_user_class_ids, find_class=find_class)
 
     @app.get("/api/network/bootstrap")
@@ -127,10 +129,22 @@ def register(
         modes = allowed_modes(current)
         if not any(modes.values()):
             return access_denied(current)
-        class_ids = get_user_class_ids(current.get("record")) if current["role"] == "student" else []
+        class_ids = current_classes(current)
+        selected = str(request.args.get("class_id") or "").strip()
+        if selected and current["role"] == "student" and selected not in class_ids:
+            return jsonify(ok=False, error="Class not found"), 404
+        if selected and current["role"] == "teacher":
+            _, failure = teacher_class(selected)
+            if failure:
+                return failure
+        if not selected and class_ids:
+            selected = class_ids[0]
+        if selected and current["role"] == "student":
+            class_ids = [selected]
+        can_save = not guest_workspace(current)
         saved_sites, wifi_storage_available = [], True
         starter_progress = None
-        if current["role"] != "guest" and modes["infra"]:
+        if can_save:
             try:
                 saved_sites = store.list_wifi_sites(current["email"])
             except WifiStorageError:
@@ -147,7 +161,7 @@ def register(
                          if str(classroom.get("teacher_email", "")).strip().lower() == current["email"]]
             teacher_labs = guided_labs.teacher_catalog(owned)
             assigned_infra_labs, lab_classes = teacher_labs["labs"], teacher_labs["classes"]
-        if current["role"] == "student" and modes["infra"]:
+        if current["role"] == "student" and can_save and may_open_labs(current):
             try:
                 assigned_infra_labs = guided_labs.student_catalog(current["email"], [
                     {**(find_class(key) or {}), "id": key} for key in class_ids if find_class(key)
@@ -158,11 +172,14 @@ def register(
         response = jsonify(
             ok=True,
             data={
-                "enabled": any(global_modes().values()),
+                "enabled": True,
+                "class_id": selected,
+                "guest_workspace": guest_workspace(current),
+                "labs_enabled": may_open_labs(current) and (current["role"] != "student" or not selected or store.class_access(selected, "infra")),
                 "modes": modes,
                 "admin_preview": current["role"] == "admin" and not all(global_modes().values()),
                 "role": current["role"],
-                "can_save": current["role"] != "guest",
+                "can_save": can_save,
                 "saved_sites": saved_sites,
                 "starter_labs": starter.catalog() if modes["infra"] else [],
                 "starter_progress": starter_progress,
@@ -184,7 +201,7 @@ def register(
 
     def wifi_account():
         current = actor()
-        if current["role"] == "guest":
+        if guest_workspace(current):
             return None, (jsonify(ok=False, error="Sign in to save or open Wi-Fi sites"), 401)
         if not may_open(current, "infra"):
             return None, (jsonify(ok=False, error="Infra Sim is disabled"), 403)
@@ -193,7 +210,7 @@ def register(
     @app.post("/api/network/wifi-starter/check")
     def wifi_guest_starter_check():
         current = actor()
-        if current["role"] != "guest" or not may_open(current, "infra"):
+        if not guest_workspace(current):
             return access_denied(current)
         request.max_content_length = MAX_WIFI_SITE_BYTES
         try:
@@ -213,7 +230,7 @@ def register(
     @app.route("/api/network/wifi-starter", methods=["POST", "PUT"])
     def wifi_starter():
         current = actor()
-        if current["role"] == "guest" and request.method == "POST":
+        if guest_workspace(current) and request.method == "POST":
             if not may_open(current, "infra"):
                 return access_denied(current)
             site = validate_wifi_site(starter.blank_site(WIFI_SCHEMA_VERSION))
@@ -300,7 +317,7 @@ def register(
         if not may_open(current, "infra") or scenario_id not in available_scenarios(current):
             return jsonify(ok=False, error="This scenario is not available"), 404
         scenario = SCENARIOS[scenario_id]
-        if request.method == "POST" and current["role"] != "guest":
+        if request.method == "POST" and not guest_workspace(current):
             try:
                 site = store.start_wifi_scenario(
                     current["email"], scenario, authorized=lambda: recheck_wifi_access(current, scenario_id))
@@ -463,9 +480,8 @@ def register(
 
     def lab_access():
         current = actor()
-        class_ids = [str(key) for key in get_user_class_ids(current.get("record"))
-                     if store.class_access(key, "infra")] if current["role"] == "student" else []
-        return {"available": may_open(current, "infra"), "role": current["role"], "class_ids": class_ids}
+        return {"available": True, "role": current["role"], "class_ids": current_classes(current),
+                "guest_workspace": guest_workspace(current)}
 
     app.extensions["infra_lab_access"] = lab_access
     # Exposed for focused tests and operational diagnostics; not used by app.py.

@@ -16,6 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mock-ai', action='store_true', help='Use a local fake Ollama HTTP endpoint for AI browser checks')
     parser.add_argument('--lab', action='store_true', help='Seed isolated Eagle Lab rules and a report; mock status probes')
+    parser.add_argument('--public-access', action='store_true')
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(repo))
@@ -35,6 +36,7 @@ def main():
         (root / '.admin_key').write_bytes(key)
         config = {**DEFAULT_CONFIG, 'admin_email': 'admin@example.test',
                   'admin_password_encrypted': Fernet(key).encrypt(b'fixture-only-password').decode()}
+        if args.public_access: config['infra_sim_enabled'] = True
         (root / 'config.txt').write_text(json.dumps(config), encoding='utf-8')
         eagle = types.ModuleType('app')
         eagle.__file__ = str(root / 'app.py')
@@ -45,7 +47,12 @@ def main():
         teacher = {'email': 'teacher@example.test', 'name': 'Alex Rivera', 'role': 'teacher', 'enabled': True}
         student = {'email': 'student@example.test', 'name': 'Jamie Lee', 'role': 'student', 'enabled': True,
                    'class_id': 'agenda-class', 'class_ids': ['agenda-class']}
-        eagle._save_users({'users': [teacher, student]})
+        users = [teacher, student]
+        if args.public_access:
+            classless = {'email':'visitor@example.test','name':'Classless visitor','role':'student','enabled':True,'class_ids':[]}
+            users.append(classless)
+            eagle._student_tokens['agenda-classless'] = classless
+        eagle._save_users({'users': users})
         eagle._save_classes({'classes': [{'id': 'agenda-class', 'name': 'Computer Science · Period 2',
             'teacher_email': teacher['email'], 'students': [student['email']], 'join_code': 'AGENDA',
             'settings': {'assignment_submission_window': {'timeZone': 'America/Chicago'}},

@@ -128,7 +128,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
 
     function getManualLanguageInfo() {
       const sel = document.getElementById('languageSelector');
-      const isLoggedIn = isAuthenticated();
+      const isLoggedIn = isAuthenticated() && !guestWorkspace();
       if (isLoggedIn) return getLanguageInfoForFileName(currentOpenFile?.name || '');
       const val = String(sel?.value || 'auto').toLowerCase();
       if (val === 'python') return LANGUAGE_INFO.python;
@@ -1112,6 +1112,11 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       return studentClasses.find(c => c.id === getSelectedStudentClassId()) || studentClassData || null;
     }
 
+    function guestWorkspace() {
+      if(ADMIN_TOKEN || WIKI_MANAGER_TOKEN || (TEACHER_TOKEN && !isCoTeacher()))return false;
+      return (!USER_TOKEN && !TEACHER_TOKEN) || !(studentClasses.length || (isCoTeacher() && teacherClasses.length));
+    }
+
     function canCurrentUserAccessIDE() {
       if (ADMIN_TOKEN || TEACHER_TOKEN || WIKI_MANAGER_TOKEN) return true;
       if (USER_TOKEN) {
@@ -1201,7 +1206,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       syncEditorBridge();
       if (auditPreviewActive) closeAuditPreview();
       const draftHasContent = Boolean(currentOpenFile?.draft && String(editor.getValue() || '').trim());
-      if (draftHasContent || (currentBufferDirty && !isAuthenticated())) {
+      if (draftHasContent || (currentBufferDirty && guestWorkspace())) {
         const replace = window.confirm('The current editor contains unsaved work. Replace it with this code copy?');
         if (!replace) return false;
       }
@@ -1213,7 +1218,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       const language = String(snapshot.language || 'python').toLowerCase();
       const fileName = fileNameForLanguage(language, snapshot.fileName, snapshot.source === 'wiki');
       let createdWikiFile = null;
-      if (isAuthenticated() && snapshot.source === 'wiki') {
+      if (!guestWorkspace() && snapshot.source === 'wiki') {
         try {
           const response = await fetchWithDeadline('/api/files/wiki-example', {
             method: 'POST',
@@ -1248,7 +1253,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       editor.setValue(String(snapshot.code || ''));
       currentBufferDirty = false;
       const languageSelector = document.getElementById('languageSelector');
-      if (!isAuthenticated() && languageSelector) {
+      if (!!guestWorkspace() && languageSelector) {
         if (language.includes('javascript') || language === 'js') languageSelector.value = 'javascript';
         else if (language.includes('html')) languageSelector.value = 'html';
         else if (language.includes('css')) languageSelector.value = 'css';
@@ -1367,6 +1372,10 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     }
 
     function refreshEagleIDEContext() {
+      if(guestWorkspace() && typeof window.name==='string' && window.name.startsWith('eagle-public-source:')){
+        const handoff=window.name;window.name='';
+        try{const value=JSON.parse(handoff.slice(20));if(typeof value.code==='string'&&value.code.length<=2097152)queueMicrotask(()=>setEditorSnapshot(value));}catch{}
+      }
       const prev = window.EagleIDE || {};
       window.EagleIDE = {
         ...prev,
@@ -1385,6 +1394,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           studentClassData,
           getCurrentClassContext,
           canAccessIDE: canCurrentUserAccessIDE(),
+          guestWorkspace: guestWorkspace(),
           loadFileTree,
           getCurrentFile: () => currentOpenFile,
           saveCurrentFile,
@@ -1443,7 +1453,9 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     function applyClassTabVisibility() {
       const classCtx = getCurrentClassContext();
       const isAuthenticatedUser = !!(USER_TOKEN || TEACHER_TOKEN || ADMIN_TOKEN || WIKI_MANAGER_TOKEN);
-      const isGuest = !isAuthenticatedUser;
+      const isGuest = guestWorkspace();
+      document.body.classList.toggle('guest-workspace',isGuest);
+      if(isGuest)hideFileBrowser();
       const isStudentNoClass = !!USER_TOKEN && !!currentUser && !classCtx;
       const aiEnabledForClass = !!classCtx?.settings?.ai_enabled;
       const challengesEnabledForClass = classCtx?.settings?.challenges_enabled !== false;
@@ -3087,6 +3099,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       const modeWrap = document.getElementById('modeSelectorWrap');
       const isLoggedIn = isAuthenticated();
       document.body.classList.toggle('guest-mode', !isLoggedIn);
+      document.body.classList.toggle('guest-workspace', guestWorkspace());
       document.body.classList.toggle('admin-owner', !!ADMIN_TOKEN);
       guestBadge.style.display = isLoggedIn ? 'none' : '';
       if (modeWrap) modeWrap.style.display = isLoggedIn ? 'none' : 'inline-flex';
@@ -4038,7 +4051,6 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       document.getElementById('registrationEnabledModal').checked = currentConfig?.registration_enabled !== false;
       document.getElementById('guestIdeAccessEnabledModal').checked = currentConfig?.guest_ide_access_enabled !== false;
       document.getElementById('infraSimEnabledModal').checked = !!(currentConfig?.infra_sim_enabled ?? currentConfig?.network_sim_enabled);
-      document.getElementById('infraSimGuestEnabledModal').checked = currentConfig?.infra_sim_guest_enabled !== false;
       document.getElementById('eagleLabEnabledModal').checked = !!currentConfig?.eagle_lab_enabled;
       document.getElementById('pythonMemoryLimitModal').value = Number(currentConfig?.python_memory_limit_mb || 750);
       document.getElementById('pythonExecutionTimeoutModal').value = Number(currentConfig?.python_execution_timeout_seconds || 30);
@@ -4562,7 +4574,6 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       const registration_enabled = document.getElementById('registrationEnabledModal').checked;
       const guest_ide_access_enabled = document.getElementById('guestIdeAccessEnabledModal').checked;
       const infra_sim_enabled = document.getElementById('infraSimEnabledModal').checked;
-      const infra_sim_guest_enabled = document.getElementById('infraSimGuestEnabledModal').checked;
       const eagle_lab_enabled = document.getElementById('eagleLabEnabledModal').checked;
       const status = document.getElementById('adminSettingsStatus');
       if (status) status.textContent = 'Saving…';
@@ -4592,7 +4603,6 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         python_module_access,
         python_execution_timeout_seconds,
         infra_sim_enabled,
-        infra_sim_guest_enabled,
         eagle_lab_enabled,
         guest_ide_access_enabled
       });
@@ -6194,7 +6204,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       const switchBtn = document.getElementById('workspaceSwitchBtn');
       const switchLabel = document.getElementById('workspaceSwitchLabel');
       const editorContentStack = document.getElementById('editorContentStack');
-      const isLoggedIn = isAuthenticated();
+      const isLoggedIn = isAuthenticated() && !guestWorkspace();
       _workspaceTab = tabName === WORKSPACE_TAB_FILES && isLoggedIn ? WORKSPACE_TAB_FILES : WORKSPACE_TAB_EDITOR;
       if (editorContentStack) editorContentStack.classList.toggle('file-browser-active', _workspaceTab === WORKSPACE_TAB_FILES);
       if (switchBtn) {
@@ -6227,7 +6237,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     });
 
     async function showFileBrowser() {
-      if (!isAuthenticated() || !canCurrentUserAccessIDE()) {
+      if (guestWorkspace() || !canCurrentUserAccessIDE()) {
         hideFileBrowser();
         return;
       }
@@ -6421,6 +6431,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     }
 
     async function loadFileTree() {
+      if(guestWorkspace()){hideFileBrowser();return;}
       if (window.EagleIDE?.connection?.isLost()) return;
       if (!USER_TOKEN && !TEACHER_TOKEN && !ADMIN_TOKEN && !WIKI_MANAGER_TOKEN) return;
       const requestContext = JSON.stringify(fileAuthHeaders());
@@ -7028,6 +7039,10 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     async function createDiagramPython(source, title) {
       if (!canCurrentUserAccessIDE()) throw Error('Your class does not currently allow the IDE.');
       if (typeof source !== 'string' || source.length > 64000) throw Error('The Python program is too large.');
+      if(guestWorkspace()){
+        if(!await setEditorSnapshot({code:source,language:'python',fileName:(title||'Diagram')+'.py',source:'simulator'}))throw Error('The code was not opened.');
+        return '';
+      }
       const original = JSON.stringify(fileAuthHeaders()),
         headers = fileJsonHeaders();
       const current = () => {
@@ -7085,6 +7100,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     // Save the currently open file (if any).
     // Returns true on success (or if nothing to save), false on error.
     async function saveCurrentFile() {
+      if(guestWorkspace())return true;
       if (currentOpenFile?.groupFileId) return window.GroupProjects.flush({navigation:true});
       window.WorkspaceHistory?.sample();
       if (currentOpenFile?.development?.recording) window.AssignmentDevelopment?.flush();

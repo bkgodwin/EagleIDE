@@ -1,0 +1,83 @@
+/* A compact shared site header; each workspace keeps its own controls. */
+body:not(.external-tool-mode) #topbarPrimary { display:flex; align-items:center; flex-wrap:nowrap; gap:12px; min-height:56px; padding:8px 20px; box-sizing:border-box; background:var(--lab-bg); border-bottom:1px solid var(--lab-line); box-shadow:none; color:var(--lab-text); }
+body:not(.external-tool-mode) #topbarPrimary .topbar-primary-left { display:flex; align-items:center; gap:16px; flex:0 0 auto; }
+body:not(.external-tool-mode) #topbarPrimary .brand { display:flex; font-size:17px; }
+body:not(.external-tool-mode) #topbarPrimary .brand > div:first-child { color:var(--lab-text); }
+body:not(.external-tool-mode) #topbarPrimary .site-primary-nav { display:flex; align-items:center; justify-content:flex-start; flex-wrap:nowrap; gap:4px; }
+body:not(.external-tool-mode) #topbarPrimary .site-nav-link { border:1px solid transparent; border-radius:0; min-height:36px; padding:8px 11px; background:transparent; color:var(--lab-muted); font:600 12px Inter,Arial,sans-serif; white-space:nowrap; box-shadow:none; }
+body:not(.external-tool-mode) #topbarPrimary .site-nav-link:hover { background:var(--lab-panel-2); color:var(--lab-text); }
+body:not(.external-tool-mode) #topbarPrimary .site-nav-link[aria-current="page"] { background:var(--lab-panel-2); color:var(--lab-text); border-color:var(--lab-line); border-bottom-color:var(--lab-red); }
+body:not(.external-tool-mode) #topbarPrimary .topbar-primary-center { display:flex; flex:1 1 auto; min-width:0; }
+body:not(.external-tool-mode) #topbarPrimary .ide-topbar-tools { flex-wrap:nowrap; overflow-x:auto; min-width:0; scrollbar-width:thin; align-items:center; }
+body:not(.external-tool-mode) #topbarPrimary .ide-topbar-tools > * { flex-shrink:0; }
+body:not(.external-tool-mode) #topbarPrimary .topbar-primary-actions { margin-left:auto; flex:0 0 auto; }
+body.wiki-mode #topbarPrimary .topbar-primary-center,body.eagle-lab-mode #topbarPrimary .topbar-primary-center { display:none; }
+body:not(.wiki-mode) #topbarPrimary #ideViewBtn { display:inline-flex !important; }
+body.wiki-mode #topbarPrimary #wikiViewBtn { display:inline-flex !important; }
+.wiki-contents-control { display:none; }
+body.wiki-mode .wiki-contents-control { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:44px; padding:4px 20px; background:var(--lab-panel); border-bottom:1px solid var(--lab-line); flex:none; }
+body.wiki-mode .wiki-contents-control #wikiNavBtn { display:inline-flex; min-height:36px; margin:0; border-radius:0; border:1px solid var(--lab-line); color:var(--lab-text); background:var(--lab-panel-2); box-shadow:none; white-space:nowrap; }
+.wiki-context-tools { display:flex; align-items:center; justify-content:flex-end; flex:1; min-width:0; gap:12px; }
+body.wiki-mode .wiki-context-tools .wiki-top-search { display:flex; flex:0 1 350px; min-width:100px; margin:0; height:36px; border-radius:0; background:var(--lab-panel-2); border:1px solid var(--lab-line); }
+body.wiki-mode .wiki-context-tools .wiki-top-search input { min-width:0; width:100%; color:var(--lab-text); }
+.wiki-context-tools .wiki-font-size-control { margin:0; color:var(--lab-muted); }
+.wiki-context-tools #wikiBookmarksBtn { min-height:36px; border:1px solid var(--lab-line); border-radius:0; background:var(--lab-panel-2); color:var(--lab-text); }
+body.wiki-mode { background:#03080f; }
+body.wiki-mode.light-mode { background:#edf3f8; }
+.wiki-home .site-portals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 18px; }
+.wiki-home .site-portals article { padding:15px 18px; border:1px solid var(--lab-line); border-top:2px solid var(--lab-blue); background:var(--lab-glass); min-width:0; }
+.wiki-home .site-portals article:last-child { border-top-color:var(--lab-red); }
+.wiki-home .site-portal-index { font-size:10px; font-weight:800; letter-spacing:.13em; color:var(--lab-muted); }
+.wiki-home .site-portals h1,.wiki-home .site-portals h2 { font-size:25px; color:var(--lab-text); margin:7px 0 5px; line-height:1.1; }
+.wiki-home .site-portals p { color:var(--lab-muted); margin:0 0 10px; font-size:12px; line-height:1.5; min-height:36px; }
+.wiki-home .site-portals .btn { min-height:34px; border-radius:0; border:1px solid var(--lab-line); color:var(--lab-text); background:var(--lab-panel-2); box-shadow:none; font:600 12px Inter,Arial,sans-serif; }
+.wiki-home .site-portals .btn:hover { border-color:var(--lab-blue); }
+.wiki-home .site-portals .btn span { margin-left:12px; }
+.public-agenda-controls { display:flex; gap:12px; flex-wrap:wrap; margin:0 0 12px; }
+.public-agenda-controls label { display:flex; align-items:center; gap:8px; color:var(--lab-muted); font-size:12px; font-weight:700; }
+.public-agenda-controls select { min-height:40px; max-width:280px; min-width:180px; border:1px solid var(--lab-line); border-radius:0; color:var(--lab-text); background:var(--lab-panel-2); }
+.public-agenda-frame { position:relative; }
+.public-agenda-prompt { position:absolute; inset:0; display:grid; place-items:center; background:color-mix(in srgb,var(--lab-panel) 90%,transparent); color:var(--lab-text); font-size:clamp(18px,3vw,28px); font-weight:700; border:1px solid var(--lab-line); text-align:center; padding:16px; }
+.public-class-featured { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+.public-class-featured h3 { width:100%; font-size:15px; margin:0; }
+.public-class-featured .lesson-plan-resource-tile { color:var(--lab-text); }
+.lab-public-tools { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:0 0 24px; }
+.lab-public-tools button { display:grid; gap:10px; padding:20px; text-align:left; background:var(--lab-glass); color:var(--lab-text); border:1px solid var(--lab-line); border-top:2px solid var(--lab-blue); border-radius:0; cursor:pointer; }
+.lab-public-tools strong { font-size:20px; }.lab-public-tools span { color:var(--lab-muted); font-size:13px; line-height:1.5; }
+body.guest-workspace #eagleLabView .lab-coursework,body.guest-workspace #eagleLabView .lab-report-placeholder { display:none; }
+body.guest-workspace #workspaceSwitchBtn,body.guest-workspace #fileBrowserTabPane,body.guest-workspace #saveDraftBtn { display:none !important; }
+body.guest-workspace #modeSelectorWrap { display:inline-flex !important; }
+body.eagle-lab-mode.lab-infra-fullscreen .lab-tabs { display:none; }
+body.eagle-lab-mode.lab-infra-fullscreen .lab-subnav { min-height:48px; padding-block:4px; }
+body.eagle-lab-mode.lab-infra-fullscreen #labPageScroll { overflow:hidden; display:flex; }
+body.eagle-lab-mode.lab-infra-fullscreen #labPanelInfra { display:flex; flex-direction:column; max-width:none; height:100%; min-height:0; padding:0; margin:0; }
+body.eagle-lab-mode.lab-infra-fullscreen #labPanelInfra .infra-library { flex:1; min-height:0; overflow:auto; padding:20px 24px; }
+body.eagle-lab-mode.lab-infra-fullscreen #wifiWorkspace { height:100%; min-height:0; flex:1; }
+@media(max-width:1100px) {
+  body:not(.external-tool-mode) #topbarPrimary { padding-inline:12px; gap:8px; }
+  body:not(.external-tool-mode) #topbarPrimary .brand { display:none !important; }
+  body:not(.external-tool-mode) #topbarPrimary .site-nav-link { padding-inline:8px; }
+}
+@media(max-width:760px) {
+  body:not(.wiki-mode):not(.eagle-lab-mode):not(.external-tool-mode) #topbarPrimary { flex-wrap:wrap; }
+  body:not(.wiki-mode):not(.eagle-lab-mode):not(.external-tool-mode) #topbarPrimary .topbar-primary-center { flex-basis:100%; order:3; }
+  body.wiki-mode .wiki-contents-control { padding-inline:10px; gap:8px; }
+  .wiki-context-tools { gap:6px; }
+  .wiki-context-tools .wiki-font-size-control > span { display:none; }
+  .wiki-context-tools #wikiBookmarksBtn { font-size:0; padding-inline:10px; }
+  .wiki-context-tools #wikiBookmarksBtn::before { content:'☆'; font-size:20px; }
+  .wiki-context-tools .wiki-top-search > span,.wiki-context-tools .wiki-top-search button { display:none; }
+  body.wiki-mode .wiki-contents-control #wikiNavBtn .wiki-nav-label { font-size:11px; }
+  body.wiki-mode .wiki-contents-control #wikiNavBtn { padding-inline:8px; }
+  .wiki-home .site-portals { display:flex; overflow-x:auto; scroll-snap-type:x proximity; padding-bottom:6px; }
+  .wiki-home .site-portals article { flex:0 0 250px; scroll-snap-align:start; }
+  .lab-public-tools { grid-template-columns:1fr; }
+  .public-agenda-controls label { flex:1; min-width:0; flex-wrap:wrap; }
+  .public-agenda-controls select { min-width:0; width:100%; }
+  body.eagle-lab-mode.lab-infra-fullscreen #labPanelInfra .infra-library { padding:14px; }
+}
+
+body.guest-workspace #classSelectorWrap { display:none !important; }
+.lab-class-picker:has(select[hidden]) { display:none; }
+.wiki-home .site-portals p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.lesson-plan-home-section .lesson-plan-frame-header { display:none; }

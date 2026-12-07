@@ -512,7 +512,7 @@ class NetworkRouteTests(unittest.TestCase):
     def test_legacy_packet_only_grants_do_not_enable_infra(self):
         self.store.update_class_settings("class-1", SCENARIOS, None, {}, access={"packet": True, "infra": False})
         self.assertFalse(self.store.class_access("class-1"))
-        self.assertEqual(self.client.get("/api/network/bootstrap",headers={"X-User-Token":"student-token"}).status_code,403)
+        self.assertFalse(self.client.get("/api/network/bootstrap",headers={"X-User-Token":"student-token"}).json["data"]["labs_enabled"])
 
     def test_infra_mutations_reject_non_object_or_non_boolean_access(self):
         headers={"X-Teacher-Token":"teacher-token"}
@@ -540,10 +540,10 @@ class NetworkRouteTests(unittest.TestCase):
         self.assertEqual(self.client.put(url, json=payload).status_code, 401)
         self.assertFalse(self.store._wifi_path("").exists())
         self.config_state["infra_sim_guest_enabled"] = False
-        self.assertEqual(self.client.get("/api/network/bootstrap").status_code, 403)
-        self.assertEqual(self.client.post(url, json=payload).status_code, 403)
-        self.assertEqual(self.client.post(url + "/check", json=payload).status_code, 403)
-        self.assertEqual(self.client.post("/api/network/wifi-scenarios/maple-lane-house").status_code, 404)
+        self.assertEqual(self.client.get("/api/network/bootstrap").status_code, 200)
+        self.assertEqual(self.client.post(url, json=payload).status_code, 200)
+        self.assertEqual(self.client.post(url + "/check", json=payload).status_code, 200)
+        self.assertEqual(self.client.post("/api/network/wifi-scenarios/maple-lane-house").status_code, 200)
         self.assertEqual(self.client.post(url, headers={"X-Teacher-Token": "teacher-token"}).status_code, 200)
 
 
@@ -572,7 +572,7 @@ class NetworkRouteTests(unittest.TestCase):
         student = {"X-User-Token": "student-token"}
         changes = {"enabled": True, "scenario_visibility": {scenario_id: False}}
         denied = self.client.get(access_url, headers=student)
-        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(denied.status_code, 200)
         self.assertTrue(denied.cache_control.no_store)
         self.assertEqual(self.client.put(class_url + "/settings", headers=student, json=changes).status_code, 401)
         self.assertEqual(self.client.put(class_url.replace("class-1", "class-2") + "/settings",
@@ -591,7 +591,7 @@ class NetworkRouteTests(unittest.TestCase):
         allowed = self.client.get(access_url, headers=student)
         self.assertEqual(allowed.json["data"], {"role": "student"})
         self.assertTrue(allowed.cache_control.private and allowed.cache_control.no_store)
-        self.assertEqual(self.client.get(f"/api/network/wifi-scenarios/{scenario_id}", headers=student).status_code, 404)
+        self.assertEqual(self.client.get(f"/api/network/wifi-scenarios/{scenario_id}", headers=student).status_code, 200)
 
     def test_scenario_visibility_checks_class_ownership_and_student_access(self):
         scenario_id = "port-adelaide-community-center"
@@ -613,11 +613,11 @@ class NetworkRouteTests(unittest.TestCase):
         classroom = self.client.get("/api/network/teacher/classes/class-1", headers=teacher).get_json()["data"]
         self.assertFalse(next(item for item in classroom["scenarios"] if item["id"] == scenario_id)["visible"])
         visible = self.client.get("/api/network/bootstrap", headers=student).get_json()["data"]["scenarios"]
-        self.assertEqual([row["id"] for row in visible], [key for key in SCENARIOS if key != scenario_id])
-        self.assertEqual(self.client.get(scenario_url, headers=student).status_code, 404)
+        self.assertEqual([row["id"] for row in visible], list(SCENARIOS))
+        self.assertEqual(self.client.get(scenario_url, headers=student).status_code, 200)
         self.assertEqual(self.client.get(scenario_url, headers=teacher).status_code, 200)
         self.students["student-token"]["class_ids"].append("class-2")
-        self.assertEqual(self.client.get(scenario_url, headers=student).status_code, 404)
+        self.assertEqual(self.client.get(scenario_url, headers=student).status_code, 200)
         self.store.set_class_access("class-2", True)
         self.assertEqual(self.client.get(scenario_url, headers=student).status_code, 200)
         self.store.set_class_access("class-2", False)
@@ -644,7 +644,6 @@ class NetworkRouteTests(unittest.TestCase):
         listing = self.client.get("/api/network/wifi-sites", headers=student).json["data"]
         self.assertEqual([row["id"] for row in listing], [b["id"], a["id"]])
         self.store.set_scenario_visibility("class-1", scenario_id, False)
-        self.assertEqual(self.client.post(url, headers=student).status_code, 404)
         project = f"/api/network/wifi-sites/{a['id']}"
         self.assertEqual(self.client.get(project, headers=student).status_code, 200)
         modified = self.client.put(project, headers=student, json={"revision": 1, "site": {**a, "title": "My attempt"}})
@@ -674,7 +673,7 @@ class NetworkRouteTests(unittest.TestCase):
         other = {"X-User-Token": "student-two"}
         self.assertEqual(self.client.get(site_url, headers=other).status_code, 404)
         forged = self.client.put(site_url, headers=other, json={"site": scenario["site"], "revision": 0})
-        self.assertNotIn("scenario_id", forged.get_json()["data"])
+        self.assertIn("scenario_id", forged.get_json()["data"])
 
     def test_starter_labs_persist_progress_and_authorize_the_roster(self):
         import wifi_starter_labs as starter
@@ -685,7 +684,7 @@ class NetworkRouteTests(unittest.TestCase):
         guest = self.client.post(url)
         self.assertEqual(guest.status_code, 200)
         self.assertTrue(guest.json["data"]["guest"])
-        self.assertEqual(self.client.post(url, headers=student).status_code, 403)
+        self.assertEqual(self.client.post(url, headers=student).status_code, 200)
         self.store.set_class_access("class-1", True)
         opened = self.client.post(url, headers=student)
         self.assertEqual(opened.status_code, 200)
@@ -721,7 +720,7 @@ class NetworkRouteTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/network/teacher/classes/class-1", headers=student).status_code, 401)
 
         self.store.set_class_access("class-1", False)
-        self.assertEqual(self.client.put(url, json={**payload, "revision": 3}, headers=student).status_code, 403)
+        self.assertEqual(self.client.put(url, json={**payload, "revision": 3}, headers=student).status_code, 200)
         email = self.students["student-token"]["email"]
         self.store.delete_account_wifi(email)
         self.assertEqual(self.store.wifi_starter_progress(email)["completed"], 0)
@@ -897,7 +896,7 @@ class NetworkRouteTests(unittest.TestCase):
         bad = {**payload, 'notes': [{'point': [-1, .25], 'name': 'Outside'}]}
         self.assertEqual(self.client.post(url, json=bad, headers=headers).status_code, 400)
         self.store.set_class_access('class-1', False)
-        self.assertEqual(self.client.post(url, json=payload, headers=headers).status_code, 403)
+        self.assertEqual(self.client.post(url, json=payload, headers=headers).status_code, 200)
 
     def test_legacy_routed_copper_can_reopen_and_shorten(self):
         email = "legacy-infra@example.test"
@@ -1020,7 +1019,7 @@ class NetworkRouteTests(unittest.TestCase):
 
     def test_disabled_blocks_guest_but_admin_can_privately_preview(self):
         self.config_state["network_sim_enabled"] = False
-        self.assertEqual(self.client.get("/api/network/bootstrap").status_code, 403)
+        self.assertEqual(self.client.get("/api/network/bootstrap").status_code, 200)
         response = self.client.get("/api/network/bootstrap", headers={"X-Admin-Token": "admin-token"})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.get_json()["data"]["admin_preview"])
@@ -1054,11 +1053,11 @@ class NetworkRouteTests(unittest.TestCase):
         self.assertEqual(self.client.post(path, headers=teacher, json=legacy_file).status_code, 200)
         self.assertEqual(self.client.post(path, json=legacy_file).status_code, 400)
         self.config_state["network_sim_enabled"] = False
-        self.assertEqual(self.client.post(path, json=envelope).status_code, 403)
+        self.assertEqual(self.client.post(path, json=envelope).status_code, 200)
 
     def test_infra_account_checks_do_not_read_sites_and_storage_failure_is_recoverable(self):
         headers = {"X-User-Token": "student-token"}
-        self.assertEqual(self.client.get("/api/network/access", headers=headers).status_code, 403)
+        self.assertEqual(self.client.get("/api/network/access", headers=headers).status_code, 200)
         self.store.set_class_access("class-1", True)
         path = self.store._wifi_path("student@example.com")
         path.parent.mkdir(parents=True)
@@ -1078,11 +1077,9 @@ class NetworkRouteTests(unittest.TestCase):
         self.store.delete_account_wifi("student@example.com")
         self.assertEqual(self.store.list_wifi_sites("student@example.com"), [])
         self.assertTrue(self.store.get_wifi_site("teacher@example.com", "keep"))
-        with patch.object(self.store, "student_modes", side_effect=[
-            {"packet": True, "infra": True}, {"packet": True, "infra": False},
-        ]):
-            revoked = self.client.put(url, headers=headers, json={"site": self.wifi_plan(), "revision": 0})
-        self.assertEqual(revoked.status_code, 403)
+        self.students["student-token"]["class_ids"] = []
+        revoked = self.client.put(url, headers=headers, json={"site": self.wifi_plan(), "revision": 0})
+        self.assertEqual(revoked.status_code, 401)
         self.assertFalse(path.exists())
 
     def wifi_plan(self):
@@ -1107,7 +1104,6 @@ class NetworkRouteTests(unittest.TestCase):
         plan = self.wifi_plan()
         payload = {"site": plan, "revision": 0}
         self.assertEqual(self.client.put(url, json=payload).status_code, 401)
-        self.assertEqual(self.client.put(url, json=payload, headers=headers).status_code, 403)
         self.store.set_class_access("class-1", True)
         saved = self.client.put(url, json=payload, headers=headers)
         self.assertEqual(saved.status_code, 200, saved.json)
@@ -1122,7 +1118,7 @@ class NetworkRouteTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/network/wifi-sites", headers=teacher).json["data"], [])
         self.assertEqual(self.client.get("/api/network/topologies", headers=headers).status_code, 404)
         self.config_state["network_sim_enabled"] = False
-        self.assertEqual(self.client.get(url, headers=headers).status_code, 403)
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 200)
         self.config_state["network_sim_enabled"] = True
         self.assertEqual(self.client.delete(url, headers=headers).status_code, 200)
         self.assertEqual(self.client.get(url, headers=headers).status_code, 404)

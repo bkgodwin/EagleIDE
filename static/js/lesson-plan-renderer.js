@@ -331,10 +331,21 @@
   }
   async function openPublicFile(button) {
     const session=publicSession();
-    if(!session) {tooltip(button,'Sign in to open this file in the IDE.');return;}
     const host=button.closest('[data-agenda-class]'), share=decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
     button.disabled=true;
     try {
+      let guest=!session;
+      if(session?.role==='student'){
+        const permission=await fetch('/api/eagle-lab/access',{headers:session.headers,cache:'no-store',signal:AbortSignal.timeout(8000)}).then(r=>r.json());
+        guest=permission.data?.guest_workspace===true;
+      }
+      if(guest){
+        const response=await fetch(`/api/lesson-plans/classes/${encodeURIComponent(host.dataset.agendaClass)}/${encodeURIComponent(host.dataset.agendaWeek)}/files/${encodeURIComponent(button.dataset.assetId)}`,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+        const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||'Could not open the example.');
+        const ext=data.name.split('.').pop().toLowerCase();
+        window.name='eagle-public-source:'+JSON.stringify({code:data.source,fileName:data.name,language:{py:'python',js:'javascript',html:'html',css:'css'}[ext]||'python',source:'public-agenda'});
+        location.assign('/ide');return;
+      }
       const response=await fetch(`/api/classes/${encodeURIComponent(host.dataset.agendaClass)}/lesson-plans/${encodeURIComponent(host.dataset.agendaWeek)}/files/${encodeURIComponent(button.dataset.assetId)}/open?share=${encodeURIComponent(share)}`,{method:'POST',headers:session.headers,signal:AbortSignal.timeout(30000)});
       const data=await response.json().catch(()=>({}));
       if(!response.ok || !data.ok) {tooltip(button,response.status===401 || response.status===404 ? 'Sign in to open this file in the IDE.' : data.error || 'Could not open this file.');return;}

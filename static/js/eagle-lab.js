@@ -67,7 +67,7 @@
   }
   function classes() {
     const ctx=context();
-    if (ctx.TEACHER_TOKEN&&!ctx.currentTeacher?.is_coteacher) return ctx.teacherClasses || [];
+    if (ctx.TEACHER_TOKEN&&!ctx.currentTeacher?.is_coteacher) return ctx.teacherClasses?.length?ctx.teacherClasses:state.infraClasses||[];
     if (ctx.USER_TOKEN||ctx.currentTeacher?.is_coteacher) {const allowed=window.EagleLabAccess?.get?.();return (ctx.studentClasses?.length?ctx.studentClasses:ctx.teacherClasses||[]).filter(item=>!allowed || allowed.class_ids.includes(item.id));}
     return [];
   }
@@ -97,19 +97,16 @@
     $('ideViewBtn')?.setAttribute('aria-current','false');
     if(push && location.pathname!=='/lab') history.pushState({eagleView:'eagle-lab'},'', '/lab');
   }
-  async function show({push=true,tab}={}) {
+  async function show({push=true,tab,classId}={}) {
     if(window.ExternalTools?.active?.() && !window.ExternalTools.leave()) return;
     showMode({push});
-    state.classId=populateClassSelect($('eagleLabClassSelect'),state.classId||preferredClassId());
+    state.classId=populateClassSelect($('eagleLabClassSelect'),classId||state.classId||preferredClassId());
     const access=await window.EagleLabAccess?.refresh?.();
     if($('labTabInfra'))$('labTabInfra').hidden=!access?.infra_available;
-    const visitor=!sessionKey()||!!context().WIKI_MANAGER_TOKEN;
-    ['labTabReports','eagleLabDiagramBtn','eagleLabManualBtn'].forEach(id=>{if($(id))$(id).hidden=visitor;});
+    const visitor=access?.guest_workspace??context().guestWorkspace;
+    if($('labTabReports'))$('labTabReports').firstChild.textContent=visitor?'Overview':'Lab reports';
+    ['labTabReports','eagleLabDiagramBtn','eagleLabManualBtn'].forEach(id=>{if($(id))$(id).hidden=false;});
     if(tab==='infra'&&access?.infra_available)state.tab='infra';
-    if(visitor){
-      state.tab='infra';
-      if(!access?.infra_available){$('networkHubTools').hidden=true;$('networkLoading').hidden=false;$('networkLoading').textContent='Infra Sim is not enabled for this account.';}
-    }
     paintTabs();await Promise.all([loadLab(),selectTab(tab||state.tab)]);
   }
   function paintTabs() {
@@ -124,7 +121,7 @@
     if(!button||button.hidden)return;
     if(state.tab!==tab){state.scrolls??={};state.scrolls[state.tab]=$('labPageScroll')?.scrollTop||0;}
     if(state.tab==='infra'&&tab!=='infra')window.EagleInfra?.suspend();
-    state.tab=tab;paintTabs();
+    state.tab=tab;document.body.classList.toggle('lab-infra-fullscreen',tab==='infra');paintTabs();
     if(location.pathname==='/lab'){
       const url=new URL(location.href);
       if(tab==='infra')url.searchParams.set('tab','infra');else url.searchParams.delete('tab');
@@ -760,6 +757,7 @@
       selectTab(tabs[next].dataset.labTab,{focus:true});
     });
     document.querySelector('[data-lab-home]')?.addEventListener('click',event=>{event.preventDefault();selectTab('reports');$('labPageScroll').scrollTop=0;});
+    document.querySelectorAll('[data-lab-open]').forEach(button=>button.addEventListener('click',()=>selectTab(button.dataset.labOpen)));
     $('labReportSearch')?.addEventListener('input',event=>{state.reportSearch=event.target.value;renderReports();});
     $('labReportsRefresh')?.addEventListener('click',()=>loadReports());
     window.addEventListener('eagle-context-updated',()=>{
@@ -808,7 +806,7 @@
     [$('wikiViewBtn'),$('ideViewBtn'),$('eagleLabViewBtn')].forEach(button=>button?.addEventListener('click',()=>closeWorkspace()));
     window.addEventListener('popstate',()=>{closeWorkspace();state.report?.close?.();window.LabManual?.close();});
     window.addEventListener('beforeunload',event=>{if(state.report?.dirty?.()){event.preventDefault();event.returnValue='';}});
-    $('eagleLabManualCard')?.addEventListener('click',openManual);$('eagleLabViewBtn')?.addEventListener('click',()=>show());$('eagleLabClassSelect')?.addEventListener('change',async event=>{const previous=state.classId;if(state.report&&!await state.report.close()){event.target.value=previous;return;}await closeWorkspace();state.classId=event.target.value;state.bootstrap=null;state.assignments=[];renderReports();$('eagleLabServerGrid')?.replaceChildren();if($('labTabDataCenter'))$('labTabDataCenter').hidden=true;loadLab();});$('eagleLabSearch')?.addEventListener('input',event=>{state.search=event.target.value;renderServers();});$('eagleLabRefreshBtn')?.addEventListener('click',()=>refreshServerStatus());$('eagleLabServerGrid')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-server]');if(card)openServer(card.dataset.labServer);});$('eagleLabReportList')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-report]');if(card)openReportById(card.dataset.labReport,state.assignments.find(item=>item.id===card.dataset.labReport));});
+    $('eagleLabManualCard')?.addEventListener('click',openManual);$('eagleLabViewBtn')?.addEventListener('click',()=>show({tab:'reports'}));$('eagleLabClassSelect')?.addEventListener('change',async event=>{const previous=state.classId;if(window.WifiSite?.canResume()){if(!await window.WifiSite.leave()){event.target.value=previous;return;}if($('networkLibrary'))$('networkLibrary').hidden=false;}if(state.report&&!await state.report.close()){event.target.value=previous;return;}await closeWorkspace();state.classId=event.target.value;state.bootstrap=null;state.assignments=[];renderReports();$('eagleLabServerGrid')?.replaceChildren();if($('labTabDataCenter'))$('labTabDataCenter').hidden=true;loadLab();if(state.tab==='infra')window.EagleInfra?.show({force:true});});$('eagleLabSearch')?.addEventListener('input',event=>{state.search=event.target.value;renderServers();});$('eagleLabRefreshBtn')?.addEventListener('click',()=>refreshServerStatus());$('eagleLabServerGrid')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-server]');if(card)openServer(card.dataset.labServer);});$('eagleLabReportList')?.addEventListener('click',event=>{const card=event.target.closest('[data-lab-report]');if(card)openReportById(card.dataset.labReport,state.assignments.find(item=>item.id===card.dataset.labReport));});
     $('eagleLabServerForm')?.addEventListener('submit',saveAdminServer);$('eagleLabServerEnrollBtn')?.addEventListener('click',()=>openAdminEditor());
     $('eagleLabServerCancelBtn')?.addEventListener('click',closeAdminEditor);$('eagleLabServerDialogClose')?.addEventListener('click',closeAdminEditor);
     $('eagleLabServerDialog')?.addEventListener('cancel',event=>{event.preventDefault();closeAdminEditor();});
@@ -826,5 +824,5 @@
     [$('wikiViewBtn'),$('ideViewBtn')].forEach(button=>button?.addEventListener('click',()=>state.report?.save?.()));window.addEventListener('eagle-context-updated',()=>{refreshAvailability();const ctx=context(),scope=JSON.stringify([sessionKey(),ctx.currentStudentClassId,ctx.currentTeacherClassId]);if(document.body.classList.contains('eagle-lab-mode')&&state.contextScope!==scope){state.contextScope=scope;state.classId=populateClassSelect($('eagleLabClassSelect'),preferredClassId());loadLab();}});window.addEventListener('pagehide',()=>state.report?.save?.());
   }
   function initialize(){if(state.initialized)return;state.initialized=true;state.uiSession=sessionKey();attach();refreshAvailability();}
-  window.EagleLab={api,diagramContext:()=>({classId:state.classId,codeOnly:!!state.bootstrap?.diagram_code_only}),show,selectTab,applyConfig,refreshAvailability,openTeacherPanel,openReportById,loadAdmin,getState:()=>state};initialize();
+  window.EagleLab={api,classId:()=>state.classId,setInfraClasses:list=>{state.infraClasses=list;if(!context().teacherClasses?.length)state.classId=populateClassSelect($('eagleLabClassSelect'),state.classId);},diagramContext:()=>({classId:state.classId,codeOnly:!!state.bootstrap?.diagram_code_only}),show,selectTab,applyConfig,refreshAvailability,openTeacherPanel,openReportById,loadAdmin,getState:()=>state};initialize();
 })();

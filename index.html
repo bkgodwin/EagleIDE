@@ -56,8 +56,18 @@
   <header class="topbar topbar-primary" id="topbarPrimary">
     <div class="topbar-primary-left">
       <div class="brand"><div>EagleIDE</div></div>
-      <button class="btn btn--ghost wiki-nav-btn" id="wikiNavBtn" type="button" aria-expanded="true" aria-controls="wikiNavDrawer" title="Hide wiki contents"><span aria-hidden="true">☰</span><span class="wiki-nav-label">Hide Contents</span></button>
-    </div>
+
+      <nav class="site-primary-nav" aria-label="Primary navigation">
+
+
+        <button class="site-nav-link site-nav-link--return ide-only" id="wikiReturnBtn" type="button" hidden>← Return to Wiki</button>
+        <button class="site-nav-link site-nav-link--wiki ide-only" id="wikiViewBtn" type="button">The Wiki</button>
+
+        <button class="site-nav-link site-nav-link--ide" id="ideViewBtn" type="button">The IDE</button>
+        <button class="site-nav-link site-nav-link--lab" id="eagleLabViewBtn" type="button" hidden><span aria-hidden="true">▦</span> The Lab</button>
+
+
+      </nav>    </div>
     <div class="external-tool-toolbar" aria-label="Application controls">
       <strong id="externalToolTitle">External tool</strong>
       <span id="externalToolSaveState" class="external-tool-save-state" role="status"></span>
@@ -76,20 +86,7 @@
       <button type="button" class="btn secondary" id="externalToolClose" title="Close application and return home">Close</button>
     </div>
     <div class="topbar-primary-center">
-      <nav class="site-primary-nav" aria-label="Primary navigation">
 
-        <div class="wiki-top-search" role="search">
-          <span aria-hidden="true">⌕</span>
-          <input id="wikiSearchInput" type="search" placeholder="Search the wiki" autocomplete="off" spellcheck="false" aria-label="Search the wiki" aria-controls="wikiSearchResults" />
-          <button id="wikiSearchSubmitBtn" type="button">Search</button>
-        </div>
-        <button class="site-nav-link site-nav-link--return ide-only" id="wikiReturnBtn" type="button" hidden>← Return to Wiki</button>
-        <button class="site-nav-link site-nav-link--wiki ide-only" id="wikiViewBtn" type="button">Wiki</button>
-
-        <button class="site-nav-link site-nav-link--lab" id="eagleLabViewBtn" type="button" hidden><span aria-hidden="true">▦</span> The Lab</button>
-        <button class="site-nav-link site-nav-link--ide" id="ideViewBtn" type="button">Open IDE</button>
-        <button class="site-nav-link" id="wikiBookmarksBtn" type="button" aria-expanded="false" aria-controls="wikiBookmarksPanel">Bookmarks</button>
-      </nav>
       <div class="ide-topbar-tools ide-only" id="ideTopbarTools" aria-label="IDE tools">
         <div class="control-group" id="modeSelectorWrap">
           <label class="control-label" for="languageSelector">Lang</label>
@@ -121,15 +118,9 @@
       </div>
     </div>
     <div class="topbar-primary-actions">
-      <label class="wiki-font-size-control" for="wikiFontSizeSelect">
-        <span>Text size</span>
-        <select id="wikiFontSizeSelect" aria-label="Wiki article text size">
-          <option value="14">Small</option>
-          <option value="16" selected>Default</option>
-          <option value="18">Large</option>
-          <option value="28">Extra large</option>
-        </select>
-      </label>
+
+
+
       <button class="btn exception-help-btn ide-only" id="exceptionHelpBtn" title="Troubleshooting Assistant" aria-label="Open troubleshooting assistant">🛠️ Help</button>
       <span class="file-chip ide-only" id="activeFileChip"><span id="activeFileName"></span></span>
       <div class="group-member-icons ide-only" id="groupMemberIcons" aria-label="Group members" hidden></div>
@@ -186,6 +177,19 @@
     <div id="submissionHistoryStatus" class="submission-history-status" hidden><span role="status"></span><button type="button" class="btn secondary" hidden>Retry history</button></div>
     <section id="submissionDevelopmentPanel" class="submission-development-panel" aria-label="Submission edit history" hidden></section>
   </section>
+<div class="wiki-contents-control">      <button class="btn btn--ghost wiki-nav-btn" id="wikiNavBtn" type="button" aria-expanded="true" aria-controls="wikiNavDrawer" title="Hide wiki contents"><span aria-hidden="true">☰</span><span class="wiki-nav-label">Hide Contents</span></button><div class="wiki-context-tools">        <div class="wiki-top-search" role="search">
+          <span aria-hidden="true">⌕</span>
+          <input id="wikiSearchInput" type="search" placeholder="Search the wiki" autocomplete="off" spellcheck="false" aria-label="Search the wiki" aria-controls="wikiSearchResults" />
+          <button id="wikiSearchSubmitBtn" type="button">Search</button>
+        </div>      <label class="wiki-font-size-control" for="wikiFontSizeSelect">
+        <span>Text size</span>
+        <select id="wikiFontSizeSelect" aria-label="Wiki article text size">
+          <option value="14">Small</option>
+          <option value="16" selected>Default</option>
+          <option value="18">Large</option>
+          <option value="28">Extra large</option>
+        </select>
+      </label>        <button class="site-nav-link" id="wikiBookmarksBtn" type="button" aria-expanded="false" aria-controls="wikiBookmarksPanel">Bookmarks</button></div></div>
   <main class="wiki-view" id="wikiView" aria-label="EagleIDE coding wiki">
     <button class="wiki-drawer-scrim" id="wikiDrawerScrim" type="button" aria-label="Close topic navigation"></button>
     <aside class="wiki-nav-drawer glass-surface" id="wikiNavDrawer" aria-label="Wiki topic navigation">
@@ -206,18 +210,12 @@
     <section class="wiki-reader-shell" id="wikiReaderShell">
       <div class="wiki-status" id="wikiStatus" role="status" aria-live="polite"></div>
       <section class="wiki-home" id="wikiHomePanel">
-        <div class="wiki-hero glass-surface">
-          <div>
-            <span class="wiki-eyebrow">EagleIDE Coding Wiki</span>
-            <h1 id="wikiHomeTitle">Learn it. Try it. Build it.</h1>
-            <p id="wikiHomeSubtitle">Browse classroom-ready programming topics, open examples directly in the IDE, and keep important lessons close at hand.</p>
-          </div>
-          <div class="wiki-hero-actions">
-            <button class="btn run wiki-hero-ide-btn" id="wikiHeroIdeBtn" type="button">Open the IDE</button>
-
-            <span id="externalToolButtons" class="external-tool-buttons"></span>
-          </div>
-        </div>
+        <section class="site-portals" aria-label="Explore EagleIDE">
+          <article><span class="site-portal-index" id="wikiHomeTitle">01 / KNOWLEDGE</span><h1>The Wiki</h1><p id="wikiHomeSubtitle">Explore programming guides, technical references, and interactive learning tools.</p><button type="button" class="btn secondary" id="wikiHeroWikiBtn">Browse the Wiki <span aria-hidden="true">↗</span></button></article>
+          <article><span class="site-portal-index">02 / CODE</span><h2>The IDE</h2><p>Write and run Python, JavaScript, HTML, and CSS in your browser.</p><button class="btn secondary" id="wikiHeroIdeBtn" type="button">Open the IDE <span aria-hidden="true">↗</span></button></article>
+          <article><span class="site-portal-index">03 / EXPERIMENT</span><h2>The Lab</h2><p>Simulate circuits and networks, build programs visually, and complete hands-on labs.</p><button class="btn secondary" id="wikiHeroLabBtn" type="button">Enter the Lab <span aria-hidden="true">↗</span></button></article>
+        </section>
+        <span id="externalToolButtons" class="external-tool-buttons"></span>
 
         <div class="wiki-class-context" id="wikiClassContext" hidden>
           <label for="wikiClassSelector">Class view</label>
@@ -225,6 +223,7 @@
         </div>
 
         <section class="wiki-home-section lesson-plan-home-section" id="studentLessonPlanSection" hidden>
+          <div id="publicAgendaControls" class="public-agenda-controls" hidden><label>Teacher<select id="publicAgendaTeacher"><option value="">Select a teacher</option></select></label><label>Class<select id="publicAgendaClass" disabled><option value="">Select a class</option></select></label></div>
           <div class="wiki-section-heading lesson-plan-home-heading">
             <div><span class="wiki-eyebrow">This week in class</span><h2 id="studentLessonPlanHeading">Weekly Lesson Plan</h2></div>
             <nav class="lesson-plan-week-nav" aria-label="Lesson plan weeks">
@@ -234,7 +233,8 @@
             </nav>
           </div>
           <div id="studentLessonPlanStatus" class="lesson-plan-status" role="status" aria-live="polite"></div>
-          <div id="studentLessonPlanHost"></div>
+          <div class="public-agenda-frame"><div id="studentLessonPlanHost"></div><div id="publicAgendaPrompt" class="public-agenda-prompt" hidden>First, select a teacher</div></div>
+          <section id="publicClassFeatured" class="public-class-featured" hidden aria-label="Featured class wiki content"></section>
         </section>
 
         <section class="wiki-home-section" id="wikiFeaturedSection" hidden>
@@ -363,6 +363,7 @@
           <div class="lab-hero-copy"><span class="lab-kicker">EXPLORE. BUILD. UNDERSTAND.</span><h1 class="eagle-lab-name">The Lab<span aria-hidden="true">.</span></h1><p>Run Linux and virtualization labs, model networks and electrical circuits, and build Python programs. Record results in lab reports and manage assigned Proxmox VE servers.</p></div>
           <div class="lab-hero-art" aria-hidden="true"><div class="lab-orbit"></div><div class="lab-art-tile lab-art-code">&lt;/&gt;</div><div class="lab-art-tile lab-art-nodes">○<span>──</span>□</div><div class="lab-art-tile lab-art-report">≡<span>✓</span></div><span class="lab-art-caption">Welcome to the lab</span></div>
         </header>
+        <section class="lab-public-tools" aria-label="Public Lab tools"><button type="button" data-lab-open="infra"><strong>Infra Sim</strong><span>Design networks, practice cabling, and explore Wi-Fi coverage.</span></button><button type="button" data-lab-open="simulator"><strong>Simulator</strong><span>Build circuits, diagrams, and Python programs.</span></button><button type="button" data-lab-open="manual"><strong>Lab Manual</strong><span>Find technical references and lab procedures.</span></button></section>
         <section class="lab-coursework" aria-labelledby="eagleLabReportsHeading">
           <div class="lab-panel-heading"><div><span class="lab-kicker">YOUR COURSEWORK</span><h2 id="eagleLabReportsHeading">Lab reports</h2></div><div class="lab-report-tools"><label class="lab-filter"><span class="sr-only">Search lab reports</span><span aria-hidden="true">⌕</span><input id="labReportSearch" type="search" placeholder="Find a report" autocomplete="off"></label><button class="btn secondary lab-icon-button" id="labReportsRefresh" type="button" aria-label="Refresh lab reports">↻</button></div></div>
           <p id="labReportsStatus" class="lab-inline-status" role="status"></p>
@@ -410,9 +411,7 @@
             <details class="network-hub-group network-hub-folder" id="wifiLabsFolder" open hidden>
               <summary>Labs <span id="wifiLabsCount"></span></summary>
               <p class="network-hub-empty" id="wifiLabsIntro">Build complete networks after Starter Labs. Scores are 70% network objectives and 30% conceptual questions.</p>
-              <label class="wifi-labs-class" id="wifiLabsClassField" hidden>Student access for class
-                <select id="wifiLabsClass" aria-describedby="wifiLabsIntro"></select>
-              </label>
+
               <ul class="network-hub-list" id="wifiLabsList"></ul>
               <p class="network-hub-empty" id="wifiLabsEmpty">Your teacher has not assigned a lab yet.</p>
             </details>
@@ -1332,9 +1331,9 @@
 <header class="lab-settings-heading"><div><span class="lab-kicker">PHYSICAL NETWORKS</span><h3 id="labInfraSettingsTitle">Infra Sim</h3><p>Assign network design labs and choose the scenarios students can open.</p></div><button class="btn secondary" id="labInfraPreview" type="button">Open Infra Sim</button></header>
 <p id="labInfraStatus" role="status" aria-live="polite"></p>
 <fieldset id="labInfraRules" disabled>
-<label class="admin-setting-toggle"><input type="checkbox" id="labInfraEnabled"><span><strong>Enable Infra Sim for this class</strong><small>Personal sites, Starter Labs, and assigned labs. Independent of Data Center access.</small></span></label>
+<label class="admin-setting-toggle"><input type="checkbox" id="labInfraEnabled"><span><strong>Enable assessed Infra Sim Labs for this class</strong><small>Choose individual labs below. Public Starter Labs, scenarios, and the example remain available to everyone.</small></span></label>
 <details class="lab-settings-disclosure"><summary>Scenario library <span id="labInfraScenarioCount"></span></summary>
-<div class="infra-actions"><button class="btn secondary" type="button" data-infra-scenarios="all">Select all</button><button class="btn secondary" type="button" data-infra-scenarios="none">Clear all</button></div><div id="labInfraScenarios" class="lab-settings-scenarios"></div></details>
+<div class="infra-actions"><p>These scenarios are public learning tools. Class restrictions apply to assessed labs below.</p></div><div id="labInfraScenarios" class="lab-settings-scenarios"></div></details>
 <div class="infra-actions"><button class="btn run" id="labInfraSave" type="button">Save Infra Sim access</button><button class="btn secondary" id="labInfraDiscard" type="button">Discard access changes</button></div>
 </fieldset>
 <details class="lab-settings-disclosure" id="labInfraAssignments"><summary>Guided lab assignments</summary><p>Each lab saves independently. Set allowed submissions to 0 for unlimited attempts.</p><div id="networkTeacherInfraLabList"></div></details>
@@ -2181,8 +2180,7 @@
           <section class="admin-settings-pane" data-admin-settings-pane="eagle-lab">
             <div class="admin-settings-pane-heading"><span class="admin-management-kicker">Local infrastructure</span><h4>The Lab</h4><p>Enroll private-network Proxmox VE servers and let class owners choose student access.</p></div>
             <label class="admin-setting-toggle"><input type="checkbox" id="eagleLabEnabledModal"><span><strong>Enable Data Center</strong><small>Students still require access from one of their classes. Existing lab data is retained when disabled.</small></span></label>
-                        <label class="admin-setting-toggle"><input type="checkbox" id="infraSimEnabledModal"><span><strong>Enable Infra Sim</strong><small>Students also need Infra Sim access in a class.</small></span></label>
-            <label class="admin-setting-toggle"><input type="checkbox" id="infraSimGuestEnabledModal"><span><strong>Allow guests in Infra Sim</strong><small>Guests can open Starter Labs and scenarios and download project files. Guest progress ends when they leave.</small></span></label>
+                        <label class="admin-setting-toggle"><input type="checkbox" id="infraSimEnabledModal"><span><strong>Enable assessed Infra Sim Labs</strong><small>Teachers choose class access and individual labs. Starter Labs, scenarios, and the example remain public.</small></span></label>
 <button type="button" class="btn secondary" id="settingsOpenInfraBtn">Preview Infra Sim</button>
 <div class="eagle-lab-admin-heading"><div><strong>Enrolled servers</strong><p>Move servers up or down, or choose a position. Students see their assigned servers in this order.</p></div><button class="btn run" type="button" id="eagleLabServerEnrollBtn">Enroll server</button></div>
             <div id="eagleLabAdminStatus" role="status"></div>
@@ -2401,6 +2399,7 @@
   <script src="/static/js/lesson-plan-renderer.js?v=20261021-security-1"></script>
   <script src="/static/js/wiki-reader.js?v=20261109-history"></script>
   <script src="/static/js/external-tools.js?v=20261022-wiki-manager-1"></script>
+  <script src="/static/js/public-lessons.js?v=20261207-public"></script>
   <script src="/static/js/lesson-plans.js?v=20261021-security-1"></script>
   <script src="/static/js/wiki-admin.js?v=20261109-history"></script>
   <script src="/static/js/classroom-signals.js?v=20260918-10"></script>

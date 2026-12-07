@@ -116,10 +116,13 @@ class CsvUpgradeTests(unittest.TestCase):
         patcher.start(); self.addCleanup(patcher.stop)
         users_patch = patch.object(eagle, 'USERS_FILE', self.root / 'users.json')
         users_patch.start(); self.addCleanup(users_patch.stop)
-        eagle._save_users({'users': [{'email': 'csv@school.test', 'role': 'student'}]})
+        eagle._save_users({'users': [{'email': 'csv@school.test', 'role': 'student', 'class_ids':['workspace-fixture']}]})
         self.token = 'csv-upgrade-token'
-        eagle._student_tokens[self.token] = {'email': 'csv@school.test', 'role': 'student'}
+        eagle._student_tokens[self.token] = {'email': 'csv@school.test', 'role': 'student', 'class_ids':['workspace-fixture']}
         self.addCleanup(eagle._student_tokens.pop, self.token, None)
+        class_patch = patch.object(eagle, "CLASSES_FILE", self.root / "workspace-classes.json")
+        class_patch.start(); self.addCleanup(class_patch.stop)
+        eagle._save_classes({"classes": [{"id": "workspace-fixture", "name": "Workspace fixture", "teacher_email": "teacher@example.test", "students": [], "settings": {}}]})
         self.headers = {'X-User-Token': self.token}
         self.workspace = eagle._get_user_dir('csv@school.test')
         self.workspace.mkdir(parents=True)

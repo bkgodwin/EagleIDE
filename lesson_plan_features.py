@@ -692,4 +692,9 @@ def register(
         plan_source_class=plan_source_class, require_teacher=require_teacher,
         require_user=require_user, find_user=find_user, get_user_class_ids=get_user_class_ids,
         find_class=find_class, get_print_export=get_print_export, eagle=eagle)
+    from public_lessons import register as register_public_lessons
+    register_public_lessons(app, store=store, assets=assets, response_payload=response_payload,
+        find_class=find_class, find_user=find_user,
+        list_classes=lambda: eagle._load_classes().get('classes', []) if eagle else [],
+        plan_source_class=plan_source_class, wiki_store=wiki_store)
     return store

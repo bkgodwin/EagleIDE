@@ -17,9 +17,6 @@
       identity = token; generation++; pending = null; lastCheck = 0;
       access = {available:false, class_ids:[], role:'guest'}; paint();
     }
-    if(config && !ctx.ADMIN_TOKEN && !config.eagle_lab_enabled && !(config.infra_sim_enabled ?? config.network_sim_enabled)) {
-      access={available:false,class_ids:[],role:token?'student':'guest'};paint();return access;
-    }
     if (pending) return pending;
     if (!force && Date.now() - lastCheck < 15000) { paint(); return access; }
     const version = generation;
