@@ -23,6 +23,9 @@
   const ElectricalArt =
     root.LabDiagramElectricalArt ||
     (typeof module === 'object' && module.exports ? require('./diagram-electrical-art.js') : null);
+  const ElectricalRouting =
+    root.LabDiagramElectricalRouting ||
+    (typeof module === 'object' && module.exports ? require('./diagram-electrical-routing.js') : null);
   const Rack =
     root.LabDiagramRack ||
     (typeof module === 'object' && module.exports ? require('./diagram-rack.js') : null);
@@ -52,7 +55,7 @@
   const ready = () =>
     catalog
       ? Promise.resolve(catalog)
-      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-electrical-circuits', {
+      : (pending ||= fetch('/static/diagram-catalog.json?v=20261206-electrical-refinement', {
           signal: AbortSignal.timeout(15000)
         })
           .then((r) => {
@@ -236,7 +239,7 @@
       const s = size(n);
       include(n.x, n.y);
       include(n.x + s.w, n.y + s.h + (isProgram(n) ? 6 : 0));
-      if (catalog[n.kind].rackSize && n.parent) continue;
+      if ((catalog[n.kind].rackSize && n.parent) || Electrical.breaker(n)) continue;
       if (n.kind === 'fence') include(n.x, n.y - 15);
       const l = labelLayout(n),
         r = ((n.labelRotation || 0) * Math.PI) / 180,
@@ -257,8 +260,9 @@
       }
     }
     for (const w of visibleWires(doc)) {
-      for (const p of displayRoute(doc, w)) include(p.x, p.y);
-      for (const tag of powerTags(doc, w, displayRoute(doc, w))) {
+      const points = displayRoute(doc, w);
+      for (const p of points) include(p.x, p.y);
+      for (const tag of powerTags(doc, w, points)) {
         include(tag.x - tag.width / 2 - 4, tag.y - 10);
         include(tag.x + tag.width / 2 + 4, tag.y + 5);
       }
@@ -497,8 +501,9 @@
           const n = doc.nodes.find((n) => n.id === e.node),
             p = ports(n).find((p) => p.id === e.port),
             key = e.node + ':' + e.port;
-          if (p.media !== 'signal' && used.has(key)) throw Error('Physical connector already has a cable');
-          if (p.media !== 'signal') used.add(key);
+          if (p.media !== 'signal' && !Electrical.canBranch(p) && used.has(key))
+            throw Error('Physical connector already has a cable');
+          if (p.media !== 'signal' && !Electrical.canBranch(p)) used.add(key);
         }
     }
     if (doc.nodes.some((n) => Math.abs(n.x) > COORD_LIMIT || Math.abs(n.y) > COORD_LIMIT))
@@ -515,13 +520,19 @@
       if (
         parent.kind === 'us_panel' &&
         Electrical.breaker(n) &&
-        x + s.w / 2 > parent.x + 70 &&
-        x + s.w / 2 < parent.x + 290 &&
-        y + s.h / 2 > parent.y + 125 &&
-        y + s.h / 2 < parent.y + 400
+        x + s.w / 2 > parent.x + catalog.us_panel.breakerX - 30 &&
+        x + s.w / 2 < parent.x + catalog.us_panel.breakerX + catalog.us_panel.breakerColumn * 2 &&
+        y + s.h / 2 > parent.y + catalog.us_panel.breakerY - 20 &&
+        y + s.h / 2 < parent.y + catalog.us_panel.breakerY + catalog.us_panel.breakerPitch * 6
       ) {
-        const row = Math.max(0, Math.min(6 - catalog[n.kind].poles, Math.round((y - parent.y - 140) / 42))),
-          side = x + s.w / 2 > parent.x + 180 ? 1 : 0,
+        const row = Math.max(
+            0,
+            Math.min(
+              6 - catalog[n.kind].poles,
+              Math.round((y - parent.y - catalog.us_panel.breakerY) / catalog.us_panel.breakerPitch)
+            )
+          ),
+          side = x + s.w / 2 > parent.x + catalog.us_panel.w / 2 ? 1 : 0,
           position = row * 2 + side + 1;
         const wanted = new Set(Array.from({ length: catalog[n.kind].poles }, (_, i) => position + i * 2));
         if (
@@ -686,6 +697,7 @@
         if (!p) throw Error('Choose a connector');
         if (
           p.media !== 'signal' &&
+          !Electrical.canBranch(p) &&
           doc.wires.some((w) => [w.from, w.to].some((v) => v.node === e.node && v.port === e.port))
         )
           throw Error('This physical connector already has a cable');
@@ -749,13 +761,28 @@
   function route(doc, w) {
     const a = point(doc, w.from),
       b = point(doc, w.to);
-    if (!w.bends.length && Electrical.cable(doc, w, catalog) === 'conductor') {
-      const nodes = [w.from, w.to].map((e) => doc.nodes.find((n) => n.id === e.node));
-      if (nodes.every(Boolean) && (nodes[0].parent || nodes[0].id) === (nodes[1].parent || nodes[1].id)) {
-        const y = (a.y + b.y) / 2;
-        return [a, { x: a.x, y }, { x: b.x, y }, b];
-      }
-    }
+    const electrical = ElectricalRouting.route(doc, w, {
+      point,
+      ports,
+      catalog: () => catalog,
+      type: (d, v) => Electrical.cable(d, v, catalog),
+      external: (a, b, excluded) =>
+        Routing.route(
+          { nodes: doc.nodes.filter((n) => !excluded.has(n.id) && !excluded.has(n.parent)) },
+          { from: a, to: b, bends: [] },
+          {
+            point,
+            ports,
+            size: (n) => {
+              const s = size(n);
+              return Electrical.kind(n) ? { ...s, h: s.h + 40 } : s;
+            },
+            catalog: () => catalog
+          },
+          [a, a, { x: b.x, y: a.y }, b, b]
+        )
+    });
+    if (electrical) return electrical;
     function direction(e) {
       if (!e.node) return null;
       const n = doc.nodes.find((n) => n.id === e.node),
@@ -841,7 +868,14 @@
     `<text x="${x}" y="${y}" fill="${fill}" font-family="Arial,sans-serif" font-size="${fontSize}" text-anchor="${anchor}" pointer-events="none">${esc(value)}</text>`;
   const screw = (x, y, r = 3) =>
     circle(x, y, r, '#c3cbd1', '#566471') + line(x - r * 0.6, y, x + r * 0.6, y, '#43505d', 0.8);
-  const wireAPI = () => ({ point, ports, size, catalog: () => catalog, route });
+  const wireAPI = () => ({
+    point,
+    ports,
+    size,
+    catalog: () => catalog,
+    route,
+    unbundled: (doc, w) => ['conductor', 'romex'].includes(Electrical.cable(doc, w, catalog))
+  });
   const displayRoute = (doc, w) => WireView.direct(doc, w, wireAPI())?.points || route(doc, w);
   function connectionLabel(doc, w) {
     const name = (e) => {
@@ -1035,7 +1069,7 @@
   }
   function connector(p, n, scope, connected = false) {
     if (Electrical.kind(n)) {
-      const art = ElectricalArt.connector(p, n, { rect, circle, line, label });
+      const art = ElectricalArt.connector(p, n, { rect, circle, line, label }, connected);
       if (art !== null) return art;
     }
     if (catalog[n.kind].rackSize) {
@@ -1257,7 +1291,7 @@
       l = labelLayout(n);
     const transform = `translate(${n.labelOffsetX || 0} ${n.labelOffsetY || 0}) rotate(${n.labelRotation || 0} ${l.x} ${l.y})`;
     const title =
-      ((rackGear || Electrical.breaker(n)) && n.parent) || n.kind === 'cpu'
+      (rackGear && n.parent) || Electrical.breaker(n) || n.kind === 'cpu'
         ? ''
         : `<g ${interactive ? 'data-label-owner="' + esc(n.id) + '"' : ''} transform="${transform}">${n.kind === 'fence' ? rect(12, -14, Math.min(s.w - 24, Math.max(80, l.width + 24)), 30, '#f0f7fc', n.color, 6) : ''}${interactive ? rect(l.left - 4, l.top - 3, Math.max(16, l.width + 8), l.height + 6, 'transparent', 'none', 2) : ''}<text x="${l.x}" y="${l.y}" text-anchor="${l.anchor}" fill="${n.textColor}" font-size="${l.font}" font-family="${program ? 'monospace' : 'Arial,sans-serif'}" paint-order="stroke fill" stroke="${bp || program || n.kind === 'rack' ? 'none' : '#f0f7fc'}" stroke-width="2" ${interactive ? '' : 'pointer-events="none"'}>${l.lines.map((line, i) => `<tspan x="${l.x}" dy="${i ? l.font * 1.25 : 0}">${esc(line)}</tspan>`).join('')}</text></g>`;
     return `<g data-node="${esc(n.id)}" transform="translate(${n.x} ${n.y})" ${interactive ? 'tabindex="0" role="button" aria-label="' + esc(n.label || spec.label) + '"' : ''}>${n.kind === 'text' && interactive ? rect(0, 0, s.w, s.h, 'transparent', 'none', 2) : ''}${Electrical.kind(n) ? ElectricalArt.render(n, catalog, electrical, doc, Electrical, { rect, circle, line, label }, interactive) : artwork(n, scope)}${title}${ports(
@@ -1618,7 +1652,7 @@
           ),
           count = g.ids.length,
           caption = length > 70 && longest.get(g.ids.join(','))?.g === g;
-        return `<g data-bundle="${g.ids.join(',')}" data-bundle-width="${g.width}" ${targetable ? 'data-wire="' + g.ids[0] + '" role="button" tabindex="0"' : ''}><title>${count} cables. Tap to cycle cables; the selected cable is highlighted.</title>${g.summary ? `<path data-cable-trunk="" d="M${g.a.x} ${g.a.y}L${g.b.x} ${g.b.y}" fill="none" stroke="${acOnly ? '#15191f' : '#344e62'}" stroke-width="${acOnly ? 5.2 : 3.6}" stroke-linecap="round"/>` : ''}${targetable ? `<path d="M${g.a.x} ${g.a.y}L${g.b.x} ${g.b.y}" fill="none" stroke="transparent" stroke-width="${Math.max(16, g.width + 4)}" vector-effect="non-scaling-stroke"/>` : ''}${caption ? label((g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2 + 3, g.summary ? count + ' cables' : count, '#111', g.summary ? 8 : 9, 'middle') : ''}</g>`;
+        return `<g data-bundle="${g.ids.join(',')}" data-bundle-width="${g.width}" ${targetable ? 'data-wire="' + g.ids[0] + '" role="button" tabindex="0"' : ''}><title>${count} cables. Tap to cycle cables; the selected cable is highlighted.</title>${g.summary ? `<path data-cable-trunk="" d="M${g.a.x} ${g.a.y}L${g.b.x} ${g.b.y}" fill="none" stroke="${acOnly ? '#15191f' : '#162b3a'}" stroke-width="${acOnly ? 5.2 : 3.6}" stroke-linecap="round"/>` : ''}${targetable ? `<path d="M${g.a.x} ${g.a.y}L${g.b.x} ${g.b.y}" fill="none" stroke="transparent" stroke-width="${Math.max(16, g.width + 4)}" vector-effect="non-scaling-stroke"/>` : ''}${caption ? label((g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2 + 3, g.summary ? count + ' cables' : count, '#111', g.summary ? 8 : 9, 'middle') : ''}</g>`;
       })
       .join('');
   }
@@ -1640,7 +1674,20 @@
   }
   const editingRoute = (doc, w) =>
     w.bends.length ? route(doc, w) : Routing.editingPoints(displayRoute(doc, w));
+  const snapPoint = (p) => ({
+    x: Math.max(-COORD_LIMIT, Math.min(COORD_LIMIT, Math.round(p.x / 20) * 20)),
+    y: Math.max(-COORD_LIMIT, Math.min(COORD_LIMIT, Math.round(p.y / 20) * 20))
+  });
+  const snapBends = (points) =>
+    points.map(snapPoint).filter((p, i, ps) => !i || p.x !== ps[i - 1].x || p.y !== ps[i - 1].y);
   const wireTools = {
+    snapPoint,
+    snapBends,
+    removeBend: (w, index) => {
+      if (!Number.isInteger(index) || index < 0 || index >= w.bends.length)
+        throw Error('Choose an existing bend');
+      w.bends.splice(index, 1);
+    },
     distanceToRoute: (points, p) => Routing.closestSegment(points, p),
     bundleAt: (doc, p, radius) => {
       const wires = visibleWires(doc),
@@ -1656,10 +1703,10 @@
     route: editingRoute,
     closestSegment: (doc, w, p) => Routing.closestSegment(editingRoute(doc, w), p),
     moveSegment: (doc, w, index, dx, dy, points = editingRoute(doc, w)) => {
-      w.bends = Routing.moveSegment(points, index, dx, dy);
+      w.bends = snapBends(Routing.moveSegment(points, index, dx, dy));
     },
     insertBend: (doc, w, p) => {
-      w.bends = Routing.insertBend(displayRoute(doc, w), p);
+      w.bends = snapBends(Routing.insertBend(displayRoute(doc, w), p));
     },
     autoColor: (doc, w) => automaticCable(doc, w).color,
     autoStyle: automaticCable
@@ -1674,6 +1721,7 @@
   }
   function readableText(markup) {
     return markup.replace(/<text\b[^>]*>/g, (tag) => {
+      if (tag.includes('data-printed-label')) return tag;
       const font = Number(tag.match(/font-size="([\d.]+)"/)?.[1]) || 14;
       return (
         tag.slice(0, -1).replace(/\s(?:fill|stroke|stroke-width|paint-order|stroke-linejoin)="[^"]*"/g, '') +
@@ -1706,7 +1754,7 @@
       electrical = Electrical.solve(doc, catalog);
     for (const w of doc.wires) for (const e of [w.from, w.to]) if (e.node) connected.get(e.node)?.add(e.port);
     return readableText(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h}" viewBox="${vb}" role="img" aria-label="Diagram" class="lab-diagram-svg">${grid ? `<defs><pattern id="${scope}grid" width="${step}" height="${step}" patternUnits="userSpaceOnUse"><circle cx="${step / 2}" cy="${step / 2}" r="${step / 20}" fill="#88afc9"/></pattern></defs><rect data-diagram-grid x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="url(#${scope}grid)"/>` : ''}${[
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h}" viewBox="${vb}" role="img" aria-label="Diagram" class="lab-diagram-svg">${grid ? `<defs><pattern id="${scope}grid" width="${step}" height="${step}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="${step / 20}" fill="#88afc9"/></pattern></defs><rect data-diagram-grid x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="url(#${scope}grid)"/>` : ''}${[
         ...doc.nodes
       ]
         .sort(
@@ -1780,7 +1828,8 @@
       cable: (doc, w) => Electrical.cable(doc, w, catalog),
       solve: (doc) => Electrical.solve(normalize(doc), catalog),
       toggle: (doc, id) => Electrical.toggle(doc, id, catalog),
-      mount: (n, p, s) => Electrical.mount(n, p, s, catalog)
+      mount: (n, p, s) => Electrical.mount(n, p, s, catalog),
+      canBranch: Electrical.canBranch
     },
     displayRoute,
     connectionLabel,

@@ -100,6 +100,7 @@
     suspended.forEach(({ el }) => (el.inert = true));
     const disposeDocument = window.LabReportContent.documentView(root);
     let selected = '',
+      selectedBend = null,
       tool = 'select',
       autoWiring = false,
       wireCursor = null,
@@ -543,7 +544,9 @@
           g.setAttribute('tabindex', '0');
           g.setAttribute('role', 'button');
           g.setAttribute('aria-label', 'Move bend ' + (i + 1));
-          g.innerHTML = `<circle cx="${p.x}" cy="${p.y}" r="${6 * scale}" fill="#f4fbff" stroke="#186ba7" stroke-width="2" vector-effect="non-scaling-stroke"/><circle data-bend-hit="" cx="${p.x}" cy="${p.y}" r="${16 * scale}" fill="transparent"/>`;
+          const chosen = selectedBend?.wire === w.id && selectedBend.index === i;
+          g.setAttribute('aria-pressed', String(chosen));
+          g.innerHTML = `<circle cx="${p.x}" cy="${p.y}" r="${6 * scale}" fill="${chosen ? '#ffcf78' : '#f4fbff'}" stroke="#186ba7" stroke-width="2" vector-effect="non-scaling-stroke"/><circle data-bend-hit="" cx="${p.x}" cy="${p.y}" r="${12 * scale}" fill="transparent"/>${chosen ? `<g data-delete-bend="${i}" data-wire="${w.id}" role="button" tabindex="0" aria-label="Delete bend ${i + 1}" transform="translate(${p.x + 17 * scale} ${p.y - 17 * scale}) scale(${scale})"><circle r="11" fill="#fff8f9" stroke="#ba243b" stroke-width="1.4"/><path d="M-4-4L4 4M4-4L-4 4" stroke="#c42f45" stroke-width="2.2" stroke-linecap="round"/></g>` : ''}`;
           svg.append(g);
         });
       if (draftWire) {
@@ -589,8 +592,21 @@
     }
     function select(identity) {
       commitProperty();
+      selectedBend = null;
       hoverWire = '';
       selected = identity;
+      properties();
+      render();
+    }
+    function deleteBend(wire, index) {
+      lastBendTime = performance.now();
+      mutate(() =>
+        M.wireTools.removeBend(
+          doc.wires.find((w) => w.id === wire),
+          Number(index)
+        )
+      );
+      selectedBend = null;
       properties();
       render();
     }
@@ -703,7 +719,7 @@
       inspector.querySelector('[data-explicit-bends]')?.addEventListener('click', () =>
         mutate(() => {
           const w = doc.wires.find((v) => v.id === selected);
-          w.bends = M.displayRoute(doc, w).slice(1, -1);
+          w.bends = M.wireTools.snapBends(M.displayRoute(doc, w).slice(1, -1));
         })
       );
       inspector
@@ -736,8 +752,9 @@
               const a = v.split(',').map(Number);
               if (a.length !== 2 || a.some((v) => !Number.isFinite(v)))
                 throw Error('Use one x,y coordinate per line');
-              return clamp({ x: a[0], y: a[1] });
+              return M.wireTools.snapPoint(clamp({ x: a[0], y: a[1] }));
             });
+          w.bends = M.wireTools.snapBends(w.bends);
         })
       );
       inspector.querySelectorAll('[data-reconnect]').forEach(
@@ -798,7 +815,7 @@
           ? '<p>Edit this block using its parameter boxes on the canvas.</p>'
           : n || w
             ? label(
-                'Label',
+                M.electrical.breaker(n) ? 'Face label' : 'Label',
                 `<textarea data-property="label" maxlength="${n ? 500 : 200}" rows="3">${esc(item.label)}</textarea>`
               )
             : '<p>Select an element to edit it. Add a symbol from the palette. These settings apply to new wires.</p>') +
@@ -844,12 +861,14 @@
             label('Fence width', prop('fenceWidth', n.fenceWidth, 'number', 'min="120" max="3000"')) +
             label('Fence height', prop('fenceHeight', n.fenceHeight, 'number', 'min="80" max="2000"'));
         inspector.innerHTML +=
-          label('Text size', prop('fontSize', n.fontSize, 'number', 'min="10" max="96"')) +
-          label(
-            'Text rotation (degrees)',
-            prop('labelRotation', n.labelRotation || 0, 'number', 'min="-180" max="180"')
-          ) +
-          `<div class="diagram-pair">${label('Label offset X', prop('labelOffsetX', n.labelOffsetX || 0, 'number', 'min="-2000" max="2000"'))}${label('Label offset Y', prop('labelOffsetY', n.labelOffsetY || 0, 'number', 'min="-2000" max="2000"'))}</div>` +
+          (M.electrical.breaker(n)
+            ? ''
+            : label('Text size', prop('fontSize', n.fontSize, 'number', 'min="10" max="96"')) +
+              label(
+                'Text rotation (degrees)',
+                prop('labelRotation', n.labelRotation || 0, 'number', 'min="-180" max="180"')
+              ) +
+              `<div class="diagram-pair">${label('Label offset X', prop('labelOffsetX', n.labelOffsetX || 0, 'number', 'min="-2000" max="2000"'))}${label('Label offset Y', prop('labelOffsetY', n.labelOffsetY || 0, 'number', 'min="-2000" max="2000"'))}</div>`) +
           `<div class="diagram-pair">${label('X', `<input name="posX" type="number" value="${n.x}" min="-${M.coordinateLimit}" max="${M.coordinateLimit}">`)}${label('Y', `<input name="posY" type="number" value="${n.y}" min="-${M.coordinateLimit}" max="${M.coordinateLimit}">`)}</div><button type="button" data-position>Move / snap to position</button>`;
         if (M.isBlueprint(n))
           for (const k of ['inputs', 'outputs'])
@@ -961,7 +980,7 @@
       }
       if (n && M.catalog()[n.kind].reference)
         inspector.innerHTML += `<p>${M.isBlueprint(n) ? 'Editable UE5 diagram preset.' : 'Unfilled Python template.'} <a href="${esc(M.catalog()[n.kind].reference)}" target="_blank" rel="noopener noreferrer">${M.isBlueprint(n) ? 'Open Epic node reference' : 'Open Python reference'}</a></p>`;
-      if (n && n.kind !== 'text')
+      if (n && n.kind !== 'text' && !M.electrical.breaker(n))
         inspector.innerHTML += '<p>Move the label with its offsets, or Alt + drag the label.</p>';
       if (n && n.kind === 'text')
         inspector.innerHTML +=
@@ -1193,7 +1212,7 @@
         const d = draftWire;
         mutate(() => {
           const w = M.connect(doc, d.from, endpoint, style);
-          w.bends = d.bends;
+          w.bends = M.wireTools.snapBends(d.bends);
           selected = w.id;
         });
         draftWire = null;
@@ -1283,15 +1302,25 @@
     }
     canvas.addEventListener('pointerdown', (event) => {
       if (event.target.closest('.diagram-trace-info')) return;
-      const electricalControl = event.target.closest('[data-electrical-toggle]');
-      if (electricalControl && event.button !== 1 && tool === 'select' && !draftWire && !reconnect) {
+      const remove = event.target.closest('[data-delete-bend]');
+      if (remove && event.button !== 1) {
         event.preventDefault();
-        if (!readOnly) {
-          mutate(() => M.electrical.toggle(doc, electricalControl.dataset.electricalToggle));
-          properties();
-        }
+        deleteBend(remove.dataset.wire, remove.dataset.deleteBend);
         return;
       }
+      const targetOwner = event.target.closest('[data-node]');
+      // Transparent connector/line targets must not cover the visible actuator at low zoom.
+      const electricalControl =
+        event.target.closest('[data-electrical-toggle]') ||
+        (event.target.matches('[data-port-hit],[data-wire-segment],[data-wire-end-hit]') &&
+          document
+            .elementsFromPoint(event.clientX, event.clientY)
+            .map((el) => el.closest('[data-electrical-toggle]'))
+            .find(
+              (el) => el && canvas.contains(el) && (!targetOwner || el.closest('[data-node]') === targetOwner)
+            ));
+      const operateControl =
+        electricalControl && event.button !== 1 && tool === 'select' && !draftWire && !reconnect;
       hoverWire = '';
       const patch = event.target.closest('[data-patch-label]');
       if (patch && event.button !== 1) {
@@ -1330,8 +1359,10 @@
         };
         return;
       }
-      const node = event.target.closest('[data-node]'),
-        wire = event.target.closest('[data-wire]'),
+      const node = operateControl
+          ? electricalControl.closest('[data-node]')
+          : event.target.closest('[data-node]'),
+        wire = operateControl ? null : event.target.closest('[data-wire]'),
         bend = event.target.closest('[data-bend]');
       const p = screenPoint(event),
         labelNode = node && doc.nodes.find((n) => n.id === node.dataset.node),
@@ -1340,6 +1371,12 @@
         wireEnd = event.target.closest('[data-wire-end]')?.dataset.wireEnd,
         wireId = wire?.dataset.wire,
         bundle = event.target.closest('[data-bundle]')?.dataset.bundle;
+      if (operateControl) {
+        port = null;
+        wireEnd = null;
+        wireId = undefined;
+        bundle = null;
+      }
       if (
         bundle &&
         near &&
@@ -1355,6 +1392,18 @@
       if (wireEnd && port) {
         const end = doc.wires.find((w) => w.id === wireId)?.[wireEnd];
         if (end?.node && (end.node !== port.node || end.port !== port.port)) wireEnd = null;
+        if (
+          !readOnly &&
+          !draftWire &&
+          !reconnect &&
+          M.electrical.canBranch(
+            M.ports(doc.nodes.find((n) => n.id === port.node)).find((p) => p.id === port.port)
+          )
+        ) {
+          wireEnd = null;
+          wireId = undefined;
+          bundle = null;
+        }
       }
       if (bend || wireEnd || bundle || event.target.closest('[data-wire-label]')) port = null;
       if (port && tool !== 'wire' && !draftWire && !reconnect) {
@@ -1362,6 +1411,7 @@
           connection = M.ports(n).find((p) => p.id === port.port);
         const existing =
           connection.media !== 'signal' &&
+          (readOnly || !M.electrical.canBranch(connection)) &&
           doc.wires.find((w) => [w.from, w.to].some((e) => e.node === port.node && e.port === port.port));
         if (existing) {
           wireId = existing.id;
@@ -1389,6 +1439,7 @@
         view: { ...view },
         before: JSON.stringify(doc),
         node: wireId ? undefined : node?.dataset.node,
+        electricalToggle: operateControl ? electricalControl.dataset.electricalToggle : null,
         bend: bend?.dataset.bend,
         wireEnd,
         wire: wireId,
@@ -1433,7 +1484,12 @@
       if (drag.fenceResize || drag.textResize || drag.textRotate)
         select(drag.fenceResize || drag.textResize || drag.textRotate);
       else if (!port && tool !== 'wire' && tool !== 'fence' && !reconnect) {
-        if (wireId) select(wireId);
+        if (bend) {
+          selected = wireId;
+          selectedBend = { wire: wireId, index: Number(bend.dataset.bend) };
+          properties();
+          render();
+        } else if (wireId) select(wireId);
         else if (node) select(node.dataset.node);
         else if (!bend) select('');
       }
@@ -1566,7 +1622,7 @@
       } else if (drag.bend !== undefined && !readOnly) {
         doc = JSON.parse(drag.before);
         const w = doc.wires.find((w) => w.id === drag.wire);
-        w.bends[Number(drag.bend)] = clamp(screenPoint(event));
+        w.bends[Number(drag.bend)] = M.wireTools.snapPoint(clamp(screenPoint(event)));
       } else if (drag.segment !== undefined && !readOnly) {
         doc = JSON.parse(drag.before);
         const w = doc.wires.find((w) => w.id === drag.wire),
@@ -1621,6 +1677,11 @@
         return;
       }
       if (d.pan) return;
+      if (d.electricalToggle && !d.moved) {
+        mutate(() => M.electrical.toggle(doc, d.electricalToggle));
+        properties();
+        return;
+      }
       if (d.fenceDraw) {
         const box = fenceDraft || { x: clamp(d.p).x, y: clamp(d.p).y, w: 240, h: 160 };
         fenceDraft = null;
@@ -1721,7 +1782,7 @@
         const ep = d.endpoint || clamp(screenPoint(event));
         if (draftWire && !d.endpoint && !reconnect) {
           if (draftWire.bends.length >= 32) message('Use at most 32 bends');
-          else draftWire.bends.push(ep);
+          else draftWire.bends.push(M.wireTools.snapPoint(ep));
           render();
         } else activateEndpoint(ep);
       }
@@ -1781,6 +1842,13 @@
     }
     function key(event) {
       if (disposed) return;
+      const remove = event.target.closest('[data-delete-bend]');
+      if (remove && ['Enter', ' '].includes(event.key)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        deleteBend(remove.dataset.wire, remove.dataset.deleteBend);
+        return;
+      }
       if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('[data-electrical-toggle]')) {
         event.preventDefault();
         if (!readOnly)
@@ -1901,23 +1969,38 @@
       }
       if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('[data-wire]')) {
         event.preventDefault();
+        const bend = event.target.closest('[data-bend]');
+        if (bend) {
+          selected = bend.dataset.wire;
+          selectedBend = { wire: selected, index: Number(bend.dataset.bend) };
+          properties();
+          render();
+          return;
+        }
         select(event.target.closest('[data-wire]').dataset.wire);
         return;
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
+        if (selectedBend && selectedBend.wire === selected) {
+          event.stopImmediatePropagation();
+          deleteBend(selectedBend.wire, selectedBend.index);
+          return;
+        }
         mutate(() => M.remove(doc, selected));
         selected = '';
         properties();
         return;
       }
-      const bendTarget = event.target.closest('[data-bend]');
+      const bendTarget =
+        event.target.closest('[data-bend]') ||
+        (selectedBend ? { dataset: { wire: selectedBend.wire, bend: selectedBend.index } } : null);
       if (bendTarget && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
         event.preventDefault();
         const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
             event.key
           ],
-          step = event.shiftKey ? 50 : 10;
+          step = event.shiftKey ? 100 : 20;
         mutate(() => {
           const w = doc.wires.find((w) => w.id === bendTarget.dataset.wire),
             p = w.bends[Number(bendTarget.dataset.bend)];
@@ -2249,6 +2332,10 @@
     $('[data-undo]').onclick = () => undo();
     $('[data-redo]').onclick = () => undo(true);
     $('[data-delete]').onclick = () => {
+      if (selectedBend && selectedBend.wire === selected) {
+        deleteBend(selectedBend.wire, selectedBend.index);
+        return;
+      }
       mutate(() => M.remove(doc, selected));
       selected = '';
       properties();

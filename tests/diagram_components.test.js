@@ -23,7 +23,7 @@ test('all computer components use native artwork with actual connector shapes an
   assert.match(svg, /data-connector="sata"/);
 });
 
-test('all diagram text, pins, legends and wire captions use black ink and a white halo', () => {
+test('diagram labels use black ink and a white halo while printed equipment markings keep their ink', () => {
   for (const kind of Object.keys(catalog)) {
     const n = M.make(kind);
     n.textColor = '#ff0000';
@@ -31,11 +31,13 @@ test('all diagram text, pins, legends and wire captions use black ink and a whit
     M.connect(d, { x: 10, y: 700 }, { x: 400, y: 700 }, { label: 'Cable label', color: '#ff0000' });
     const text = [...M.svg(d).matchAll(/<text\b[^>]*>/g)].map((m) => m[0]);
     assert.ok(text.length, kind);
-    for (const tag of text) {
+    for (const tag of text.filter((tag) => !tag.includes('data-printed-label'))) {
       assert.match(tag, /fill="#111111"/, kind);
       assert.match(tag, /stroke="#ffffff"/, kind);
       assert.match(tag, /paint-order="stroke fill"/, kind);
     }
+    for (const tag of text.filter((tag) => tag.includes('data-printed-label')))
+      assert.doesNotMatch(tag, /stroke="#ffffff"/);
   }
 });
 

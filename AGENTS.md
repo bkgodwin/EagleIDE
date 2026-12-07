@@ -175,6 +175,7 @@ Required runtime components:
 |       |-- diagram-wire-view.js  Short patch cords, transparent crossing gaps and Clean/Detailed wire presentation
 |       |-- diagram-electrical.js Ideal split-phase continuity, switching, selective faults, lamp loads and NM cable rules
 |       |-- diagram-electrical-art.js Native electrical devices, exposed conductors, realistic panels and breaker cases
+|       |-- diagram-electrical-routing.js NM entry escapes and separated conductor gutters around electrical equipment
 |       |-- diagram-model.js     Shared safe SVG artwork, ports, rack/socket geometry, and physical snapping
 |       |-- diagram-editor.js    Lazy fullscreen diagram canvas, personal menu, autosave and device recovery
 |       |-- lab-manual.js        Local searchable Linux/PVE/networking/hosting reference
@@ -368,7 +369,7 @@ Electrical diagrams add bounded optional `switchState`, `amps`, `watts` node
 fields and `conductors` (2 or 3 insulated wires plus bare ground) on NM cables.
 `diagram_electrical.py` validates the same fields as `diagram-electrical.js`;
 keep their defaults, mirrored breaker port positions and bay occupancy identical.
-Load both electrical browser modules before the model in both lazy paths.
+Load all three electrical browser modules before the model in both lazy paths.
 The US electrical palette includes a duplex alias under Rack equipment / Power.
 An NM cable connects entry ports. Its breakout ports are visible only while that
 jacket exists; users separately connect black/white/bare copper/red leads to screw
@@ -376,6 +377,25 @@ terminals. Three-way pairs and 240 V outlets default to three insulated conducto
 Removing a jacket/device also removes its now-detached conductor connections.
 Panel breakers use B1–B12 (two columns, six rows); two-pole breakers occupy successive
 rows on one side. Left load terminals face left, right load terminals face right.
+`catalog.us_panel` owns `breakerX/Y`, `breakerColumn` and `breakerPitch`; use these
+in both browser snapping and Python mounting. Breakers have a 110:42 face ratio.
+Neutral and ground electrical ports marked `multi` in the trusted catalog may
+accept branches, including exposed return conductors. Hot/traveler/AC/data sockets
+retain single-wire occupancy. A mechanical switch's `N` port is a neutral splice
+outside its contacts. Clicking a shared terminal starts a new branch even if a
+selected cable's reconnect handle overlaps it; explicit reconnect controls remain.
+Switch handles toggle on pointer release only when the pointer did not move.
+Dragging from a handle moves the device without changing the circuit state.
+NM breakouts have separate captioned rows in per-cable bays (32-unit device pitch,
+22-unit panel pitch) instead of overlapping at the device face. Device dimensions
+provide wiring room; saved node/port identities remain unchanged. Breaker labels
+and ON/OFF markings are printed on the face using `data-printed-label`; the shared
+text-halo pass intentionally leaves those markings untouched.
+`diagram-electrical-routing.js` keeps jackets outside enclosures and default label
+space, uses inner/outer gutters for conductors, and avoids the panel's center
+bus/neighboring breaker faces. Four bounded lane offsets avoid scene-wide scans.
+Manual bends remain authoritative. Electrical jackets/leads bypass generic bundle
+compaction and count captions; rack data/AC bundle behavior remains separate.
 Browser simulation is a deterministic, bounded ideal 120/240 V split-phase graph.
 Neutral/ground bond exists at the main panel. Switch contacts, common/traveler
 selection, independent conductor continuity and lamp wattage determine power.
@@ -394,6 +414,10 @@ nearest-port resolution uses 24 px mouse / 30 px touch; preserve dense-port ties
 Keep header status dimensions stable while wiring and block WebKit compatibility
 clicks retargeted outside the canvas after a touch redraw; a new pointerdown clears
 the guard and keyboard activation remains available.
+The shared bend editor snaps newly created/edited bends to the 20-unit world grid
+while leaving endpoints and untouched imported bends fixed. Click a bend to select
+it; Delete/Backspace, the selected bend's red X, and the toolbar Delete remove only
+that bend. Arrow keys move it by one grid cell (Shift: five). Undo restores bends.
 Python block source is generated as text and runs through the existing restricted
 runner, either in the diagram shell or after an explicit handoff to the IDE.
 `static/diagram-catalog.json` defines symbol sizes, physical ports, rack heights
@@ -647,6 +671,14 @@ mount conflicts, NM breakout rules and browser/server parity. The opt-in
 `diagram_electrical_browser_checks.mjs` uses EAGLE_LAB_* fixture options to build
 an actual circuit with mouse/touch wiring, operate switches with pointer/keyboard,
 trip and reset a breaker, inspect larger connector hits, and check tablet themes.
+`diagram_electrical_refinement.test.js` covers complete NM three-way circuits with
+shared returns, crossed travelers, reversed drawing direction, panel clearance,
+jackets outside enclosures, grid bends and deletion. The matching opt-in
+`diagram_electrical_refinement_browser_checks.mjs` checks actual shared-port clicks,
+all switch combinations, drag/release semantics, bend selection/Delete/red X/undo,
+and a fully populated panel with twelve non-overlapping breakout bays in Chromium
+and WebKit. `test_diagram_electrical.py` also persists shared neutral/ground nets
+and rejects attempts to override hot-terminal capacity from saved endpoint data.
 `tests/diagram_cables.test.js` covers the complete style cycle, all 24 strands,
 compact bounds, expansion fallback, stripe masks, labels and escaped server names.
 `tests/diagram_cables_browser_checks.mjs` uses the EAGLE_LAB_* fixture options for a

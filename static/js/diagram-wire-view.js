@@ -143,6 +143,7 @@
       routes.set(w.id, d?.points || api.route(doc, w));
     }
     const gaps = intersections(wires, routes, directs),
+      bundleWires = wires.filter((w) => !api.unbundled?.(doc, w)),
       directIds = new Set(directs.keys()),
       eligible = wires.filter(
         (w) =>
@@ -153,13 +154,21 @@
           )
       );
     if (mode === 'detailed') {
-      const layout = R.bundleLayout(wires, routes);
-      return { ...layout, mode, directs, gaps, parts: new Map(), summary: new Set() };
+      const layout = R.bundleLayout(bundleWires, routes);
+      return {
+        ...layout,
+        routes: new Map([...routes, ...layout.routes]),
+        mode,
+        directs,
+        gaps,
+        parts: new Map(),
+        summary: new Set()
+      };
     }
     const ids = new Set(eligible.map((w) => w.id)),
       compact = R.bundleLayout(eligible, routes),
       rest = R.bundleLayout(
-        wires.filter((w) => !ids.has(w.id)),
+        bundleWires.filter((w) => !ids.has(w.id)),
         routes
       ),
       parts = new Map(),

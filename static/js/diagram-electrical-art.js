@@ -8,109 +8,96 @@
     const screw = (x, y) => c(x, y, 3, '#bdc8cc', '#556773') + l(x - 2, y, x + 2, y, '#556773', 0.8);
     const control = (x, y, w, h, label) =>
       `<g data-electrical-toggle="${n.id}" ${interactive ? `tabindex="0" role="button" aria-label="${label}"` : ''}>${r(x, y, w, h, 'transparent', 'none', 2)}</g>`;
+    const print = (...args) => t(...args).replace('<text ', '<text data-printed-label="" ');
     let out = '';
     if (n.kind === 'us_panel') {
       out +=
-        r(5, 5, 350, 490, '#8fa6b5', '#39576c', 5) +
-        r(12, 12, 336, 476, '#c6d2d9', '#e4ecf0', 3) +
-        r(24, 29, 312, 438, '#b6c6d0', '#7d98aa', 2);
-      out += l(16, 15, 344, 15, '#edf3f6', 1) + l(16, 485, 344, 485, '#698598', 1);
-      for (const y of [110, 205, 300, 395])
-        for (const x of [15, 345]) out += c(x, y, 6, '#a6bbc8', '#6c889b') + c(x, y, 4.4, 'none', '#cbd8e0');
-      // Insulated backpan and interleaved copper bus fingers, seen with the dead-front removed.
-      out += `<path d="M149 97L140 113L169 125M211 97L220 113L191 125" fill="none" stroke="#b78757" stroke-width="5" stroke-linejoin="round"/>`;
-      out +=
-        r(96, 126, 168, 275, '#657e90', '#3e5b70', 3) +
-        r(161, 125, 16, 272, '#bc895c', '#735a46', 1) +
-        r(183, 125, 16, 272, '#b07951', '#735a46', 1);
-      for (const x of [38, 322]) {
-        out +=
-          r(x - 10, 132, 20, 252, '#647f90', '#3d5c71', 2) + r(x - 7, 138, 14, 240, '#c4d2d9', '#758e9f', 1);
-      }
-      out += t(38, 126, 'NEUTRAL', '#344c5d', 7, 'middle') + t(322, 126, 'GROUND', '#344c5d', 7, 'middle');
-      out +=
-        l(38, 387, 38, 403, '#b07b4b', 3) +
-        l(38, 403, 322, 403, '#b07b4b', 3) +
-        l(322, 403, 322, 387, '#b07b4b', 3) +
-        c(307, 403, 4, '#5a9c76', '#3b6656');
-      for (let row = 0; row < 6; row++) {
-        const y = 140 + row * 42;
-        for (const x of [104, 190])
-          out +=
-            r(x, y, 66, 40, '#536d7e', '#8da4b3', 1) +
-            r(x + 4, y + 4, 58, 32, '#3c586c', '#6f889a', 1) +
-            l(x + 8, y + 34, x + 58, y + 34, '#7e96a5', 1);
-        out += r(row % 2 ? 160 : 182, y + 4, 18, 21, '#344f62', '#8097a6', 2);
-        out +=
-          l(151, y + 14, 209, y + 14, row % 2 ? '#ae754d' : '#c49061', 6) +
-          r(165, y + 8, 30, 13, '#d8ac78', '#765b42', 1);
-        out +=
-          t(89, y + 23, row * 2 + 1, '#263d4d', 11, 'middle') +
-          t(273, y + 23, row * 2 + 2, '#263d4d', 11, 'middle');
-      }
-      const tripped = n.switchState === 'tripped',
-        on = n.switchState === 'on';
-      out +=
-        r(133, 35, 94, 68, '#344b5c', '#1b3448', 4) +
-        r(138, 40, 84, 58, '#21394b', '#60798c', 2) +
-        l(180, 42, 180, 96, '#102b40', 1);
-      for (const x of [149, 211])
-        out +=
-          r(x - 8, 39, 16, 16, '#7b8f9e', '#b3c3cd', 1) +
-          screw(x, 47) +
-          r(x - 7, 90, 14, 13, '#b58255', '#745b45', 1);
-      out +=
-        r(156, on ? 62 : tripped ? 69 : 79, 48, 12, '#152d40', '#7c93a4', 2) +
-        t(180, on ? 71 : tripped ? 78 : 88, '100', '#e9f0f4', 8, 'middle');
-      if (tripped) out += r(203, 59, 9, 7, '#dc4255', '#842d3d', 1);
-      out += t(
-        180,
-        104,
-        tripped ? 'TRIPPED' : on ? 'MAIN ON' : 'MAIN OFF',
-        tripped ? '#aa2135' : '#213d52',
-        10,
-        'middle'
-      );
-      out += control(153, 57, 53, 35, 'Toggle main breaker');
-      out +=
-        r(102, 435, 156, 27, '#d7e2e8', '#7893a5', 2) +
-        t(180, 446, 'EAGLE · LOAD CENTER', '#29475d', 9, 'middle') +
-        t(180, 456, '120 / 240 V · 1 PH · MAIN 100 A', '#29475d', 6, 'middle');
+        r(5, 5, 610, 750, '#a7b8c3', '#435d70', 5) +
+        r(14, 14, 592, 732, '#d6e0e6', '#f1f5f7', 3) +
+        r(30, 38, 560, 680, '#c1cfd8', '#8da3b2', 2);
+      for (const y of [80, 260, 440, 620])
+        for (const x of [15, 605]) out += c(x, y, 6, '#b4c7d2', '#8099aa') + c(x, y, 4.2, 'none', '#dce6ec');
       for (const [x, y] of [
-        [13, 18],
-        [347, 18],
-        [13, 482],
-        [347, 482]
+        [20, 22],
+        [600, 22],
+        [20, 738],
+        [600, 738]
       ])
         out += screw(x, y);
+      // Insulated center assembly: alternate bus stabs are exposed only in empty bays.
+      out += r(190, 244, 240, 282, '#607786', '#3d586b', 3) + r(298, 248, 24, 274, '#243c4e', '#718a9b', 2);
+      for (let row = 0; row < 6; row++) {
+        const y = spec.breakerY + row * spec.breakerPitch;
+        for (const x of [spec.breakerX, spec.breakerX + spec.breakerColumn])
+          out +=
+            r(x, y, 110, 40, '#456072', '#8da5b5', 1) + l(x + 5, y + 35, x + 105, y + 35, '#8ca4b2', 0.8);
+        out +=
+          r(289, y + 12, 16, 15, row % 2 ? '#b58b61' : '#cfab78', '#705b43', 1) +
+          r(315, y + 12, 16, 15, row % 2 ? '#b58b61' : '#cfab78', '#705b43', 1);
+        out +=
+          print(181, y + 25, row * 2 + 1, '#324c61', 10) + print(439, y + 25, row * 2 + 2, '#324c61', 10);
+      }
+      for (const x of [160, 460]) {
+        for (const y of [212, 432])
+          out +=
+            r(x - 13, y, 26, 189, '#758c9c', '#4d687c', 2) +
+            r(x - 9, y + 5, 18, 179, '#c7d4dc', '#9db1bf', 1);
+        out +=
+          print(x, 204, 'NEUTRAL', '#3b5365', 7) +
+          print(x, 424, 'GROUND', '#3b5365', 7) +
+          c(x, 625, 5, '#4a9b74', '#315d48');
+      }
+      out += `<path d="M275 174V208L302 244M345 174V208L318 244" fill="none" stroke="#b58e62" stroke-width="7" stroke-linejoin="round"/>`;
+      // Main molded case and two incoming lugs, with a mechanically linked handle.
+      out +=
+        r(244, 76, 132, 100, '#273c4c', '#112d40', 4) +
+        r(250, 82, 120, 88, '#314e63', '#6d8698', 2) +
+        l(310, 83, 310, 169, '#102b40', 1);
+      for (const x of [275, 345]) out += r(x - 15, 86, 30, 21, '#8fa4b1', '#36556d', 2) + screw(x, 96);
+      const on = n.switchState === 'on',
+        trip = n.switchState === 'tripped';
+      out +=
+        r(270, on ? 119 : trip ? 130 : 142, 80, 14, '#132c3e', '#91a6b5', 2) +
+        print(310, on ? 130 : trip ? 141 : 153, '100', '#f2f6f8', 9);
+      out +=
+        print(310, 70, 'MAIN 100 A', '#243f54', 10) +
+        print(310, 187, trip ? 'TRIPPED' : on ? 'I  ON' : 'O  OFF', trip ? '#b42b41' : '#29485d', 9);
+      if (trip) out += r(356, 116, 8, 8, '#d53e51', '#76293a', 1);
+      out += control(266, 115, 88, 43, 'Toggle main breaker');
+      out +=
+        r(204, 700, 212, 29, '#e8eef2', '#91a8b8', 2) +
+        print(310, 712, 'EAGLE LOAD CENTER', '#354e61', 8) +
+        print(310, 724, '120 / 240 V · 1 PH · 12 SPACES · SERVICE BOND', '#354e61', 6);
     } else if (spec.poles) {
-      const tripped = n.switchState === 'tripped',
+      const trip = n.switchState === 'tripped',
         on = n.switchState === 'on',
         flip = n.parent && Number(n.slot.slice(1)) % 2 === 1;
-      const box = (x, y, w, h, ...args) => r(flip ? 66 - x - w : x, y, w, h, ...args),
-        txt = (x, y, ...args) => t(flip ? 66 - x : x, y, ...args);
+      const box = (x, y, w, h, ...args) => r(flip ? spec.w - x - w : x, y, w, h, ...args),
+        txt = (x, y, ...args) => print(flip ? spec.w - x : x, y, ...args);
       out +=
-        r(1, 1, 64, spec.h - 2, '#2a4051', '#142e42', 2) + r(3, 3, 60, spec.h - 6, '#314c60', '#698295', 1);
+        r(1, 1, 108, spec.h - 2, '#263b4c', '#102c40', 2) + r(3, 3, 104, spec.h - 6, '#344e61', '#70899a', 1);
+      out +=
+        box(5, 5, 32, spec.h - 10, '#e4e8e9', '#93a7b3', 1) +
+        txt(21, 13, 'EAGLE', '#293f50', 5) +
+        txt(21, spec.poles === 2 ? 30 : 24, n.amps + ' A', '#20394d', 9);
+      const name = n.label === spec.label ? spec.poles + ' POLE' : n.label.slice(0, 12);
+      out += txt(21, spec.poles === 2 ? 47 : 34, name, '#30495b', 5);
       for (let i = 0; i < spec.poles; i++) {
-        const y = i * 42;
+        const y = i * 42,
+          x = on ? 45 : trip ? 52 : 59;
         out +=
-          box(5, y + 5, 37, 31, '#233c50', '#142e42', 2) +
-          box(45, y + 17, 16, 22, '#8495a0', '#172f43', 1) +
-          box(47, y + 19, 12, 17, '#c1cbd0', '#617c8c', 1);
-        const handle = on ? 17 : tripped ? 23 : 29;
+          box(42, y + 8, 31, 27, '#172e40', '#6d879a', 2) +
+          box(x, y + 13, 11, 17, '#10283b', '#a8b9c4', 1) +
+          txt(x + 5.5, y + 25, n.amps, '#edf4f8', 7);
         out +=
-          box(handle, y + 13, 13, 16, '#152c3e', '#9db0bc', 1.2) +
-          box(handle + 2, y + 16, 9, 10, '#203b50', '#435e71', 1) +
-          txt(handle + 6, y + 23, n.amps, '#eef5fa', 7, 'middle');
+          txt(55, y + 6, 'I  ON', '#dfe9ef', 5) +
+          txt(62, y + 39, 'O  OFF', '#dfe9ef', 5) +
+          box(81, y + 7, 6, 6, trip ? '#e04458' : '#7891a2', '#17374d', 0.5);
         out +=
-          txt(23, y + 9, 'I · ON', '#cbdbe5', 4.8, 'middle') +
-          txt(23, y + 36, 'O · OFF', '#cbdbe5', 4.8, 'middle') +
-          box(5, y + 9, 5, 5, tripped ? '#ed4558' : '#6e8798', '#1d3b50', 0.5);
-        for (const yy of [y + 3, y + 39]) out += l(5, yy, 61, yy, '#6e889b', 0.7);
+          box(91, y + 8, 17, 26, '#8097a7', '#1c3b51', 1) + box(95, y + 13, 10, 16, '#c1ced6', '#6a879b', 1);
       }
-      if (spec.poles === 2) out += box(on ? 20 : tripped ? 26 : 32, 23, 7, 38, '#152e41', '#738e9f', 1);
-      out += control(flip ? 24 : 4, 7, 38, spec.h - 12, 'Toggle circuit breaker');
-      out += `<title>${tripped ? 'Tripped: click once for OFF, again for ON' : on ? 'Breaker ON' : 'Breaker OFF'}</title>`;
+      if (spec.poles === 2) out += box(on ? 48 : trip ? 55 : 62, 22, 5, 40, '#102a3c', '#92a9b9', 1);
+      out += control(flip ? 35 : 42, 9, 33, spec.h - 15, 'Toggle circuit breaker');
     } else if (n.kind === 'us_splice') {
       out += r(8, 8, 124, 50, '#c5d5df', '#57768d', 4) + r(12, 12, 116, 29, '#dce7ed', '#91a9b8', 2);
       for (let i = 0; i < 5; i++)
@@ -118,6 +105,7 @@
           r(15 + i * 24, 12, 15, 29, '#dc913b', '#976331', 2) +
           l(18 + i * 24, 16, 27 + i * 24, 16, '#f5bf78', 1);
     } else if (n.kind === 'us_junction') {
+      out += `<g transform="translate(${spec.bodyX || 0} ${spec.bodyY || 0})">`;
       out += r(40, 20, 140, 205, '#aebfc8', '#546f81', 6) + r(48, 28, 124, 189, '#dbe5ea', '#78909e', 3);
       for (const [y, text, color] of [
         [79, 'HOT', '#b99a53'],
@@ -126,8 +114,9 @@
       ]) {
         out += r(68, y - 12, 88, 25, color, '#5f7a89', 3) + t(110, y - 17, text, '#29475c', 8, 'middle');
       }
-      out += screw(110, 39) + screw(110, 205);
+      out += screw(110, 39) + screw(110, 205) + '</g>';
     } else {
+      out += `<g transform="translate(${spec.bodyX || 0} ${spec.bodyY || 0})">`;
       if (n.kind === 'us_light')
         out += `<g data-round-lamp-base="">${c(90, 110, 72, '#d7e1e2', '#718d9e')}${c(90, 110, 66, '#f0f0e5', '#aabdc2')}${c(90, 110, 52, '#f9f8ed', '#c9d5d3')}${screw(40, 110)}${screw(140, 110)}</g>`;
       else {
@@ -149,10 +138,10 @@
         out += t(90, 94, n.kind === 'us_three_way' ? '3-WAY' : 'ON', '#596e77', 7, 'middle');
         if (n.kind === 'us_switch') out += t(90, 125, 'OFF', '#596e77', 7, 'middle');
         out += control(
-          67,
-          56,
-          46,
-          100,
+          75,
+          n.switchState === 'on' ? 61 : 103,
+          30,
+          48,
           'Flip ' + (n.kind === 'us_three_way' ? 'three-way' : 'single-pole') + ' switch'
         );
       } else if (n.kind === 'us_light') {
@@ -175,25 +164,45 @@
           `<path d="M85 122v13h12v-5h-6v-8Z" fill="#0d1d29"/>` +
           t(90, 152, '14-30R', '#455f6f', 8, 'middle');
       }
+      out += '</g>';
     }
-    // A jacket reaches the entry; the exposed black/white/bare/red ends remain unconnected.
     for (const p of spec.ports.filter((p) => p.media === 'romex')) {
       const w = doc.wires.find((w) => [w.from, w.to].some((e) => e.node === n.id && e.port === p.id));
       if (!w) continue;
-      const ps = spec.ports.filter((q) => q.breakoutOf === p.id && E.visible(doc, n, q, catalog));
-      const y = p.y + (p.direction === 'down' ? -12 : 12);
-      out += l(p.x, p.y, p.x, y, '#74674c', 7) + l(p.x, p.y, p.x, y, '#dfbc6e', 5);
-      for (const q of ps)
-        out += `<path data-nm-tail="${q.conductor}" d="M${p.x} ${y}Q${q.x} ${y} ${q.x} ${q.y}" fill="none" stroke="#423f38" stroke-width="2.9"/><path d="M${p.x} ${y}Q${q.x} ${y} ${q.x} ${q.y}" fill="none" stroke="${E.colors[q.conductor]}" stroke-width="2.1"/>`;
+      const ps = spec.ports.filter((q) => q.breakoutOf === p.id && E.visible(doc, n, q, catalog)),
+        left = p.side === 'left',
+        panel = n.kind === 'us_panel',
+        last = ps.at(-1).y;
+      const x = left ? 6 : spec.w - (panel ? 130 : 110),
+        width = panel ? 124 : 104;
+      out += `<g data-nm-breakout="${p.id}">`;
+      out +=
+        r(x, p.y - (panel ? 8 : 12), width, last - p.y + (panel ? 16 : 26), '#edf4f8', '#9cb3c3', 5) +
+        print(
+          left ? x + width - 8 : x + 8,
+          p.y + 5,
+          p.id + ' · ' + E.conductors(doc, w, catalog) + '+G',
+          '#435e73',
+          8,
+          left ? 'end' : 'start'
+        );
+      const cut = p.x + (left ? 12 : -12);
+      out += l(p.x, p.y, cut, p.y, '#7c6c4b', 8) + l(p.x, p.y, cut, p.y, '#dfbc6e', 6);
+      for (const [i, q] of ps.entries()) {
+        const offset = (panel ? 34 : 16) + i * 4,
+          rail = left ? offset : spec.w - offset;
+        out += `<path data-nm-tail="${q.conductor}" d="M${cut} ${p.y}H${rail}V${q.y}H${q.x}" fill="none" stroke="#4a4c46" stroke-width="2.8" stroke-linejoin="round"/><path d="M${cut} ${p.y}H${rail}V${q.y}H${q.x}" fill="none" stroke="${E.colors[q.conductor]}" stroke-width="2" stroke-linejoin="round"/>`;
+      }
+      out += '</g>';
     }
     if (['us_light', 'us_duplex', 'us_240'].includes(n.kind)) {
       if (s.live)
-        out += `<g data-electrical-live=""><title>${s.powered ? 'Powered' : 'Hot terminal live'}</title><path d="M150 116l-10 17h9l-3 14 14-21h-10l5-10Z" fill="#efb617" stroke="#604c26" stroke-width="1"/></g>`;
+        out += `<g data-electrical-live="" transform="translate(${spec.bodyX || 0} ${spec.bodyY || 0})"><title>${s.powered ? 'Powered' : 'Hot terminal live'}</title><path d="M150 116l-10 17h9l-3 14 14-21h-10l5-10Z" fill="#efb617" stroke="#604c26" stroke-width="1"/></g>`;
       if (s.fault) out += t(spec.w / 2, spec.h - 4, s.fault, '#b42f49', 10, 'middle');
     }
     return `<g data-electrical-device="${n.kind}" data-powered="${!!s.powered}" data-breaker-state="${n.switchState || ''}">${out}</g>`;
   }
-  function connector(p, n, h) {
+  function connector(p, n, h, connected = false) {
     const { rect: r, circle: c, line: l, label: t } = h,
       x = p.x,
       y = p.y;
@@ -202,33 +211,54 @@
       return (
         c(x, y, 6, '#dfc27d', '#566f7b') +
         c(x, y, 2.5, '#617680', 'none') +
-        t(x, y - 9, p.id, '#3b566a', 7, 'middle')
+        (connected ? '' : t(x, y - 9, p.id, '#3b566a', 7, 'middle'))
       );
     if (p.media !== 'electrical') return null;
+    const print = (...args) => t(...args).replace('<text ', '<text data-printed-label="" ');
+    if (p.breakoutOf) {
+      const text = { black: 'Black · BK', white: 'Neutral · WH', ground: 'Ground · G', red: 'Red · RD' }[
+          p.conductor
+        ],
+        left = p.side === 'left';
+      return (
+        c(x, y, 4, '#c58a54', '#4a5a62') +
+        print(
+          x + (left ? -7 : 7),
+          y - 6,
+          text,
+          '#28475c',
+          n.kind === 'us_panel' ? 7.5 : 8,
+          left ? 'end' : 'start'
+        )
+      );
+    }
     const color =
       p.conductor === 'white'
-        ? '#d4e0e6'
+        ? '#e0e8ed'
         : p.conductor === 'ground'
-          ? '#579676'
-          : p.conductor === 'red'
-            ? '#c8a360'
-            : p.id === 'COM' && n.kind === 'us_three_way'
-              ? '#334951'
-              : '#c8a360';
+          ? '#609e7f'
+          : p.id === 'COM' && n.kind === 'us_three_way'
+            ? '#293e4d'
+            : '#c9a86e';
+    let out = c(x, y, 4.5, color, '#496574') + l(x - 2.8, y, x + 2.8, y, '#425562', 1);
+    if (n.kind.startsWith('us_breaker')) return out;
+    if (p.splice)
+      return (
+        r(x - 12, y - 7, 24, 14, '#e3e9ee', '#6e8b9e', 2) + out + print(x, y + 17, 'N splice', '#2c4c61', 8)
+      );
     return (
-      (p.breakoutOf
-        ? c(x, y, 3.4, '#c58a54', '#4a5a62')
-        : c(x, y, 4.5, color, '#496574') + l(x - 2.8, y, x + 2.8, y, '#425562', 1)) +
-      t(
+      out +
+      print(
         x,
-        y + 12,
-        p.breakoutOf ? { black: 'BK', white: 'WH', ground: 'G', red: 'RD' }[p.conductor] : p.id,
+        y + 13,
+        n.kind === 'us_panel' ? p.id.replace('BUS', 'L') : p.id,
         '#263d4c',
-        6,
+        n.kind === 'us_panel' ? 7 : 8,
         'middle'
       )
     );
   }
+
   root.LabDiagramElectricalArt = { render, connector };
   if (typeof module === 'object' && module.exports) module.exports = root.LabDiagramElectricalArt;
 })(typeof window === 'object' ? window : globalThis);

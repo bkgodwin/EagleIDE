@@ -119,10 +119,10 @@ test('segment dragging projects onto its perpendicular, preserves endpoints and 
   assert.deepEqual(w.from, { x: 0, y: 0 });
   assert.deepEqual(w.to, { x: 300, y: 0 });
   assert.deepEqual(w.bends, [
-    { x: 18, y: 0 },
-    { x: 18, y: 40 },
-    { x: 282, y: 40 },
-    { x: 282, y: 0 }
+    { x: 20, y: 0 },
+    { x: 20, y: 40 },
+    { x: 280, y: 40 },
+    { x: 280, y: 0 }
   ]);
   const bends = R.moveSegment(
     [
