@@ -260,6 +260,24 @@ Direct document assets are fingerprinted by `spa_assets.py`; lazy assets in `fea
 
 ## Architectural Boundaries
 
+Lab report exams use `lab_exams.py` for assignment-locked access, tab leases,
+focus pauses, per-student overrides, immutable question/answer attempt evidence,
+active/wall durations and revision-checked historical grades. Private
+`examStudents` metadata must never reach student assignment payloads. Student
+report/quiz routes remove both single- and multi-answer keys. Exam questions
+stay unavailable until an authorized attempt starts. Exam history is retained
+independently of bounded file submission history. Class owners manage explicit
+exam open/close/resume/retest controls; ordinary deadlines are independent.
+`static/js/lab-exams.js` loads eagerly to restore account-level exam restrictions
+after navigation/reload. `lab-report-coding.js` loads with The Lab and uses the
+existing inline runner as `lab_report`, always with no personal workspace root.
+CodeMirror's `labReportDark` option fixes the default dark palette without
+changing account preferences. Browser signals and clipboard guards are advisory,
+with authoritative HTTP/runner checks and a 35-second heartbeat lease. See
+`docs/LAB_REPORT_EXAMS.md` for limits and operation. Tests:
+`tests/test_lab_exams.py`, `tests/lab_report_coding.test.js`, and the synthetic
+`tests/lab_exams_browser_checks.mjs` Chrome/Edge/WebKit walkthrough.
+
 ### Backend
 
 `app.py` is intentionally broad and is the source of truth for most server behavior. Its major areas, in file order, are configuration and admin bootstrap, account/class helpers, file storage, notebook helpers, REST routes, HTML runtime, execution runners, Socket.IO handlers, assignments/quizzes, mastery reporting, and server health. Socket.IO uses standard threaded mode with `simple-websocket`; do not reintroduce Eventlet monkey-patching.

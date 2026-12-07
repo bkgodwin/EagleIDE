@@ -1267,7 +1267,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       return true;
     }
 
-    function runInlineCode(source, { code, language, fileName, onOutput, onFinished, onAck } = {}) {
+    function runInlineCode(source, { code, language, fileName, labReport, onOutput, onFinished, onAck } = {}) {
       if (isProgramRunning || !canExecuteCode()) return false;
       inlineRunHandlers = {
         onOutput: typeof onOutput === 'function' ? onOutput : null,
@@ -1284,6 +1284,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         admin_token: ADMIN_TOKEN || '',
         class_id: getCurrentClassContext()?.id || '',
         file_path: '',
+        ...(labReport ? {labReport} : {}),
       });
       return true;
     }
@@ -1300,6 +1301,9 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       return true;
     }
 
+    const runLabReportCode = options => runInlineCode('lab_report', options);
+    const sendLabReportInput = data => sendInlineInput('lab_report', data);
+    const stopLabReportRun = () => stopInlineRun('lab_report');
     const runNotebookCode = options => runInlineCode('notebook', options);
     const sendNotebookInput = data => sendInlineInput('notebook', data);
     const stopNotebookRun = () => stopInlineRun('notebook');
@@ -1407,6 +1411,9 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           closeAuditPreview,
           getEditorSnapshot,
           setEditorSnapshot,
+          runLabReportCode,
+          sendLabReportInput,
+          stopLabReportRun,
           runNotebookCode,
           runDiagramCode,
           sendDiagramInput,
@@ -1813,7 +1820,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           renderExecutionQueueState();
           setRunButtonState(true, activeRunSource || 'editor');
           const notice = `[Awaiting execution… (${ordinal(executionQueueState.position)} in line)]\n`;
-          if (['notebook', 'diagram'].includes(activeRunSource)) inlineRunHandlers?.onOutput?.(notice);
+          if (['notebook', 'diagram', 'lab_report'].includes(activeRunSource)) inlineRunHandlers?.onOutput?.(notice);
           else appendOut(notice);
         });
         socket.on('run_queue_update', msg => {
@@ -1831,7 +1838,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         socket.on('run_ack', () => {
           clearExecutionQueueState();
           setRunButtonState(true, activeRunSource || 'editor');
-          if (['notebook', 'diagram'].includes(activeRunSource)) {
+          if (['notebook', 'diagram', 'lab_report'].includes(activeRunSource)) {
             inlineRunHandlers?.onAck?.();
             return;
           }
@@ -1840,7 +1847,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         socket.on('output', msg => {
           let s = msg.data || '';
           if (!s) return;
-          if (['notebook', 'diagram'].includes(activeRunSource)) {
+          if (['notebook', 'diagram', 'lab_report'].includes(activeRunSource)) {
             inlineRunHandlers?.onOutput?.(s);
             return;
           }
@@ -1892,7 +1899,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         socket.on('finished', () => {
           flushQueuedShellOutput();
           clearExecutionQueueState();
-          if (['notebook', 'diagram'].includes(activeRunSource)) {
+          if (['notebook', 'diagram', 'lab_report'].includes(activeRunSource)) {
             inlineRunHandlers?.onFinished?.();
             inlineRunHandlers = null;
             setRunButtonState(false);
@@ -2126,7 +2133,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       clearExecutionQueueState();
       waitingForUserInput = false;
       _inTraceback = false;
-      if (['notebook', 'diagram'].includes(activeRunSource)) {
+      if (['notebook', 'diagram', 'lab_report'].includes(activeRunSource)) {
         inlineRunHandlers?.onOutput?.('[Connection lost. Check your network connection and keep this tab open.]\n');
         inlineRunHandlers?.onFinished?.();
         inlineRunHandlers = null;
@@ -2172,8 +2179,8 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         notifyRunState();
         refreshEagleIDEContext();
         return;
-      } else if (isProgramRunning && ['notebook', 'diagram'].includes(activeRunSource)) {
-        runBtn.textContent = activeRunSource === 'diagram' ? 'Diagram Running' : 'Notebook Running';
+      } else if (isProgramRunning && ['notebook', 'diagram', 'lab_report'].includes(activeRunSource)) {
+        runBtn.textContent = activeRunSource === 'diagram' ? 'Diagram Running' : activeRunSource === 'lab_report' ? 'Report Running' : 'Notebook Running';
         runBtn.disabled = true;
         runBtn.classList.remove('stop');
         runBtn.classList.add('run-disabled');
@@ -2190,7 +2197,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       }
       runBtn.classList.toggle('run', !isProgramRunning);
       runBtn.title = isProgramRunning
-        ? (['notebook', 'diagram'].includes(activeRunSource) ? 'Inline code is running' : (activeRunSource === 'step' ? 'Step Mode is recording this execution' : 'Stop current program'))
+        ? (['notebook', 'diagram', 'lab_report'].includes(activeRunSource) ? 'Inline code is running' : (activeRunSource === 'step' ? 'Step Mode is recording this execution' : 'Stop current program'))
         : 'Run current program';
       if (!isProgramRunning) document.getElementById('stepModeBtn')?.removeAttribute('disabled');
       notifyRunState();
@@ -8775,6 +8782,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       const usesRubric = gradingMode === 'rubric_beta' || gradingMode === 'external';
       detail.innerHTML = `
         <h4>${escapeHtml(assignment.name)}</h4>
+        ${assignment.examMode?'<button class="btn run" type="button" data-assignment-exam>Exam dashboard · access, pauses and all attempts</button>':''}
         ${window.AssignmentWorkflow.teacherToolbar(assignment, !isCoTeacher())}
         <section class="assignment-development-actions assignment-finalization-card"><strong>${assignment.gradingCompletedAt ? 'Grading finalized' : 'Finalize grading'}</strong><p>${assignment.gradingCompletedAt ? (assignment.historyCleanup === 'pending' ? 'Edit history cleanup is scheduled.' : assignment.historyCleanup === 'overdue' ? 'Edit history cleanup is overdue. Contact your administrator.' : 'Edit history cleanup is complete.') : 'Close submissions and schedule edit history deletion within three days. Submitted work, grades and feedback stay available.'}</p><div>${!assignment.gradingCompletedAt && assignment.submissions?.length ? '<button type="button" class="btn secondary assignment-development-open">Browse edit histories</button>' : ''}${!isCoTeacher() && !assignment.gradingCompletedAt ? '<button type="button" class="btn secondary assignment-grading-complete">Finalize grading</button>' : ''}</div></section>
         <div class="meta assignment-markdown" data-assignment-markdown="${escapeHtml(assignment.id || assignment.name)}" style="margin-bottom:12px;">${escapeHtml(assignment.task || '(No task description)')}</div>
@@ -8904,6 +8912,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       window.AssignmentWorkflow.bindTeacher(detail, assignment, !isCoTeacher());
       detail.querySelector('.edit-assignment-btn')?.addEventListener('click', () => showAssignmentModal(assignment));
       detail.querySelector('.lock-assignment-btn')?.addEventListener('click', (event) => toggleAssignmentActive(assignment.id, event.currentTarget.dataset.active !== 'true'));
+      detail.querySelector('[data-assignment-exam]')?.addEventListener('click',async()=>{await window.EagleFeatures.load('eagleLab');window.LabExams.teacherReview(assignment);});
       detail.querySelector('.delete-assignment-btn')?.addEventListener('click', () => deleteAssignment(assignment.id));
       detail.querySelector('.copy-assignment-btn')?.addEventListener('click', () => copyAssignmentToClass(assignment.id));
       detail.querySelector('#assignmentAiRigor')?.addEventListener('input', (event) => {
@@ -9171,7 +9180,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           <label>Assignment Name</label>
           <input type="text" id="modalAssignmentName" value="${escapeHtml(existingAssignment?.name || '')}" ${existingAssignment ? 'disabled' : ''} placeholder="e.g., Loops Practice 1" />
           <label>Assignment Type</label>
-          <select id="modalAssignmentType"><option value="standard" ${existingAssignment?.assignmentType !== 'lab_report' ? 'selected' : ''}>Standard assignment</option><option value="lab_report" ${existingAssignment?.assignmentType === 'lab_report' ? 'selected' : ''}>Lab report</option></select>
+          <label class="lab-exam-composer"><input type="checkbox" id="modalLabExamMode" ${existingAssignment?.examMode ? 'checked' : ''} ${existingAssignment?.releasedAt ? 'disabled' : ''}> Exam mode · manually opened, focus monitored</label><select id="modalAssignmentType"><option value="standard" ${existingAssignment?.assignmentType !== 'lab_report' ? 'selected' : ''}>Standard assignment</option><option value="lab_report" ${existingAssignment?.assignmentType === 'lab_report' ? 'selected' : ''}>Lab report</option></select>
           <div class="option-help">Lab reports are continuous, autosaving pages with written responses, fill-in blanks, and procedure checklists.</div>
           <label>Task Description</label>
           <textarea id="modalAssignmentTask" placeholder="Describe what students need to do...">${escapeHtml(existingAssignment?.task || '')}</textarea>
@@ -9320,11 +9329,11 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           alert('Please enter an assignment name.');
           return;
         }
-        if (assignmentType === 'lab_report' && quizQuestions.some(question => !['written', 'fill_blank', 'procedure', 'text_box', 'image', 'video', 'image_upload', 'diagram', 'diagram_response'].includes(question.type))) {
+        if (assignmentType === 'lab_report' && quizQuestions.some(question => !['written', 'fill_blank', 'procedure', 'text_box', 'image', 'video', 'image_upload', 'diagram', 'diagram_response', 'coding_response', 'multiple_choice'].includes(question.type))) {
           alert('Remove incompatible question types before saving this lab report.');
           return;
         }
-        if (assignmentType === 'standard' && quizQuestions.some(question => ['text_box','image','video','image_upload','diagram','diagram_response'].includes(question.type))) {
+        if (assignmentType === 'standard' && quizQuestions.some(question => ['text_box','image','video','image_upload','diagram','diagram_response','coding_response'].includes(question.type))) {
           alert('Remove report-only items before saving this as a standard assignment.');
           return;
         }
@@ -9333,6 +9342,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           name,
           task,
           assignmentType,
+          examMode: assignmentType === 'lab_report' && !!modal.querySelector('#modalLabExamMode')?.checked,
           dueAt,
           maxScore,
           allowFileSubmission,

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from flask import jsonify, request
 import lab_diagrams
+import lab_exams
 
 
 MAX_DRAFT_BYTES = 512_000
@@ -132,7 +133,14 @@ def _clean_responses(assignment: dict, raw: object) -> list[dict]:
         question = questions[question_id]
         kind = question.get("type")
         answer = response.get("answer")
-        if kind == "diagram_response":
+        if kind == "multiple_choice":
+            options = question.get("options", [])
+            if question.get("multiSelect"):
+                if not isinstance(answer, list) or len(answer) != len(set(str(a) for a in answer)) or any(type(a) is not int or not 0 <= a < len(options) for a in answer):
+                    raise ValueError("Invalid answer options")
+            elif answer is not None and (type(answer) is not int or not 0 <= answer < len(options)):
+                raise ValueError("Invalid answer option")
+        elif kind == "diagram_response":
             answer = lab_diagrams.validate(answer) if answer is not None else None
         elif kind == "procedure":
             steps = question.get("steps") or []
@@ -154,7 +162,7 @@ def register(app, eagle, *, base_dir: Path):
 
     @app.after_request
     def private_report_responses(response):
-        if request.path.startswith('/api/lab-reports/'):
+        if request.path.startswith(('/api/lab-reports/', '/api/lab-exams/')):
             response.headers['Cache-Control'] = 'private, no-store'
         return response
 
@@ -171,6 +179,10 @@ def register(app, eagle, *, base_dir: Path):
         class_id = assignment.get("targetClassId")
         if not class_id or not eagle._user_in_class(eagle._find_user(email) or student, class_id):
             return None, None, (jsonify(ok=False, error="Lab report is not assigned to your class"), 403)
+        if lab_exams.enabled(assignment):
+            reason = lab_exams.access_error(assignment, email, request.headers.get("X-Exam-Client", ""))
+            if reason:
+                return None, None, (jsonify(ok=False, error=reason), 403)
         return student, assignment, None
 
     @app.get("/api/lab-reports/folders")
@@ -198,15 +210,16 @@ def register(app, eagle, *, base_dir: Path):
         for question in quiz.get("questions", []):
             question.pop("acceptedAnswers", None)
             question.pop("correctAnswer", None)
+            question.pop("correctAnswers", None)
         email = student["email"].strip().lower()
         submission = next((s for s in assignment.get("submissions", []) if s.get("email", "").lower() == email), {})
         limit = eagle.assignment_workflow.attempt_limit(eagle, assignment, email, "quiz")
         reason = eagle.assignment_workflow.submission_error(eagle, assignment, student)
-        if not reason and limit > 0 and submission.get("quizSubmissionCount", 0) >= limit:
+        if not lab_exams.enabled(assignment) and not reason and limit > 0 and submission.get("quizSubmissionCount", 0) >= limit:
             reason = "Maximum report submissions reached"
-        return jsonify(ok=True, quiz=quiz, name=assignment.get("name"), task=assignment.get("task"),
+        return jsonify(ok=True, quiz=quiz, examMode=lab_exams.enabled(assignment), name=assignment.get("name"), task=assignment.get("task"),
                        readOnly=bool(reason), readOnlyReason=reason or "", submittedAt=submission.get("submittedAt"),
-                       savedResponses=[{key: r.get(key) for key in ("questionId", "questionType", "answer")} for r in submission.get("quizResponses", [])])
+                       savedResponses=[] if lab_exams.enabled(assignment) else [{key: r.get(key) for key in ("questionId", "questionType", "answer")} for r in submission.get("quizResponses", [])])
 
     @app.get("/api/lab-reports/<assignment_id>/draft")
     def lab_report_draft_get(assignment_id):
@@ -265,7 +278,7 @@ def register(app, eagle, *, base_dir: Path):
         if not eagle._class_dashboard_access(teacher["email"], class_id):
             return jsonify(ok=False, error="Class teacher access required"), 403
         assignments = [
-            {key: assignment.get(key) for key in ("id", "name", "task", "targetClassId", "assignmentType")}
+            {key: assignment.get(key) for key in ("id", "name", "task", "targetClassId", "assignmentType", "examMode", "examOpen")}
             for assignment in eagle._list_assignments()
             if assignment.get("assignmentType") == "lab_report" and assignment.get("targetClassId") == class_id
         ]
@@ -286,6 +299,7 @@ def register(app, eagle, *, base_dir: Path):
                     for question in quiz.get("questions", []):
                         question.pop("acceptedAnswers", None)
                         question.pop("correctAnswer", None)
+                        question.pop("correctAnswers", None)
                     return jsonify(ok=True, quiz=quiz, draft=store.get(assignment["id"], account),
                                    name=assignment.get("name"), task=assignment.get("task"))
                 data = request.get_json(silent=True)

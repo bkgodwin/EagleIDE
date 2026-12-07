@@ -56,6 +56,7 @@ import workspace_history
 from lesson_plan_features import register as register_lesson_plan_features
 from eagle_lab_features import register as register_eagle_lab_features
 from lab_reports import register as register_lab_reports, MAX_DRAFT_BYTES as MAX_LAB_REPORT_RESPONSE_BYTES
+import lab_exams
 import lab_diagrams
 from network_features import register as register_network_features
 from sandbox_containment import landlock_status
@@ -8657,7 +8658,7 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
         role = "admin"
 
     if info:
-        if role == "student":
+        if role == "student" and not payload.get("labReport"):
             selected_class_id = str(payload.get("classId") or payload.get("class_id") or "").strip()
             allowed, access_error = _student_ide_access_allowed(info, selected_class_id)
             if not allowed:
@@ -8665,6 +8666,26 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
         email = str(info.get("email") or "").strip().lower()
         if not email:
             return None, "Run rejected: account identity is unavailable"
+        report_run = payload.get("labReport")
+        with _assignment_lock:
+            active_exam = lab_exams.active_for(sys.modules[__name__], email) if role == "student" else None
+            report = _load_assignment(str((report_run or {}).get("assignmentId") or "")) if isinstance(report_run, dict) else None
+            if report_run is not None:
+                if not report or report.get("assignmentType") != "lab_report":
+                    return None, "Lab report not found"
+                if role == "student" and (not _user_in_class(_find_user(email) or {}, report.get("targetClassId")) or not (report.get("releasedAt") or report.get("active"))):
+                    return None, "Lab report is not assigned to your class"
+                if role == "teacher" and not _assignment_access(info, report):
+                    return None, "Lab report access denied"
+                if lab_exams.enabled(report) and role == "student":
+                    error = lab_exams.access_error(report, email, report_run.get("clientId", ""))
+                    if error:
+                        return None, error
+                question = next((q for q in (report.get("quiz") or {}).get("questions", []) if q.get("id") == report_run.get("questionId") and q.get("type") == "coding_response"), None)
+                if not question or payload.get("groupProject") is not None or file_path or str(payload.get("language") or "python") != question.get("codeLanguage", "python"):
+                    return None, "Invalid lab report coding run"
+            if active_exam and (not report or active_exam["id"] != report["id"]):
+                return None, "Finish your exam before using the IDE"
         token = {"student":user_token, "teacher":teacher_token, "admin":admin_token,
                  "wiki_manager":str(payload.get("wiki_manager_token") or "")}[role]
         previous = _socket_sid_info.get(sid)
@@ -8675,7 +8696,7 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
                 _set_teacher_stream_state_for_sid(sid, old_class, False)
             _socket_sid_rooms[sid] = set()
         _socket_sid_info[sid] = {**(_socket_sid_info.get(sid) or {}), "email":email, "role":role, "token":token}
-        restricted = role == "student" and _guest_workspace(info)
+        restricted = bool(report_run) or (role == "student" and _guest_workspace(info))
         root = None if restricted else _get_user_dir(email)
         if root is not None:
             root.mkdir(parents=True, exist_ok=True)
@@ -9361,6 +9382,14 @@ def on_send_input(payload):
     if not r:
         emit("output", {"data": "[Input ignored: no active process]\n"})
         return
+    with _execution_admission_lock:
+        entry = ((_active_runs_by_sid.get(request.sid) or {}).get("entry") or {})
+    if (entry.get("payload") or {}).get("labReport"):
+        _, error = _resolve_execution_context(entry["payload"], request.sid)
+        if error:
+            _stop_active_execution(request.sid)
+            emit("output", {"data": "[Exam input rejected: attempt access changed]\n"})
+            return
     try:
         r.send_stdin(str(data))
     except Exception:
@@ -9981,7 +10010,7 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
     if isinstance(quiz, dict):
         question_types = {"multiple_choice", "written", "multiple_choice_code", "written_code", "fill_blank", "procedure"}
         if normalized["assignmentType"] == "lab_report":
-            question_types.update({"text_box", "image", "video", "image_upload", "diagram", "diagram_response"})
+            question_types.update({"text_box", "image", "video", "image_upload", "diagram", "diagram_response", "coding_response"})
         questions = []
         for q in (quiz.get("questions") or []):
             if not isinstance(q, dict):
@@ -9992,6 +10021,9 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
                 q_type = "written"
             qn["type"] = q_type
             qn["question"] = str(qn.get("question") or "").strip()
+            if q_type == "coding_response":
+                qn["starterCode"] = str(qn.get("starterCode") or "")[:20000]
+                qn["codeLanguage"] = "javascript" if qn.get("codeLanguage") == "javascript" else "python"
             if q_type in {"diagram", "diagram_response"}:
                 qn["diagram"] = lab_diagrams.validate(qn.get("diagram", lab_diagrams.empty()))
             try:
@@ -10011,6 +10043,9 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
                 if options:
                     answer_idx = max(0, min(len(options) - 1, answer_idx))
                 qn["correctAnswer"] = answer_idx
+                if q_type == "multiple_choice":
+                    qn["multiSelect"] = qn.get("multiSelect") is True
+                    qn["correctAnswers"] = sorted(set(i for i in (qn.get("correctAnswers") or []) if type(i) is int and 0 <= i < len(options))) if qn["multiSelect"] else []
             if q_type in {"multiple_choice_code", "written_code"}:
                 qn["codeSnippet"] = str(qn.get("codeSnippet") or "")
                 code_lang = str(qn.get("codeLanguage") or "python").strip().lower()
@@ -10069,11 +10104,26 @@ def _lab_report_quiz_error(quiz: object) -> str:
         return ""
     if not isinstance(quiz, dict) or not isinstance(quiz.get("questions", []), list):
         return "Lab report sections must be a question list"
-    allowed = {"written", "fill_blank", "procedure", "text_box", "image", "video", "image_upload", "diagram", "diagram_response"}
+    allowed = {"written", "fill_blank", "procedure", "text_box", "image", "video", "image_upload", "diagram", "diagram_response", "coding_response", "multiple_choice"}
     diagram_bytes = 0
     for question in quiz.get("questions", []):
         if not isinstance(question, dict) or str(question.get("type") or "written") not in allowed:
             return "Unsupported lab report item type"
+        if question.get("type") in {"coding_response", "multiple_choice"}:
+            if not isinstance(question.get("question"), str) or not question["question"].strip() or len(question["question"]) > 20000:
+                return "Every question needs instructions of at most 20,000 characters"
+            if type(question.get("points")) is not int or not 1 <= question["points"] <= 10000:
+                return "Question points must be an integer from 1 to 10,000"
+        if question.get("type") == "coding_response":
+            if not isinstance(question.get("starterCode", ""), str) or len(question.get("starterCode", "")) > 20000 or question.get("codeLanguage", "python") not in {"python", "javascript"}:
+                return "Coding responses need Python or JavaScript and at most 20,000 starter characters"
+        if question.get("type") == "multiple_choice":
+            options = question.get("options")
+            if not isinstance(options, list) or not 2 <= len(options) <= 20 or any(not isinstance(o, str) or not o.strip() or len(o) > 1000 for o in options):
+                return "Multiple choice needs 2–20 nonempty options of at most 1,000 characters"
+            answers = question.get("correctAnswers") if question.get("multiSelect") is True else [question.get("correctAnswer")]
+            if not isinstance(answers, list) or not answers or len(answers) != len(set(str(a) for a in answers)) or any(type(a) is not int or not 0 <= a < len(options) for a in answers):
+                return "Select the correct answer or answers"
         if question.get("type") in {"diagram", "diagram_response"}:
             try:
                 diagram = lab_diagrams.validate(question.get("diagram", lab_diagrams.empty()))
@@ -10173,7 +10223,7 @@ def _assignment_quiz_complete(assignment: dict, submission: Optional[dict]) -> t
             continue
         answer = response.get("answer")
         if question.get("type") in {"multiple_choice", "multiple_choice_code"}:
-            is_answered = isinstance(answer, int) and not isinstance(answer, bool)
+            is_answered = bool(answer) and all(type(i) is int for i in answer) if question.get("multiSelect") and isinstance(answer, list) else isinstance(answer, int) and not isinstance(answer, bool)
         elif question.get("type") == "procedure":
             steps = question.get("steps") or []
             is_answered = isinstance(answer, list) and len(answer) == len(steps) and all(type(item) is bool for item in answer)
@@ -10445,6 +10495,9 @@ def _student_assignment_payload(assignment: dict, student_email: str, *, include
             payload["controlledFilePath"] = ""
             payload["fileControlError"] = str(exc) if isinstance(exc, ValueError) else "Could not create your assignment file. Refresh or tell your teacher."
     payload.pop("submissions", None)
+    payload.pop("examStudents", None)
+    if lab_exams.enabled(assignment):
+        payload["exam"] = lab_exams.student_summary(assignment, student_email)
     for teacher_only_field in (
         "studentExtensions",
         "sameDayExtensions",
@@ -10462,8 +10515,9 @@ def _student_assignment_payload(assignment: dict, student_email: str, *, include
         for question in quiz_copy.get("questions", []) or []:
             if isinstance(question, dict):
                 question.pop("correctAnswer", None)
+                question.pop("correctAnswers", None)
                 question.pop("acceptedAnswers", None)
-    payload["quiz"] = quiz_copy
+    payload["quiz"] = None if lab_exams.enabled(assignment) else quiz_copy
     submission = next(
         (row for row in (assignment.get("submissions") or []) if (row.get("email") or "").lower() == student_email.lower()),
         None,
@@ -10676,6 +10730,8 @@ def _create_assignment_locked():
         "name": name,
         "task": task,
         "assignmentType": assignment_type,
+        "examMode": assignment_type == "lab_report" and data.get("examMode") is True,
+        "examOpen": False,
         "maxScore": max_score,
         "allowFileSubmission": False if assignment_type == "lab_report" else bool(data.get("allowFileSubmission", True)),
         "allowGroupSubmission": assignment_type != "lab_report" and data.get("allowGroupSubmission") is True,
@@ -10756,6 +10812,15 @@ def _update_assignment_locked():
         if assignment_type == "lab_report" and assignment.get("fileControl"):
             return jsonify(ok=False, error="File-control assignments cannot become lab reports"), 409
         assignment["assignmentType"] = assignment_type
+    if "examMode" in data:
+        mode = data["examMode"] is True
+        if mode != bool(assignment.get("examMode")) and (assignment.get("releasedAt") or assignment.get("submissions") or assignment.get("examStudents")):
+            return jsonify(ok=False, error="Copy this report to change exam mode after release"), 409
+        assignment["examMode"] = assignment.get("assignmentType") == "lab_report" and mode
+    if lab_exams.enabled(assignment) and "quiz" in data and data["quiz"] != assignment.get("quiz") and assignment.get("examStudents"):
+        return jsonify(ok=False, error="Copy the exam to change questions after attempts have started"), 409
+    if lab_exams.enabled(assignment) and assignment.get("examStudents") and data.get("classId", assignment.get("targetClassId")) != assignment.get("targetClassId"):
+        return jsonify(ok=False, error="Copy the exam to change its class after attempts have started"), 409
     if "task" in data:
         assignment["task"] = data["task"]
     if "maxScore" in data:
@@ -10930,6 +10995,8 @@ def _copy_assignment_to_class_locked():
         "allowFileSubmission": bool(source.get("allowFileSubmission", True)),
         "allowMultiFileSubmission": bool(source.get("allowMultiFileSubmission", False)),
         "allowGroupSubmission": bool(source.get("allowGroupSubmission", False)),
+        "examMode": lab_exams.enabled(source),
+        "examOpen": False,
         "allowSubmissionAnyTime": bool(source.get("allowSubmissionAnyTime", False)),
         "maxFileSubmissions": source.get("maxFileSubmissions", 0),
         "fileControl": False,
@@ -12987,6 +13054,8 @@ def get_quiz(assignment_reference: str):
     if not assignment:
         return jsonify(ok=False, error="Assignment not found"), 404
     
+    if lab_exams.enabled(assignment):
+        return jsonify(ok=False, error="Open this exam from The Lab"), 403
     quiz = assignment.get("quiz")
     if not quiz:
         return jsonify(ok=False, error="No quiz for this assignment"), 404
@@ -13022,6 +13091,7 @@ def get_quiz(assignment_reference: str):
     for question in quiz_copy.get("questions", []):
         if question.get("type") in {"multiple_choice", "multiple_choice_code"}:
             question.pop("correctAnswer", None)
+            question.pop("correctAnswers", None)
         if question.get("type") == "fill_blank":
             question.pop("acceptedAnswers", None)
     max_submissions = assignment_workflow.attempt_limit(sys.modules[__name__], assignment, user.get("email", ""), "quiz")
@@ -13071,6 +13141,10 @@ def _submit_quiz_locked():
     if not quiz:
         return jsonify(ok=False, error="No quiz for this assignment"), 404
 
+    if lab_exams.enabled(assignment):
+        exam_error = lab_exams.access_error(assignment, student_email, request.headers.get("X-Exam-Client", ""))
+        if exam_error:
+            return jsonify(ok=False, error=exam_error), 403
     quiz_score = 0
     questions = {q.get("id"): q for q in quiz.get("questions", []) if q.get("type") not in {"text_box", "image", "video", "diagram"}}
     if not isinstance(quiz_responses, list) or len(quiz_responses) > len(questions):
@@ -13085,7 +13159,10 @@ def _submit_quiz_locked():
         seen.add(identity)
         question = questions[identity]
         answer = response.get("answer", "")
-        if question.get("type") in {"multiple_choice", "multiple_choice_code"}:
+        if question.get("type") == "multiple_choice" and question.get("multiSelect"):
+            if not isinstance(answer, list) or len(answer) != len(set(str(a) for a in answer)) or any(type(a) is not int or not 0 <= a < len(question.get("options", [])) for a in answer):
+                return jsonify(ok=False, error="Invalid answer options"), 400
+        elif question.get("type") in {"multiple_choice", "multiple_choice_code"}:
             if answer is not None and (type(answer) is not int or not 0 <= answer < len(question.get("options", []))):
                 return jsonify(ok=False, error="Invalid answer option"), 400
         elif question.get("type") == "procedure":
@@ -13109,11 +13186,13 @@ def _submit_quiz_locked():
             app.extensions["lab_report_response_images"].validate(assignment, student_email, clean_responses)
         except ValueError as exc:
             return jsonify(ok=False, error=str(exc)), 400
+    if lab_exams.enabled(assignment) and len(clean_responses) != len(questions):
+        return jsonify(ok=False, error="Every exam question requires a response"), 400
     quiz_responses = clean_responses
     for response in quiz_responses:
         question = questions[response["questionId"]]
         if question.get("type") in {"multiple_choice", "multiple_choice_code"}:
-            if response.get("answer") == question.get("correctAnswer"):
+            if lab_exams.auto_score(question, response.get("answer")) == question.get("points", 0):
                 response["isCorrect"] = True
                 response["pointsEarned"] = question.get("points", 0)
                 quiz_score += question.get("points", 0)
@@ -13149,7 +13228,7 @@ def _submit_quiz_locked():
             current_count = max(0, int(submissions[existing_idx].get("quizSubmissionCount", 0)))
         except Exception:
             current_count = 0
-    if max_submissions > 0 and current_count >= max_submissions:
+    if not lab_exams.enabled(assignment) and max_submissions > 0 and current_count >= max_submissions:
         return jsonify(ok=False, error="Maximum quiz submissions reached"), 403
 
     previous = copy.deepcopy(submissions[existing_idx]) if existing_idx is not None else {}
@@ -13192,6 +13271,8 @@ def _submit_quiz_locked():
         })
 
     assignment["submissions"] = submissions
+    if lab_exams.enabled(assignment):
+        lab_exams.finish(assignment, student_email, next(sub for sub in submissions if sub.get("email") == student_email))
     if _save_assignment(assignment):
         if assignment.get("assignmentType") == "lab_report":
             drafts = globals().get("_lab_report_drafts")
@@ -14017,6 +14098,7 @@ _eagle_lab_store = register_eagle_lab_features(
     infra_access=app.extensions["infra_lab_access"],
 )
 _lab_report_drafts = register_lab_reports(app, sys.modules[__name__], base_dir=LAB_REPORT_DATA_DIR)
+lab_exams.register(app, sys.modules[__name__])
 _lab_diagrams = lab_diagrams.register(app, sys.modules[__name__], EAGLE_LAB_DATA_DIR / "diagrams")
 register_classroom_features(app, socketio)
 editor_annotations.register(app, sys.modules[__name__])
