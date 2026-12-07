@@ -36,7 +36,8 @@ try{
   assert.equal(await student.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('network-sim')).length),0);
   const access=await student.request.get(base+'/api/eagle-lab/access',{headers:{'X-User-Token':'fixture-student'}}).then(r=>r.json());
   assert.equal(access.data.infra_available,true);assert.equal(access.data.server_available,false);
-  assert.equal(await student.locator('#labTabDataCenter').isVisible(),false);
+  assert.equal(await student.locator('#labTabDataCenter').isVisible(),true);
+  assert.equal(await student.locator('#labTabDataCenter').isDisabled(),true);
   await shot(student,'lab-infra-home');
   await student.evaluate(()=>document.body.classList.remove('light-mode'));
   await shot(student,'lab-infra-home-dark');

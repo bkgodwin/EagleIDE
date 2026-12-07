@@ -14,7 +14,12 @@ test('The Lab is lazy loaded with reports and class-scoped workspace tabs', () =
   assert.match(html, /id="eagleLabView"/);
   assert.match(html, /class="eagle-lab-name">The Lab</);
   assert.doesNotMatch(html, /Eagle Lab|Diagram Tool/);
-  assert.match(html, /data-lab-tab="data-center"[^>]+hidden/);
+  for (const id of ['labTabDataCenter', 'labDataCenterCard']) {
+    const control = html.match(new RegExp(`<button\\b[^>]*id="${id}"[^>]*>`))?.[0];
+    assert.ok(control, id);
+    assert.match(control, /\bdisabled\b/);
+    assert.doesNotMatch(control, /\bhidden\b/);
+  }
   assert.match(html, /id="eagleLabReportWorkspace"/);
   assert.doesNotMatch(html, /<script[^>]+eagle-lab\.js/);
 });

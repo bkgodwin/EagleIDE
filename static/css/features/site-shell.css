@@ -41,9 +41,10 @@ body.wiki-mode.light-mode { background:#edf3f8; }
 .public-class-featured { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
 .public-class-featured h3 { width:100%; font-size:15px; margin:0; }
 .public-class-featured .lesson-plan-resource-tile { color:var(--lab-text); }
-.lab-public-tools { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:0 0 24px; }
+.lab-public-tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:0 0 24px; }
 .lab-public-tools button { display:grid; gap:10px; padding:20px; text-align:left; background:var(--lab-glass); color:var(--lab-text); border:1px solid var(--lab-line); border-top:2px solid var(--lab-blue); border-radius:0; cursor:pointer; }
 .lab-public-tools strong { font-size:20px; }.lab-public-tools span { color:var(--lab-muted); font-size:13px; line-height:1.5; }
+.lab-public-tools button:disabled,.lab-tabs button:disabled { opacity:.55; cursor:not-allowed; }
 body.guest-workspace #eagleLabView .lab-coursework,body.guest-workspace #eagleLabView .lab-report-placeholder { display:none; }
 body.guest-workspace #workspaceSwitchBtn,body.guest-workspace #fileBrowserTabPane,body.guest-workspace #saveDraftBtn { display:none !important; }
 body.guest-workspace #modeSelectorWrap { display:inline-flex !important; }

@@ -47,12 +47,17 @@ try{
  assert.match(await run(page,'print("guest hello")'),/guest hello/);
  assert.match(await run(page,'import math'),/Imports are unavailable/);
  assert.match(await run(page,'open("no.txt", "w")'),/File operations are unavailable/);
- await page.locator('#eagleLabViewBtn').click();await page.locator('#eagleLabManualBtn').click();await page.locator('.lab-manual-window').waitFor();
+ await page.locator('#eagleLabViewBtn').click();
+ await page.locator('#labDataCenterCard').waitFor();
+ for(const id of ['labDataCenterCard','labTabDataCenter']){assert.equal(await page.locator('#'+id).isVisible(),true);assert.equal(await page.locator('#'+id).isDisabled(),true);}
+ await page.evaluate(()=>window.EagleLab.selectTab('data-center'));assert.equal(await page.locator('#labPanelReports').isVisible(),true);
+ await page.locator('#labTabReports').focus();await page.keyboard.press('ArrowRight');await page.locator('.lab-diagram-library').waitFor();
+ await page.locator('#eagleLabManualBtn').click();await page.locator('.lab-manual-window').waitFor();
  await page.locator('#eagleLabDiagramBtn').click();await page.locator('[data-guest-diagram]').click();await page.locator('.lab-diagram-editor').waitFor();
  await page.locator('[data-diagram-done]').click();
  await page.locator('#labTabInfra').click();await page.locator('#networkWifiBtn').click();await page.locator('#wifiViewport').waitFor();
  assert.ok(await page.locator('#wifiWorkspace').evaluate(n=>n.clientWidth>innerWidth-40));
- assert.equal(await page.locator('#labTabDataCenter').isVisible(),false);
+ assert.equal(await page.locator('#labTabDataCenter').evaluate(n=>n.hidden),false);assert.equal(await page.locator('#labTabDataCenter').isDisabled(),true);
  await shot(page,'public-infra-fullscreen');
  await page.locator('[data-lab-home]').click();assert.equal(await page.locator('#labPanelReports').isVisible(),true);
  const sharing=await page.request.post(row.url+'/api/teacher/classes/agenda-class/lesson-plans/sharing',{headers:h}).then(r=>r.json());
@@ -65,7 +70,13 @@ try{
  assert.match(await run(classless,'__import__("math")'),/Imports are unavailable/);
  await classless.locator('#ideViewBtn').click();await classless.locator('#languageSelector').selectOption('javascript');
  assert.equal(await classless.evaluate(()=>window.EagleIDE.getContext().getEditorSnapshot().language),'javascript');
- const student=await pageFor('student');await student.locator('#eagleLabViewBtn').click();await student.locator('#labTabInfra').click();
+ const student=await pageFor('student');await student.locator('#eagleLabViewBtn').click();
+ await student.locator('#labDataCenterCard').waitFor();
+ await student.waitForFunction(()=>!document.querySelector('#labDataCenterCard').disabled&&!document.querySelector('#labTabDataCenter').disabled);
+ assert.deepEqual(await student.locator('[data-lab-open]').evaluateAll(nodes=>nodes.filter(n=>!n.hidden).map(n=>n.dataset.labOpen)),await student.locator('[data-lab-tab]').evaluateAll(nodes=>nodes.filter(n=>!n.hidden&&n.dataset.labTab!=='reports').map(n=>n.dataset.labTab)));
+ await shot(student,'lab-datacenter-card');
+ await student.locator('#labDataCenterCard').click();await student.locator('#labPanelDataCenter').waitFor();
+ await student.locator('[data-lab-home]').click();await student.locator('#labTabInfra').click();
  await student.locator('#networkWifiBtn').waitFor();assert.equal(await student.locator('#wifiLabsClass').count(),0);
  assert.equal((await student.request.get(row.url+'/api/network/bootstrap?class_id=other-class',{headers:{'X-User-Token':'agenda-student'}})).status(),404);
  await student.locator('[data-lab-home]').click();await student.locator('#labTabDataCenter').waitFor();
