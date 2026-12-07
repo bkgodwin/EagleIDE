@@ -113,6 +113,48 @@
     });
   }
 
+  function initToolsMenu() {
+    const menu = document.getElementById('ideToolsMenu');
+    if (!menu) return;
+    const controls = document.querySelector('.ide-primary-controls');
+    const toolbar = document.getElementById('ideTopbarTools');
+    const panel = menu.querySelector('.ide-tools-panel');
+    const secondaryActions = ['workspaceHistoryStatus', 'groupMemberIcons', 'saveDraftBtn', 'editorLiveIndicator']
+      .map(id => document.getElementById(id)).filter(Boolean).map(node => {
+        const anchor = document.createComment('compact ' + node.id);
+        node.before(anchor);
+        return {node, anchor};
+      });
+    // Split View and phone widths use the same controls inside Tools. Moving
+    // the nodes preserves their selection, event handlers and account guards.
+    const narrow = window.matchMedia('(max-width: 599px)');
+    const placeControls = () => {
+      if (narrow.matches) panel.prepend(controls);
+      else toolbar.insertBefore(controls, menu);
+      secondaryActions.forEach(({node, anchor}) => {
+        if (narrow.matches) panel.append(node);
+        else anchor.after(node);
+      });
+    };
+    placeControls();
+    narrow.addEventListener('change', placeControls);
+    document.addEventListener('pointerdown', (event) => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+    document.addEventListener('click', (event) => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !menu.open) return;
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    });
+    // A teaching action may open a modal; don't leave the tools above it.
+    menu.querySelectorAll('button.guest-hidden').forEach((button) => {
+      button.addEventListener('click', () => { menu.open = false; });
+    });
+  }
+
   function initLongPressContext() {
     const LONG_MS = 500;
     let timer = null;
@@ -162,6 +204,7 @@
     syncAppHeight();
     syncTabletMode();
     initRoleMenu();
+    initToolsMenu();
     observeWorkspaceSize();
     initLongPressContext();
     document.getElementById('layoutToggleBtn')?.addEventListener('click', () => {

@@ -60,11 +60,11 @@
       <nav class="site-primary-nav" aria-label="Primary navigation">
 
 
-        <button class="site-nav-link site-nav-link--return ide-only" id="wikiReturnBtn" type="button" hidden>← Return to Wiki</button>
-        <button class="site-nav-link site-nav-link--wiki ide-only" id="wikiViewBtn" type="button">The Wiki</button>
+        <button class="site-nav-link site-nav-link--return ide-only" id="wikiReturnBtn" type="button" title="Return to Wiki" hidden>← <span class="site-nav-prefix">Return to </span>Wiki</button>
+        <button class="site-nav-link site-nav-link--wiki ide-only" id="wikiViewBtn" type="button"><span class="site-nav-prefix">The </span>Wiki</button>
 
-        <button class="site-nav-link site-nav-link--ide" id="ideViewBtn" type="button">The IDE</button>
-        <button class="site-nav-link site-nav-link--lab" id="eagleLabViewBtn" type="button" hidden><span aria-hidden="true">▦</span> The Lab</button>
+        <button class="site-nav-link site-nav-link--ide" id="ideViewBtn" type="button"><span class="site-nav-prefix">The </span>IDE</button>
+        <button class="site-nav-link site-nav-link--lab" id="eagleLabViewBtn" type="button" hidden><span class="site-nav-prefix" aria-hidden="true">▦ </span><span class="site-nav-prefix">The </span>Lab</button>
 
 
       </nav>    </div>
@@ -88,47 +88,54 @@
     <div class="topbar-primary-center">
 
       <div class="ide-topbar-tools ide-only" id="ideTopbarTools" aria-label="IDE tools">
-        <div class="control-group" id="modeSelectorWrap">
-          <label class="control-label" for="languageSelector">Lang</label>
-          <select id="languageSelector" class="select">
-            <option value="auto">Auto</option>
-            <option value="python">Python</option>
-            <option value="javascript">JS</option>
-            <option value="html">HTML</option>
-            <option value="css">CSS</option>
-          </select>
-        </div>
-        <button class="btn secondary" id="themeToggleBtn" title="Toggle light/dark mode" aria-label="Toggle light or dark mode">🌙</button>
-        <button class="btn secondary" id="layoutToggleBtn" title="Switch to horizontal layout: editor above shell and resources" aria-pressed="false">▥ Vertical</button>
-        <label class="control-group topbar-font-control" for="fontRange" title="Editor text size">
-          <span class="control-label">Text</span>
-          <input id="fontRange" type="range" min="12" max="50" value="14" step="1" class="font-range">
-          <span id="fontVal" class="font-val">14</span>
-        </label>
-        <button class="btn secondary" id="autocompleteBtn" title="Toggle autocomplete">Auto On</button>
-        <div id="classSelectorWrap" class="guest-hidden">
-          <div class="class-selector-row">
-            <label class="control-label" for="classSelector">Class</label>
-            <select id="classSelector" class="select"></select>
+        <div class="ide-primary-controls">
+          <div class="control-group" id="modeSelectorWrap">
+            <label class="control-label" for="languageSelector">Lang</label>
+            <select id="languageSelector" class="select">
+              <option value="auto">Auto</option>
+              <option value="python">Python</option>
+              <option value="javascript">JS</option>
+              <option value="html">HTML</option>
+              <option value="css">CSS</option>
+            </select>
+          </div>
+          <div id="classSelectorWrap" class="guest-hidden">
+            <div class="class-selector-row">
+              <label class="control-label" for="classSelector">Class</label>
+              <select id="classSelector" class="select"></select>
+            </div>
           </div>
         </div>
-        <button class="btn secondary guest-hidden" id="streamingToggleBtn" title="Toggle code streaming to students" style="display:none;">📡 Stream Off</button>
-        <button class="btn secondary guest-hidden" id="teacherNotebookPromptBtn" title="Send a notebook prompt to the selected class" style="display:none;">📝 Prompt</button>
-        <button class="btn secondary guest-hidden" id="teacherAttachAgendaBtn" type="button" title="Attach a snapshot of this file to today’s agenda" hidden>＋ Agenda</button>
+        <details class="ide-tools-menu" id="ideToolsMenu">
+          <summary class="btn secondary" title="IDE display settings and teaching tools">Tools <span aria-hidden="true">▾</span></summary>
+          <div class="ide-tools-panel glass-surface" aria-label="IDE settings and teaching tools">
+            <button class="btn secondary" id="themeToggleBtn" title="Toggle light/dark mode" aria-label="Toggle light or dark mode">🌙</button>
+            <button class="btn secondary" id="layoutToggleBtn" title="Switch to horizontal layout: editor above shell and resources" aria-pressed="false">▥ Vertical</button>
+            <label class="control-group topbar-font-control" for="fontRange" title="Editor text size">
+              <span class="control-label">Text</span>
+              <input id="fontRange" type="range" min="12" max="50" value="14" step="1" class="font-range">
+              <span id="fontVal" class="font-val">14</span>
+            </label>
+            <button class="btn secondary" id="autocompleteBtn" title="Toggle autocomplete">Auto On</button>
+            <button class="btn secondary guest-hidden" id="streamingToggleBtn" title="Toggle code streaming to students" style="display:none;">📡 Stream Off</button>
+            <button class="btn secondary guest-hidden" id="teacherNotebookPromptBtn" title="Send a notebook prompt to the selected class" style="display:none;">📝 Prompt</button>
+            <button class="btn secondary guest-hidden" id="teacherAttachAgendaBtn" type="button" title="Attach a snapshot of this file to today’s agenda" hidden>＋ Agenda</button>
+          </div>
+        </details>
       </div>
     </div>
     <div class="topbar-primary-actions">
 
 
 
-      <button class="btn exception-help-btn ide-only" id="exceptionHelpBtn" title="Troubleshooting Assistant" aria-label="Open troubleshooting assistant">🛠️ Help</button>
+      <button class="btn exception-help-btn ide-only" id="exceptionHelpBtn" title="Troubleshooting Assistant" aria-label="Open troubleshooting assistant"><span aria-hidden="true">🛠️</span><span class="topbar-action-label">Help</span></button>
       <span class="file-chip ide-only" id="activeFileChip"><span id="activeFileName"></span></span>
       <div class="group-member-icons ide-only" id="groupMemberIcons" aria-label="Group members" hidden></div>
       <span id="workspaceHistoryStatus" class="workspace-history-status ide-only" role="status"></span>
       <button class="btn secondary ide-only" id="saveDraftBtn" type="button" style="display:none;">Save Draft</button>
       <span id="editorLiveIndicator" class="live-indicator chip chip--live ide-only">Live</span>
       <span class="guest-badge chip" id="guestBadge">Guest</span>
-      <button class="btn secondary ide-only" id="notebookOpenBtn" title="Open notebook" style="display:none;">📓 Notebook</button>
+      <button class="btn secondary ide-only" id="notebookOpenBtn" title="Open notebook" aria-label="Open notebook" style="display:none;"><span aria-hidden="true">📓</span><span class="topbar-action-label">Notebook</span></button>
       <button class="btn btn--admin" id="loginBtn" title="Login">Sign In</button>
       <div class="role-menu" id="roleMenu">
         <button class="btn secondary" id="coteacherModeBtn" type="button" hidden>CoTeacher dashboard</button>

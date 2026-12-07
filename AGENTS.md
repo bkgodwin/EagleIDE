@@ -1002,6 +1002,17 @@ Classroom reconnects send one acknowledged join per class and socket. The server
 
 `static/css/main.css` is the only local stylesheet entry point. It imports tokens, foundations, feature styles, and finally `legacy.css`. Prefer the closest feature file for new rules and preserve the import order. Check desktop, tablet, mobile, light, and dark appearances after layout or token changes.
 
+The shared header stays on one row. `features/site-shell.css` bounds class/file
+labels; IDE appearance and teaching commands live in `#ideToolsMenu`. At widths
+below 600px, `layout.js` moves the existing language/class controls and secondary
+save/presence indicators into that
+disclosure and restores them on widening, preserving handlers and selections.
+`tests/compact_navigation_browser_checks.cjs` starts the synthetic agenda fixture
+and checks header height, hit targets, dropdown bounds, shell tools and navigation
+for teachers, students and guests in both themes. Use the existing `EAGLE_LAB_PYTHON`,
+`EAGLE_LAB_BROWSER`, `EAGLE_LAB_TEST_ENGINE=webkit` and optional
+`EAGLE_LAB_SCREENSHOT_DIR` settings with Playwright available to Node.
+
 The Flask IDE document revalidates and fingerprints local scripts and stylesheet imports from their content. Versioned assets retain their immutable cache policy.
 
 Opening a submission from a roster row or its filename closes the dashboard. The grading row below the topbar returns to the same assignment's Submissions section. Its navigation follows the assignment roster order for all submitted work, including attachments and quiz responses. Submitted originals are read-only. Open test copy creates an editable workspace draft. Show the selected file's playback controls once its protected index confirms recorded edits. Fetch edit frames only on playback or seeking. Score and feedback edits use the reviewed revision. Clearing the code score removes the AI suggestion and preserves quiz credit and feedback. The student API removes teacher-only integrity notes before sending shared feedback.
