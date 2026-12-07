@@ -199,6 +199,14 @@ channels. Their molded cases, ratings, linked two-pole handles and red trip wind
 are drawn separately from connector hit areas. The lamp has a round mounting base.
 These are generic teaching symbols, not vendor CAD or scale installation drawings.
 
+The current 12-position panel uses catalog-controlled breaker origins and a
+110:42 face ratio, with the line side at the center and load screws at the outer
+gutters. Bus conductors are behind an insulated spine; only alternating mounting
+stabs appear in empty bays. Neutral/ground bars and their service bonds sit beside
+the breaker assembly. Case labels and ON/OFF markings use ordinary printed ink,
+without the halo applied to diagram annotations. A breaker's editable Face label
+is printed on its label patch, and its rating remains separate.
+
 NM entry ports use `media: romex`. A jacket joins corresponding breakout ports
 (`NM1_BK`, `_WH`, `_G`, optionally `_RD`) across its endpoints. Exposed conductors
 are not automatically bonded to device screw terminals. They use ordinary
@@ -207,6 +215,28 @@ possible. Entry-to-terminal and AC-to-terminal connections are rejected. Deletin
 a jacket removes its associated conductor terminations. A red conductor requires
 three insulated conductors; three-way pairs and 240 V outlets select this default.
 No nested arbitrary HTML, scripts, URLs or executable circuit descriptions exist.
+
+Cable breakouts occupy distinct per-entry bays, with a full color/role caption on
+each lead row. Device rows have 32-unit pitch and panel rows 22-unit pitch; the
+panel's twelve bays do not overlap even with red conductors exposed. Existing
+node/port identities remain unchanged as shared catalog geometry is updated.
+`diagram-electrical-routing.js` sends jackets outside the enclosure and annotation
+space, then routes inner conductors through separated gutters. It avoids the
+center bus and adjacent breaker faces. Electrical leads/jackets retain individual
+strokes rather than generic bundle count captions; manual bends stay authoritative.
+
+White neutral and ground ports marked `multi` in the trusted catalog accept
+branches. Saved endpoint data cannot override capacity on hot, traveler, AC or
+network ports. Mechanical switches expose a labeled neutral splice, not a neutral
+switch contact. Common only selects a traveler. Complete feed/traveler/load NM
+circuits are checked in all four switch combinations, with crossed travelers,
+reversed cable drawing directions and shared return connections.
+Pointer movement is distinguished from a click: the smaller switch handle toggles
+on release, while dragging anywhere on the device (including the handle) only moves it.
+
+Edited bends snap to the 20-unit world grid; untouched imports and connected
+endpoints retain their coordinates. Click selects a bend, Delete/Backspace or its
+red X removes that bend, and undo restores it. Keyboard arrow steps follow the grid.
 
 The service is ideal 120/240 V split-phase, with neutral/ground bonded in the main
 panel. Switches have two contacts; three-way switches select common to T1 or T2.
@@ -236,6 +266,8 @@ retain focus after state redraws; WebKit's retargeted compatibility click is
 suppressed until the next pointerdown when it escapes the canvas.
 
 Reference anatomy and behavior:
+
+- [Eaton BR/CH loadcenter installation illustrations](https://www.eaton.com/us/en-us/products/low-voltage-power-distribution-control-systems/loadcenters/loadcenter-and-circuit-breaker-installation-tips.html): center line-side bus stabs, outer load side and neutral-bar placement.
 - [Leviton single-pole/three-way terminal diagrams](https://leviton.com/content/dam/leviton/residential/product_documents/instruction_sheet/5601-5603-Instruction-Sheet_EnFrSp.pdf): common, travelers and grounding terminal identity.
 - [Leviton 14-30 outlet](https://leviton.com/content/dam/leviton/residential/product_documents/instruction_sheet/55054_Instruction_Sheet_EnFrSp.pdf): X/Y line, W neutral and separate equipment ground.
 - [Southwire NM-B conductor construction](https://www.southwire.com/wire-cable/building-wire/romex-sup-sup-brand-simpull-sup-sup-copper-type-nm-b-cable/p/28828269): insulated conductors plus bare copper ground.

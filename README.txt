@@ -1479,7 +1479,9 @@ manual choices stay saved. Automatic cable color restores the generated style.
 Wires have a slight black border to keep pale colors visible; weights start at 0.5.
 Drag a wire segment across its direction to shift that portion of the route;
 connected endpoints stay fixed. Double click (or double tap) a wire to add a bend.
-Properties also has Add bend; select a bend and use arrow keys to nudge it.
+Properties also has Add bend. New/edited bends snap to the 20-unit grid, while
+connected endpoints stay fixed. Click a bend to select it; Delete/Backspace or
+its red X removes only that bend. Arrow keys move it one cell; Shift moves five.
 Larger connector targets choose the nearest visible port in dense patch panels.
 AC cords stay black and thicker, with a small tag near each end naming the device
 at the opposite end. They retain side-rail routing. PC DC cables stay independent.
@@ -1495,14 +1497,22 @@ The duplex outlet also appears under Rack equipment / Power for AC rack cords.
 
 Drag breakers into panel bays, or use Properties to choose a numbered position.
 Two-pole breakers need two free adjacent rows on one side. Click a switch handle
-to flip it; click a breaker handle to turn it off/on. Keyboard Enter/Space works.
+to flip it; click a breaker handle to turn it off/on. A switch changes on release,
+and dragging its small handle moves the device without changing the circuit.
+Keyboard Enter/Space works. Breaker labels and ON/OFF markings are printed on the case.
 
 Connect NM cable entry circles first. The jacket snaps to each device and exposes
 black hot, white neutral and bare copper ground leads. Connect each lead to its
-labeled screw terminal. Cables between two three-way switches automatically add
+labeled screw terminal. Each cable has separate, clearly labeled conductor rows.
+Cables between two three-way switches automatically add
 a red traveler; Properties can select two or three insulated wires plus ground.
 Junction/splice terminals permit proper branches and pigtails. Cable entries in
 the panel terminate inside its enclosure before the individual terminations.
+Neutral and ground terminals accept multiple connections. Switches have a neutral
+splice point separate from their common/traveler contacts. Start another wire from
+a connected shared terminal to branch it. Hot, traveler and AC sockets still take
+one wire. Automatic jackets route around the enclosure; individual leads follow
+its wiring gutters, clear of the center bus. Manual bends keep your chosen route.
 
 The main panel supplies ideal 120/240 V split-phase power. A properly connected
 light glows; outlets show a lightning bolt when a hot terminal is live. Open

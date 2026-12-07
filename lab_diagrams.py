@@ -185,7 +185,7 @@ def validate(raw):
             raise ValueError('Wire endpoints must use an existing connector')
         # Physical connectors take one cable; abstract flow pins permit branches.
         key = (node['id'], port['id'])
-        if port['media'] != 'signal' and key in used:
+        if port['media'] != 'signal' and not diagram_electrical.can_branch(port) and key in used:
             raise ValueError('That physical connector already has a cable')
         used.add(key)
         return {'node': node['id'], 'port': port['id']}

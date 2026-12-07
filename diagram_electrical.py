@@ -6,9 +6,13 @@ def breaker(node):
     return node['kind'] in ('us_breaker1', 'us_breaker2')
 
 
+def can_branch(port):
+    return port['media'] == 'electrical' and port.get('multi') is True
+
+
 def ports(node, values, width):
     if breaker(node) and node.get('parent') and int(node.get('slot', 'B0')[1:] or 0) % 2:
-        return [dict(p, x=width-p['x']) for p in values]
+        return [dict(p, x=width-p['x'], direction={'left': 'right', 'right': 'left'}.get(p.get('direction'), p.get('direction'))) for p in values]
     return values
 
 
@@ -39,7 +43,8 @@ def mount(node, panel, catalog):
     poles = catalog[node['kind']]['poles']
     if row + poles > 6:
         raise ValueError('A two-pole breaker needs two adjacent rows')
-    node['x'], node['y'] = panel['x'] + 104 + side * 86, panel['y'] + 140 + row * 42
+    geometry = catalog['us_panel']
+    node['x'], node['y'] = panel['x'] + geometry['breakerX'] + side * geometry['breakerColumn'], panel['y'] + geometry['breakerY'] + row * geometry['breakerPitch']
     return [(panel['id'], f'B{position + i * 2}') for i in range(poles)]
 
 

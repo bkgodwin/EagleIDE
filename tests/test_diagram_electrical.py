@@ -16,11 +16,26 @@ def wire(a, p, b, q, **extra):
 
 
 class ElectricalDiagramTests(unittest.TestCase):
+    def test_neutral_and_ground_connections_can_branch_and_persist(self):
+        a=node('us_three_way','a');b=node('us_switch','b');c=node('us_light','c')
+        wires=[]
+        for terminal in ('N','G'):
+            for destination in ('b','c'):
+                w=wire('a',terminal,destination,terminal);w['id']=terminal+destination;wires.append(w)
+        document=dict(version=1,nodes=[a,b,c],wires=wires)
+        expected=validate(document)
+        with tempfile.TemporaryDirectory() as root:
+            store=DiagramStore(Path(root));store.save('synthetic@example.test','b'*32,'Shared returns',document,0)
+            self.assertEqual(store.get('synthetic@example.test','b'*32)['document'],expected)
+        for destination in ('b','c'):
+            w=wire('a','COM',destination,'COM' if destination=='b' else 'H');w['id']='hot'+destination;w['from']['multi']=True;document['wires'].append(w)
+        with self.assertRaisesRegex(ValueError,'already has'):validate(document)
+
     def test_breakers_mount_with_double_pole_occupancy_and_bounded_fields(self):
         panel=node('us_panel','panel'); b=node('us_breaker2','b',parent='panel',slot='B1')
         doc=dict(version=1,nodes=[panel,b],wires=[])
         clean=validate(doc)
-        self.assertEqual((clean['nodes'][1]['x'],clean['nodes'][1]['y']),(124,160))
+        self.assertEqual((clean['nodes'][1]['x'],clean['nodes'][1]['y']),(20+CATALOG['us_panel']['breakerX'],20+CATALOG['us_panel']['breakerY']))
         self.assertEqual(clean['nodes'][1]['amps'],30)
         bad=copy.deepcopy(doc);bad['wires']=[wire('panel','BUS1','b','LINE1')]
         with self.assertRaisesRegex(ValueError,'bus'):validate(bad)
@@ -68,7 +83,7 @@ class ElectricalDiagramTests(unittest.TestCase):
         source="""
         const M=require('./static/js/diagram-model.js');M.setCatalog(require('./static/diagram-catalog.json'));
         const d=M.empty(),p=M.make('us_panel',40,50),b=M.make('us_breaker2'),r=M.make('us_240',500,50);
-        d.nodes.push(p,b,r);M.move(d,b,144,190);
+        d.nodes.push(p,b,r);Object.assign(b,M.electrical.mount(b,p,1));
         const w=(a,x,z,y)=>M.connect(d,{node:a.id,port:x},{node:z.id,port:y});
         w(p,'NM1',r,'NM1');w(p,'NM1_BK',b,'LOAD1');w(p,'NM1_RD',b,'LOAD2');w(p,'NM1_WH',p,'N1');w(p,'NM1_G',p,'G1');
         w(r,'NM1_BK',r,'X');w(r,'NM1_RD',r,'Y');w(r,'NM1_WH',r,'N');w(r,'NM1_G',r,'G');

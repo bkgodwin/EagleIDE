@@ -5,9 +5,14 @@
     breaker = (n) => /^us_breaker[12]$/.test(n?.kind),
     key = (n, p) => n + ':' + p,
     colors = { black: '#171c23', white: '#ffffff', ground: '#b8753b', red: '#ce303c' };
+  const canBranch = (p) => p?.media === 'electrical' && p.multi === true;
   const ports = (n, catalog) =>
     breaker(n) && n.parent && Number(n.slot?.slice(1)) % 2 === 1
-      ? catalog[n.kind].ports.map((p) => ({ ...p, x: catalog[n.kind].w - p.x }))
+      ? catalog[n.kind].ports.map((p) => ({
+          ...p,
+          x: catalog[n.kind].w - p.x,
+          direction: p.direction === 'left' ? 'right' : p.direction === 'right' ? 'left' : p.direction
+        }))
       : catalog[n.kind].ports;
   function endpoint(doc, e, catalog) {
     const n = doc.nodes.find((n) => n.id === e.node);
@@ -96,8 +101,8 @@
     if (!poles || !Number.isInteger(position) || position < 1 || position > 12 || row + poles > 6)
       throw Error('Choose a free breaker position; a two-pole breaker needs two adjacent rows on one side');
     return {
-      x: panel.x + 104 + side * 86,
-      y: panel.y + 140 + row * 42,
+      x: panel.x + catalog.us_panel.breakerX + side * catalog.us_panel.breakerColumn,
+      y: panel.y + catalog.us_panel.breakerY + row * catalog.us_panel.breakerPitch,
       parent: panel.id,
       slot: 'B' + position
     };
@@ -339,7 +344,8 @@
     settle,
     toggle,
     colors,
-    ports
+    ports,
+    canBranch
   };
   if (typeof module === 'object' && module.exports) module.exports = root.LabDiagramElectrical;
 })(typeof window === 'object' ? window : globalThis);

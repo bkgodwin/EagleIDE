@@ -8,13 +8,14 @@ const ep = (n, p) => ({ node: n.id, port: p });
 function connect(d, a, p, b, q, style) {
   return M.connect(d, ep(a, p), ep(b, q), style);
 }
+function mount(d,n,slot){const p=d.nodes.find(n=>n.kind==='us_panel'),pos=M.electrical.mount(n,p,slot);M.move(d,n,pos.x,pos.y);}
 function circuit() {
   const d = M.empty(),
     panel = M.make('us_panel', 0, 0),
     b = M.make('us_breaker1'),
     lamp = M.make('us_light', 550, 80);
   d.nodes.push(panel, b, lamp);
-  M.move(d, b, 104, 140);
+  mount(d,b,1);
   connect(d, panel, 'NM1', lamp, 'NM1');
   connect(d, panel, 'NM1_BK', b, 'LOAD1');
   connect(d, panel, 'NM1_WH', panel, 'N1');
@@ -105,7 +106,7 @@ test('two-pole breakers occupy adjacent rows and supply opposite 120 V legs', ()
     b = M.make('us_breaker2'),
     r = M.make('us_240', 500, 0);
   d.nodes.push(p, b, r);
-  M.move(d, b, 104, 140);
+  mount(d,b,1);
   connect(d, b, 'LOAD1', r, 'X');
   connect(d, b, 'LOAD2', r, 'Y');
   connect(d, p, 'N1', r, 'N');
@@ -114,7 +115,7 @@ test('two-pole breakers occupy adjacent rows and supply opposite 120 V legs', ()
   assert.equal(E.settle(d, catalog).status.get(r.id).powered, true);
   const overlap = M.make('us_breaker1');
   d.nodes.push(overlap);
-  assert.throws(() => M.move(d, overlap, 104, 182), /occupied/);
+  assert.throws(() => mount(d,overlap,3), /occupied/);
   d.nodes.pop();
   b.slot = 'B11';
   assert.throws(() => M.normalize(d), /adjacent/);
@@ -127,8 +128,8 @@ test('faults isolate the affected branch, preserving another branch on the same 
     s = M.make('us_switch'),
     l = M.make('us_light');
   d.nodes.push(p, a, b, s, l);
-  M.move(d, a, 104, 140);
-  M.move(d, b, 104, 224);
+  mount(d,a,1);
+  mount(d,b,5);
   connect(d, a, 'LOAD1', s, 'COM');
   connect(d, s, 'OUT', p, 'G1');
   connect(d, b, 'LOAD1', l, 'H');

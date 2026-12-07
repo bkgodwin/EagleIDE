@@ -157,7 +157,8 @@ try {
   if ((await inspector.getAttribute('aria-expanded')) === 'false') await inspector.click();
   await page.locator('[data-explicit-bends]').click();
   let edited = await page.evaluate(() => LabDiagram.active().getDocument());
-  assert.equal(edited.wires[11].bends.length, 11);
+  assert.ok(edited.wires[11].bends.length > 0);
+  assert.ok(edited.wires[11].bends.every((p) => p.x % 20 === 0 && p.y % 20 === 0));
   assert.deepEqual(edited.wires[11].from, d.wires[11].from);
   assert.deepEqual(edited.wires[11].to, d.wires[11].to);
   await page.locator('[data-clear-bends]').click();

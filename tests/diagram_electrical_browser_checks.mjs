@@ -101,10 +101,10 @@ try {
       d = M.empty(),
       p = M.make('us_panel', 40, 80),
       b = M.make('us_breaker1'),
-      s = M.make('us_switch', 500, 120),
-      l = M.make('us_light', 770, 120);
+      s = M.make('us_switch', 800, 120),
+      l = M.make('us_light', 1240, 120);
     d.nodes.push(p, b, s, l);
-    M.move(d, b, 144, 220);
+    Object.assign(b,M.electrical.mount(b,p,1));
     window.electricalSaved = [];
     await LabDiagram.open({
       title: 'Classroom electrical circuit',
@@ -150,9 +150,9 @@ try {
       d = M.empty(),
       p = M.make('us_panel', 40, 50),
       b = M.make('us_breaker1'),
-      j = M.make('us_junction', 520, 100);
+      j = M.make('us_junction', 850, 100);
     d.nodes.push(p, b, j);
-    M.move(d, b, 144, 190);
+    Object.assign(b,M.electrical.mount(b,p,1));
     M.connect(d, { node: b.id, port: 'LOAD1' }, { node: j.id, port: 'B1' });
     await LabDiagram.open({
       title: 'Short circuit and reset',
@@ -242,13 +242,13 @@ try {
     b2.switchState = 'off';
     b3.switchState = 'tripped';
     for (const [kind, x, y] of [
-      ['us_switch', 510, 20],
-      ['us_three_way', 780, 20],
-      ['us_light', 1050, 20],
-      ['us_duplex', 510, 320],
-      ['us_240', 780, 320],
-      ['us_junction', 1050, 320],
-      ['us_splice', 510, 620]
+      ['us_switch', 800, 20],
+      ['us_three_way', 1240, 20],
+      ['us_light', 1680, 20],
+      ['us_duplex', 800, 380],
+      ['us_240', 1240, 380],
+      ['us_junction', 1680, 380],
+      ['us_splice', 800, 850]
     ])
       d.nodes.push(M.make(kind, x, y));
     await LabDiagram.open({ title: 'US electrical symbol anatomy', document: d, readOnly: true });
