@@ -256,6 +256,8 @@ Public agendas list teacher display names and class names through `public_lesson
 
 The compact shared header lives in `features/site-shell.css`. Wiki controls stay in the context row below it, including the persistent Show/Hide Contents button. Infra fills the Lab viewport; The Lab wordmark returns home. `tests/test_public_access.py` and `tests/public_access_browser_checks.mjs` cover the new access model. The browser fixture's `--public-access` flag seeds only synthetic classless/teacher/student records.
 
+Direct document assets are fingerprinted by `spa_assets.py`; lazy assets in `feature-loader.js` still use explicit immutable version URLs. Bump the lazy URL whenever its file changes, especially when removing DOM controls. Otherwise returning browsers can execute an old script against new markup and fail before exporting its API. `tests/infra_startup_browser_checks.mjs` checks teacher, student, and guest Infra startup against legacy cached responses.
+
 ## Architectural Boundaries
 
 ### Backend

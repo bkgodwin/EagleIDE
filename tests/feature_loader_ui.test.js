@@ -97,3 +97,23 @@ test('unknown lazy features reject without adding scripts', async () => {
   await assert.rejects(window.EagleFeatures.load('missing'), /Unknown EagleIDE feature/);
   assert.equal(scripts.length, 0);
 });
+
+test('public Lab update avoids immutable URLs from the previous class-selector interface', async () => {
+  const { window, scripts } = createHarness();
+  for (const feature of ['eagleLab', 'infraSim', 'labDiagrams', 'labSettings']) {
+    await window.EagleFeatures.load(feature);
+  }
+  const legacy = {
+    '/static/js/eagle-lab.js': '20261207-infra',
+    '/static/js/infra-sim.js': '20261207-lab',
+    '/static/js/diagram-editor.js': '20261206-the-lab',
+    '/static/js/lab-infra-settings.js': '20261207-lab',
+  };
+  for (const [pathname, version] of Object.entries(legacy)) {
+    const asset = scripts.map(script => new URL(script.src || script.href, 'https://example.test'))
+      .find(url => url.pathname === pathname);
+    assert.ok(asset, pathname);
+    assert.ok(asset.searchParams.get('v'), pathname);
+    assert.notEqual(asset.searchParams.get('v'), version, pathname);
+  }
+});
