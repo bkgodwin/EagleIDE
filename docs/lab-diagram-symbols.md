@@ -177,7 +177,7 @@ connectors are retained. Curve editing starts from the visible cord; restoring
 Automatic right-angle route removes explicit bends and restores automatic display.
 
 Clean view is the default: longer automatic rack connections have colored endpoint
-leads and thin neutral shared routes labeled with cable counts. Detailed wiring
+leads and dark, thicker shared routes labeled with cable counts. Detailed wiring
 restores the compact individual strands. Explicit labels and manual paths remain
 visible. Changing view does not modify JSON, save revisions, undo history or camera.
 Reports use Clean; SVG/PNG exports use the selected view; backups retain complete
@@ -187,3 +187,56 @@ Mouse hover previews a connected port/cable's complete route, with endpoint ring
 and source/destination text. Touch or keyboard selection pins the same trace;
 other cables fade. Clear/Escape removes it. Read-only views support the same
 inspection. The overlay does not replace the base SVG or alter server sessions.
+
+Electrical devices and circuits
+------------------------------
+
+`diagram-electrical.js` owns the data-only simulation; `diagram-electrical-art.js`
+draws native SVG equipment in the existing Eagle style. Panels have a metal open
+enclosure, insulated backpan, interleaved bus fingers, neutral and ground bars,
+12 numbered bays and a two-pole main. Breaker load screws face the outer wiring
+channels. Their molded cases, ratings, linked two-pole handles and red trip windows
+are drawn separately from connector hit areas. The lamp has a round mounting base.
+These are generic teaching symbols, not vendor CAD or scale installation drawings.
+
+NM entry ports use `media: romex`. A jacket joins corresponding breakout ports
+(`NM1_BK`, `_WH`, `_G`, optionally `_RD`) across its endpoints. Exposed conductors
+are not automatically bonded to device screw terminals. They use ordinary
+`media: electrical` wires, so wrong connections, open neutrals and shorts remain
+possible. Entry-to-terminal and AC-to-terminal connections are rejected. Deleting
+a jacket removes its associated conductor terminations. A red conductor requires
+three insulated conductors; three-way pairs and 240 V outlets select this default.
+No nested arbitrary HTML, scripts, URLs or executable circuit descriptions exist.
+
+The service is ideal 120/240 V split-phase, with neutral/ground bonded in the main
+panel. Switches have two contacts; three-way switches select common to T1 or T2.
+Each breaker connects its incoming and load terminal(s), with mounted two-pole
+breakers spanning opposite legs. A bounded graph detects energized loads and
+fault paths. A short trips the breaker(s) in that path, leaving independent
+same-phase branches supplied. Unprotected bus faults trip the main. Tripped
+breakers reset to OFF before ON and immediately retrip if the fault remains.
+Lamp watts drive simple steady-state branch overloads and the 100 A main's per-leg
+total. Wire resistance, series
+load sharing, thermal curves, wire ampacity and GFCI/AFCI are outside this model.
+Simulation is local and has no timers or runner/server execution. Switch states
+and ratings persist through the existing account/revision-checked diagram APIs.
+
+AC cords on rack gear/outlets are solid black, at least four units wide, with
+opposite-device name tags at both ends. Their topology and rail routing remain
+unchanged. Data cable color cycles and DC component cables remain independent.
+The duplex has two AC outlet ports in addition to its screw/NM ports and appears
+in both the electrical family and Rack equipment / Power. Plugging a rack device
+into an electrically supplied duplex also propagates its supplied state through
+PDU/UPS outputs; batteries and rack appliance wattage are not simulated.
+
+Connector targets are enlarged in screen coordinates while nearest-port geometry
+resolves overlapping hit regions. Wiring messages use a stable header width so
+touch coordinates remain valid when a long hint replaces Ready. Keyboard controls
+retain focus after state redraws; WebKit's retargeted compatibility click is
+suppressed until the next pointerdown when it escapes the canvas.
+
+Reference anatomy and behavior:
+- [Leviton single-pole/three-way terminal diagrams](https://leviton.com/content/dam/leviton/residential/product_documents/instruction_sheet/5601-5603-Instruction-Sheet_EnFrSp.pdf): common, travelers and grounding terminal identity.
+- [Leviton 14-30 outlet](https://leviton.com/content/dam/leviton/residential/product_documents/instruction_sheet/55054_Instruction_Sheet_EnFrSp.pdf): X/Y line, W neutral and separate equipment ground.
+- [Southwire NM-B conductor construction](https://www.southwire.com/wire-cable/building-wire/romex-sup-sup-brand-simpull-sup-sup-copper-type-nm-b-cable/p/28828269): insulated conductors plus bare copper ground.
+- [Eaton toggle/reset behavior](https://media.distributordatasolutions.com/eaton/2019q2/e5b13a2132a32a21d2179ee1b88c37e0105fe3ff.pdf): off/reset before reclosing after a trip. The teaching red fault window is an application convention.

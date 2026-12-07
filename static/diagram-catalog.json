@@ -9844,5 +9844,1998 @@
       "basic": true,
       "fields": []
     }
+  },
+  "us_duplex": {
+    "label": "Duplex receptacle \u00b7 120 V",
+    "group": "US electrical",
+    "subcategory": "Devices",
+    "shape": "electrical",
+    "w": 180,
+    "h": 210,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "NM1",
+        "label": "NM cable entry",
+        "x": 10,
+        "y": 28,
+        "media": "romex",
+        "direction": "left"
+      },
+      {
+        "id": "NM1_BK",
+        "label": "black conductor",
+        "x": 32,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_WH",
+        "label": "white conductor",
+        "x": 32,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_G",
+        "label": "ground conductor",
+        "x": 32,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_RD",
+        "label": "red conductor",
+        "x": 32,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM2",
+        "label": "NM cable entry",
+        "x": 170,
+        "y": 28,
+        "media": "romex",
+        "direction": "right"
+      },
+      {
+        "id": "NM2_BK",
+        "label": "black conductor",
+        "x": 148,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_WH",
+        "label": "white conductor",
+        "x": 148,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_G",
+        "label": "ground conductor",
+        "x": 148,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_RD",
+        "label": "red conductor",
+        "x": 148,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "H1",
+        "label": "Hot \u00b7 brass upper",
+        "x": 128,
+        "y": 73,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "H2",
+        "label": "Hot \u00b7 brass lower",
+        "x": 128,
+        "y": 129,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "N1",
+        "label": "Neutral \u00b7 silver upper",
+        "x": 52,
+        "y": 73,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "N2",
+        "label": "Neutral \u00b7 silver lower",
+        "x": 52,
+        "y": 129,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G",
+        "label": "Equipment ground",
+        "x": 52,
+        "y": 161,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "AC1",
+        "label": "Upper outlet \u00b7 NEMA 5-15",
+        "x": 90,
+        "y": 82,
+        "media": "power",
+        "ac": true
+      },
+      {
+        "id": "AC2",
+        "label": "Lower outlet \u00b7 NEMA 5-15",
+        "x": 90,
+        "y": 133,
+        "media": "power",
+        "ac": true
+      }
+    ],
+    "aliases": [
+      {
+        "group": "Rack equipment",
+        "subcategory": "Power"
+      }
+    ]
+  },
+  "us_switch": {
+    "label": "Single-pole switch",
+    "group": "US electrical",
+    "subcategory": "Devices",
+    "shape": "electrical",
+    "w": 180,
+    "h": 210,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "NM1",
+        "label": "NM cable entry",
+        "x": 10,
+        "y": 28,
+        "media": "romex",
+        "direction": "left"
+      },
+      {
+        "id": "NM1_BK",
+        "label": "black conductor",
+        "x": 32,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_WH",
+        "label": "white conductor",
+        "x": 32,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_G",
+        "label": "ground conductor",
+        "x": 32,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_RD",
+        "label": "red conductor",
+        "x": 32,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM2",
+        "label": "NM cable entry",
+        "x": 170,
+        "y": 28,
+        "media": "romex",
+        "direction": "right"
+      },
+      {
+        "id": "NM2_BK",
+        "label": "black conductor",
+        "x": 148,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_WH",
+        "label": "white conductor",
+        "x": 148,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_G",
+        "label": "ground conductor",
+        "x": 148,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_RD",
+        "label": "red conductor",
+        "x": 148,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "COM",
+        "label": "Line \u00b7 brass",
+        "x": 128,
+        "y": 76,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "OUT",
+        "label": "Load \u00b7 brass",
+        "x": 128,
+        "y": 132,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "G",
+        "label": "Ground \u00b7 green",
+        "x": 52,
+        "y": 161,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      }
+    ]
+  },
+  "us_three_way": {
+    "label": "Three-way switch",
+    "group": "US electrical",
+    "subcategory": "Devices",
+    "shape": "electrical",
+    "w": 180,
+    "h": 210,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "NM1",
+        "label": "NM cable entry",
+        "x": 10,
+        "y": 28,
+        "media": "romex",
+        "direction": "left"
+      },
+      {
+        "id": "NM1_BK",
+        "label": "black conductor",
+        "x": 32,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_WH",
+        "label": "white conductor",
+        "x": 32,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_G",
+        "label": "ground conductor",
+        "x": 32,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_RD",
+        "label": "red conductor",
+        "x": 32,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM2",
+        "label": "NM cable entry",
+        "x": 170,
+        "y": 28,
+        "media": "romex",
+        "direction": "right"
+      },
+      {
+        "id": "NM2_BK",
+        "label": "black conductor",
+        "x": 148,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_WH",
+        "label": "white conductor",
+        "x": 148,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_G",
+        "label": "ground conductor",
+        "x": 148,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_RD",
+        "label": "red conductor",
+        "x": 148,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "COM",
+        "label": "Common \u00b7 black screw",
+        "x": 128,
+        "y": 153,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "T1",
+        "label": "Traveler 1 \u00b7 brass",
+        "x": 52,
+        "y": 76,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "T2",
+        "label": "Traveler 2 \u00b7 brass",
+        "x": 128,
+        "y": 76,
+        "media": "electrical",
+        "conductor": "red",
+        "terminal": true
+      },
+      {
+        "id": "G",
+        "label": "Ground \u00b7 green",
+        "x": 52,
+        "y": 161,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      }
+    ]
+  },
+  "us_light": {
+    "label": "Light fixture \u00b7 120 V",
+    "group": "US electrical",
+    "subcategory": "Devices",
+    "shape": "electrical",
+    "w": 180,
+    "h": 210,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "NM1",
+        "label": "NM cable entry",
+        "x": 10,
+        "y": 28,
+        "media": "romex",
+        "direction": "left"
+      },
+      {
+        "id": "NM1_BK",
+        "label": "black conductor",
+        "x": 32,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_WH",
+        "label": "white conductor",
+        "x": 32,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_G",
+        "label": "ground conductor",
+        "x": 32,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_RD",
+        "label": "red conductor",
+        "x": 32,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM2",
+        "label": "NM cable entry",
+        "x": 170,
+        "y": 28,
+        "media": "romex",
+        "direction": "right"
+      },
+      {
+        "id": "NM2_BK",
+        "label": "black conductor",
+        "x": 148,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_WH",
+        "label": "white conductor",
+        "x": 148,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_G",
+        "label": "ground conductor",
+        "x": 148,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_RD",
+        "label": "red conductor",
+        "x": 148,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "H",
+        "label": "Hot \u00b7 lamp center contact",
+        "x": 65,
+        "y": 158,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "N",
+        "label": "Neutral \u00b7 threaded shell",
+        "x": 115,
+        "y": 158,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G",
+        "label": "Equipment ground",
+        "x": 141,
+        "y": 181,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      }
+    ]
+  },
+  "us_240": {
+    "label": "240 V receptacle \u00b7 NEMA 14-30",
+    "group": "US electrical",
+    "subcategory": "Devices",
+    "shape": "electrical",
+    "w": 180,
+    "h": 220,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "NM1",
+        "label": "NM cable entry",
+        "x": 10,
+        "y": 28,
+        "media": "romex",
+        "direction": "left"
+      },
+      {
+        "id": "NM1_BK",
+        "label": "black conductor",
+        "x": 32,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_WH",
+        "label": "white conductor",
+        "x": 32,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_G",
+        "label": "ground conductor",
+        "x": 32,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_RD",
+        "label": "red conductor",
+        "x": 32,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM2",
+        "label": "NM cable entry",
+        "x": 170,
+        "y": 28,
+        "media": "romex",
+        "direction": "right"
+      },
+      {
+        "id": "NM2_BK",
+        "label": "black conductor",
+        "x": 148,
+        "y": 48,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_WH",
+        "label": "white conductor",
+        "x": 148,
+        "y": 67,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_G",
+        "label": "ground conductor",
+        "x": 148,
+        "y": 86,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_RD",
+        "label": "red conductor",
+        "x": 148,
+        "y": 105,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "X",
+        "label": "X \u00b7 hot L1",
+        "x": 52,
+        "y": 76,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "Y",
+        "label": "Y \u00b7 hot L2",
+        "x": 128,
+        "y": 76,
+        "media": "electrical",
+        "conductor": "red",
+        "terminal": true
+      },
+      {
+        "id": "N",
+        "label": "W \u00b7 neutral",
+        "x": 128,
+        "y": 163,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G",
+        "label": "G \u00b7 ground",
+        "x": 52,
+        "y": 163,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      }
+    ]
+  },
+  "us_junction": {
+    "label": "Wire junction box",
+    "group": "US electrical",
+    "subcategory": "Boxes and splices",
+    "shape": "electrical",
+    "w": 220,
+    "h": 250,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "NM1",
+        "label": "NM cable entry",
+        "x": 10,
+        "y": 27,
+        "media": "romex",
+        "direction": "left"
+      },
+      {
+        "id": "NM1_BK",
+        "label": "black conductor",
+        "x": 32,
+        "y": 47,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_WH",
+        "label": "white conductor",
+        "x": 32,
+        "y": 66,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_G",
+        "label": "ground conductor",
+        "x": 32,
+        "y": 85,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_RD",
+        "label": "red conductor",
+        "x": 32,
+        "y": 104,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM2",
+        "label": "NM cable entry",
+        "x": 210,
+        "y": 27,
+        "media": "romex",
+        "direction": "right"
+      },
+      {
+        "id": "NM2_BK",
+        "label": "black conductor",
+        "x": 188,
+        "y": 47,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_WH",
+        "label": "white conductor",
+        "x": 188,
+        "y": 66,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_G",
+        "label": "ground conductor",
+        "x": 188,
+        "y": 85,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_RD",
+        "label": "red conductor",
+        "x": 188,
+        "y": 104,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM3",
+        "label": "NM cable entry",
+        "x": 10,
+        "y": 127,
+        "media": "romex",
+        "direction": "left"
+      },
+      {
+        "id": "NM3_BK",
+        "label": "black conductor",
+        "x": 32,
+        "y": 147,
+        "media": "electrical",
+        "breakoutOf": "NM3",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM3_WH",
+        "label": "white conductor",
+        "x": 32,
+        "y": 166,
+        "media": "electrical",
+        "breakoutOf": "NM3",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM3_G",
+        "label": "ground conductor",
+        "x": 32,
+        "y": 185,
+        "media": "electrical",
+        "breakoutOf": "NM3",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM3_RD",
+        "label": "red conductor",
+        "x": 32,
+        "y": 204,
+        "media": "electrical",
+        "breakoutOf": "NM3",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM4",
+        "label": "NM cable entry",
+        "x": 210,
+        "y": 127,
+        "media": "romex",
+        "direction": "right"
+      },
+      {
+        "id": "NM4_BK",
+        "label": "black conductor",
+        "x": 188,
+        "y": 147,
+        "media": "electrical",
+        "breakoutOf": "NM4",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM4_WH",
+        "label": "white conductor",
+        "x": 188,
+        "y": 166,
+        "media": "electrical",
+        "breakoutOf": "NM4",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM4_G",
+        "label": "ground conductor",
+        "x": 188,
+        "y": 185,
+        "media": "electrical",
+        "breakoutOf": "NM4",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM4_RD",
+        "label": "red conductor",
+        "x": 188,
+        "y": 204,
+        "media": "electrical",
+        "breakoutOf": "NM4",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "B1",
+        "label": "Hot splice 1",
+        "x": 78,
+        "y": 79,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "B2",
+        "label": "Hot splice 2",
+        "x": 100,
+        "y": 79,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "B3",
+        "label": "Hot splice 3",
+        "x": 122,
+        "y": 79,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "B4",
+        "label": "Hot splice 4",
+        "x": 144,
+        "y": 79,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "N1",
+        "label": "Neutral splice 1",
+        "x": 78,
+        "y": 117,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "N2",
+        "label": "Neutral splice 2",
+        "x": 100,
+        "y": 117,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "N3",
+        "label": "Neutral splice 3",
+        "x": 122,
+        "y": 117,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "N4",
+        "label": "Neutral splice 4",
+        "x": 144,
+        "y": 117,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G1",
+        "label": "Ground bond 1",
+        "x": 78,
+        "y": 155,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "G2",
+        "label": "Ground bond 2",
+        "x": 100,
+        "y": 155,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "G3",
+        "label": "Ground bond 3",
+        "x": 122,
+        "y": 155,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "G4",
+        "label": "Ground bond 4",
+        "x": 144,
+        "y": 155,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      }
+    ]
+  },
+  "us_splice": {
+    "label": "5-port wire splice",
+    "group": "US electrical",
+    "subcategory": "Boxes and splices",
+    "shape": "electrical",
+    "w": 140,
+    "h": 65,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "P1",
+        "label": "Shared splice 1",
+        "x": 22,
+        "y": 50,
+        "media": "electrical",
+        "terminal": true
+      },
+      {
+        "id": "P2",
+        "label": "Shared splice 2",
+        "x": 46,
+        "y": 50,
+        "media": "electrical",
+        "terminal": true
+      },
+      {
+        "id": "P3",
+        "label": "Shared splice 3",
+        "x": 70,
+        "y": 50,
+        "media": "electrical",
+        "terminal": true
+      },
+      {
+        "id": "P4",
+        "label": "Shared splice 4",
+        "x": 94,
+        "y": 50,
+        "media": "electrical",
+        "terminal": true
+      },
+      {
+        "id": "P5",
+        "label": "Shared splice 5",
+        "x": 118,
+        "y": 50,
+        "media": "electrical",
+        "terminal": true
+      }
+    ]
+  },
+  "us_panel": {
+    "label": "Breaker panel \u00b7 12 positions",
+    "group": "US electrical",
+    "subcategory": "Service and breakers",
+    "shape": "electrical",
+    "w": 360,
+    "h": 500,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "NM1",
+        "label": "Top cable entry 1",
+        "x": 55,
+        "y": 20,
+        "media": "romex",
+        "direction": "up"
+      },
+      {
+        "id": "NM7",
+        "label": "Bottom cable entry 7",
+        "x": 55,
+        "y": 480,
+        "media": "romex",
+        "direction": "down"
+      },
+      {
+        "id": "NM1_BK",
+        "label": "black conductor",
+        "x": 40,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM7_BK",
+        "label": "black conductor",
+        "x": 40,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM7",
+        "conductor": "black",
+        "direction": "up"
+      },
+      {
+        "id": "NM1_WH",
+        "label": "white conductor",
+        "x": 50,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM7_WH",
+        "label": "white conductor",
+        "x": 50,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM7",
+        "conductor": "white",
+        "direction": "up"
+      },
+      {
+        "id": "NM1_G",
+        "label": "ground conductor",
+        "x": 60,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM7_G",
+        "label": "ground conductor",
+        "x": 60,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM7",
+        "conductor": "ground",
+        "direction": "up"
+      },
+      {
+        "id": "NM1_RD",
+        "label": "red conductor",
+        "x": 70,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM1",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM7_RD",
+        "label": "red conductor",
+        "x": 70,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM7",
+        "conductor": "red",
+        "direction": "up"
+      },
+      {
+        "id": "NM2",
+        "label": "Top cable entry 2",
+        "x": 105,
+        "y": 20,
+        "media": "romex",
+        "direction": "up"
+      },
+      {
+        "id": "NM8",
+        "label": "Bottom cable entry 8",
+        "x": 105,
+        "y": 480,
+        "media": "romex",
+        "direction": "down"
+      },
+      {
+        "id": "NM2_BK",
+        "label": "black conductor",
+        "x": 90,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM8_BK",
+        "label": "black conductor",
+        "x": 90,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM8",
+        "conductor": "black",
+        "direction": "up"
+      },
+      {
+        "id": "NM2_WH",
+        "label": "white conductor",
+        "x": 100,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM8_WH",
+        "label": "white conductor",
+        "x": 100,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM8",
+        "conductor": "white",
+        "direction": "up"
+      },
+      {
+        "id": "NM2_G",
+        "label": "ground conductor",
+        "x": 110,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM8_G",
+        "label": "ground conductor",
+        "x": 110,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM8",
+        "conductor": "ground",
+        "direction": "up"
+      },
+      {
+        "id": "NM2_RD",
+        "label": "red conductor",
+        "x": 120,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM2",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM8_RD",
+        "label": "red conductor",
+        "x": 120,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM8",
+        "conductor": "red",
+        "direction": "up"
+      },
+      {
+        "id": "NM3",
+        "label": "Top cable entry 3",
+        "x": 155,
+        "y": 20,
+        "media": "romex",
+        "direction": "up"
+      },
+      {
+        "id": "NM9",
+        "label": "Bottom cable entry 9",
+        "x": 155,
+        "y": 480,
+        "media": "romex",
+        "direction": "down"
+      },
+      {
+        "id": "NM3_BK",
+        "label": "black conductor",
+        "x": 140,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM3",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM9_BK",
+        "label": "black conductor",
+        "x": 140,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM9",
+        "conductor": "black",
+        "direction": "up"
+      },
+      {
+        "id": "NM3_WH",
+        "label": "white conductor",
+        "x": 150,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM3",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM9_WH",
+        "label": "white conductor",
+        "x": 150,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM9",
+        "conductor": "white",
+        "direction": "up"
+      },
+      {
+        "id": "NM3_G",
+        "label": "ground conductor",
+        "x": 160,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM3",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM9_G",
+        "label": "ground conductor",
+        "x": 160,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM9",
+        "conductor": "ground",
+        "direction": "up"
+      },
+      {
+        "id": "NM3_RD",
+        "label": "red conductor",
+        "x": 170,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM3",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM9_RD",
+        "label": "red conductor",
+        "x": 170,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM9",
+        "conductor": "red",
+        "direction": "up"
+      },
+      {
+        "id": "NM4",
+        "label": "Top cable entry 4",
+        "x": 205,
+        "y": 20,
+        "media": "romex",
+        "direction": "up"
+      },
+      {
+        "id": "NM10",
+        "label": "Bottom cable entry 10",
+        "x": 205,
+        "y": 480,
+        "media": "romex",
+        "direction": "down"
+      },
+      {
+        "id": "NM4_BK",
+        "label": "black conductor",
+        "x": 190,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM4",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM10_BK",
+        "label": "black conductor",
+        "x": 190,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM10",
+        "conductor": "black",
+        "direction": "up"
+      },
+      {
+        "id": "NM4_WH",
+        "label": "white conductor",
+        "x": 200,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM4",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM10_WH",
+        "label": "white conductor",
+        "x": 200,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM10",
+        "conductor": "white",
+        "direction": "up"
+      },
+      {
+        "id": "NM4_G",
+        "label": "ground conductor",
+        "x": 210,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM4",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM10_G",
+        "label": "ground conductor",
+        "x": 210,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM10",
+        "conductor": "ground",
+        "direction": "up"
+      },
+      {
+        "id": "NM4_RD",
+        "label": "red conductor",
+        "x": 220,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM4",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM10_RD",
+        "label": "red conductor",
+        "x": 220,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM10",
+        "conductor": "red",
+        "direction": "up"
+      },
+      {
+        "id": "NM5",
+        "label": "Top cable entry 5",
+        "x": 255,
+        "y": 20,
+        "media": "romex",
+        "direction": "up"
+      },
+      {
+        "id": "NM11",
+        "label": "Bottom cable entry 11",
+        "x": 255,
+        "y": 480,
+        "media": "romex",
+        "direction": "down"
+      },
+      {
+        "id": "NM5_BK",
+        "label": "black conductor",
+        "x": 240,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM5",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM11_BK",
+        "label": "black conductor",
+        "x": 240,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM11",
+        "conductor": "black",
+        "direction": "up"
+      },
+      {
+        "id": "NM5_WH",
+        "label": "white conductor",
+        "x": 250,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM5",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM11_WH",
+        "label": "white conductor",
+        "x": 250,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM11",
+        "conductor": "white",
+        "direction": "up"
+      },
+      {
+        "id": "NM5_G",
+        "label": "ground conductor",
+        "x": 260,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM5",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM11_G",
+        "label": "ground conductor",
+        "x": 260,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM11",
+        "conductor": "ground",
+        "direction": "up"
+      },
+      {
+        "id": "NM5_RD",
+        "label": "red conductor",
+        "x": 270,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM5",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM11_RD",
+        "label": "red conductor",
+        "x": 270,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM11",
+        "conductor": "red",
+        "direction": "up"
+      },
+      {
+        "id": "NM6",
+        "label": "Top cable entry 6",
+        "x": 305,
+        "y": 20,
+        "media": "romex",
+        "direction": "up"
+      },
+      {
+        "id": "NM12",
+        "label": "Bottom cable entry 12",
+        "x": 305,
+        "y": 480,
+        "media": "romex",
+        "direction": "down"
+      },
+      {
+        "id": "NM6_BK",
+        "label": "black conductor",
+        "x": 290,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM6",
+        "conductor": "black",
+        "direction": "down"
+      },
+      {
+        "id": "NM12_BK",
+        "label": "black conductor",
+        "x": 290,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM12",
+        "conductor": "black",
+        "direction": "up"
+      },
+      {
+        "id": "NM6_WH",
+        "label": "white conductor",
+        "x": 300,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM6",
+        "conductor": "white",
+        "direction": "down"
+      },
+      {
+        "id": "NM12_WH",
+        "label": "white conductor",
+        "x": 300,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM12",
+        "conductor": "white",
+        "direction": "up"
+      },
+      {
+        "id": "NM6_G",
+        "label": "ground conductor",
+        "x": 310,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM6",
+        "conductor": "ground",
+        "direction": "down"
+      },
+      {
+        "id": "NM12_G",
+        "label": "ground conductor",
+        "x": 310,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM12",
+        "conductor": "ground",
+        "direction": "up"
+      },
+      {
+        "id": "NM6_RD",
+        "label": "red conductor",
+        "x": 320,
+        "y": 91,
+        "media": "electrical",
+        "breakoutOf": "NM6",
+        "conductor": "red",
+        "direction": "down"
+      },
+      {
+        "id": "NM12_RD",
+        "label": "red conductor",
+        "x": 320,
+        "y": 418,
+        "media": "electrical",
+        "breakoutOf": "NM12",
+        "conductor": "red",
+        "direction": "up"
+      },
+      {
+        "id": "N1",
+        "label": "Neutral bar 1",
+        "x": 38,
+        "y": 148,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G1",
+        "label": "Ground bar 1",
+        "x": 322,
+        "y": 148,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N2",
+        "label": "Neutral bar 2",
+        "x": 38,
+        "y": 168,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G2",
+        "label": "Ground bar 2",
+        "x": 322,
+        "y": 168,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N3",
+        "label": "Neutral bar 3",
+        "x": 38,
+        "y": 188,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G3",
+        "label": "Ground bar 3",
+        "x": 322,
+        "y": 188,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N4",
+        "label": "Neutral bar 4",
+        "x": 38,
+        "y": 208,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G4",
+        "label": "Ground bar 4",
+        "x": 322,
+        "y": 208,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N5",
+        "label": "Neutral bar 5",
+        "x": 38,
+        "y": 228,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G5",
+        "label": "Ground bar 5",
+        "x": 322,
+        "y": 228,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N6",
+        "label": "Neutral bar 6",
+        "x": 38,
+        "y": 248,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G6",
+        "label": "Ground bar 6",
+        "x": 322,
+        "y": 248,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N7",
+        "label": "Neutral bar 7",
+        "x": 38,
+        "y": 268,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G7",
+        "label": "Ground bar 7",
+        "x": 322,
+        "y": 268,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N8",
+        "label": "Neutral bar 8",
+        "x": 38,
+        "y": 288,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G8",
+        "label": "Ground bar 8",
+        "x": 322,
+        "y": 288,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N9",
+        "label": "Neutral bar 9",
+        "x": 38,
+        "y": 308,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G9",
+        "label": "Ground bar 9",
+        "x": 322,
+        "y": 308,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N10",
+        "label": "Neutral bar 10",
+        "x": 38,
+        "y": 328,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G10",
+        "label": "Ground bar 10",
+        "x": 322,
+        "y": 328,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N11",
+        "label": "Neutral bar 11",
+        "x": 38,
+        "y": 348,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G11",
+        "label": "Ground bar 11",
+        "x": 322,
+        "y": 348,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "N12",
+        "label": "Neutral bar 12",
+        "x": 38,
+        "y": 368,
+        "media": "electrical",
+        "conductor": "white",
+        "terminal": true
+      },
+      {
+        "id": "G12",
+        "label": "Ground bar 12",
+        "x": 322,
+        "y": 368,
+        "media": "electrical",
+        "conductor": "ground",
+        "terminal": true
+      },
+      {
+        "id": "BUS1",
+        "label": "Main output \u00b7 L1",
+        "x": 140,
+        "y": 113,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "BUS2",
+        "label": "Main output \u00b7 L2",
+        "x": 220,
+        "y": 113,
+        "media": "electrical",
+        "conductor": "red",
+        "terminal": true
+      }
+    ]
+  },
+  "us_breaker1": {
+    "label": "1-pole circuit breaker",
+    "group": "US electrical",
+    "subcategory": "Service and breakers",
+    "shape": "electrical",
+    "w": 66,
+    "h": 42,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "LINE1",
+        "label": "Line 1",
+        "x": 12,
+        "y": 10,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true,
+        "mountedHidden": true
+      },
+      {
+        "id": "LOAD1",
+        "label": "Load 1",
+        "x": 53,
+        "y": 29,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      }
+    ],
+    "poles": 1
+  },
+  "us_breaker2": {
+    "label": "2-pole circuit breaker",
+    "group": "US electrical",
+    "subcategory": "Service and breakers",
+    "shape": "electrical",
+    "w": 66,
+    "h": 84,
+    "accent": "#c88b21",
+    "ports": [
+      {
+        "id": "LINE1",
+        "label": "Line 1",
+        "x": 12,
+        "y": 10,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true,
+        "mountedHidden": true
+      },
+      {
+        "id": "LOAD1",
+        "label": "Load 1",
+        "x": 53,
+        "y": 29,
+        "media": "electrical",
+        "conductor": "black",
+        "terminal": true
+      },
+      {
+        "id": "LINE2",
+        "label": "Line 2",
+        "x": 12,
+        "y": 52,
+        "media": "electrical",
+        "conductor": "red",
+        "terminal": true,
+        "mountedHidden": true
+      },
+      {
+        "id": "LOAD2",
+        "label": "Load 2",
+        "x": 53,
+        "y": 71,
+        "media": "electrical",
+        "conductor": "red",
+        "terminal": true
+      }
+    ],
+    "poles": 2
   }
+
 }

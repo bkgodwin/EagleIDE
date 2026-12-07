@@ -397,7 +397,7 @@ try {
   );
   assert.equal(
     await page.locator('[data-symbol-category="Rack equipment"] > summary small').textContent(),
-    '8'
+    '9'
   );
   await page.locator('[data-symbol-search]').fill('CPU');
   await page.locator('[data-add=cpu]').waitFor({ state: 'visible' });

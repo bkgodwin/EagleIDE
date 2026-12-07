@@ -1465,14 +1465,14 @@ V selects, H pans, W wires, and Ctrl/Command Z undoes.
 Hardware snaps to matching motherboard sockets or free rack units. Automatic
 rack cables use short curved patch cords between adjacent front-facing devices.
 Crossings have small transparent gaps. Longer runs use the side rails; Clean view
-shows colored leads entering one thin shared route with a cable count. Detailed
+shows colored leads entering one darker, thicker shared route with a cable count. Detailed
 wiring shows every individual strand. The toggle keeps your diagram and camera
 unchanged, and SVG/PNG export follows the chosen view. Manual bends keep your path.
 Hover a connected port or cable to trace it; tap/select to keep the trace visible.
 Its whole route and endpoints stand out, other cables fade, and the source and
 destination appear above the canvas. Clear or Escape dismisses the trace. Tap a
 shared route again to select its next cable.
-New rack cables use six solid colors first, then all 28 two-color combinations
+New rack data cables use six solid colors first, then all 28 two-color combinations
 (including white and black), then repeat. White/black are only automatic stripes.
 In wire Properties choose Solid color or Alternating stripes and set both colors;
 manual choices stay saved. Automatic cable color restores the generated style.
@@ -1481,8 +1481,38 @@ Drag a wire segment across its direction to shift that portion of the route;
 connected endpoints stay fixed. Double click (or double tap) a wire to add a bend.
 Properties also has Add bend; select a bend and use arrow keys to nudge it.
 Larger connector targets choose the nearest visible port in dense patch panels.
+AC cords stay black and thicker, with a small tag near each end naming the device
+at the opposite end. They retain side-rail routing. PC DC cables stay independent.
 Ordinary automatic wiring
 routes around other symbols. Manual bends keep your chosen path.
+
+US electrical diagrams
+----------------------
+The US electrical category contains a duplex outlet, 240 V NEMA 14-30 outlet,
+single-pole and three-way switches, a round-base light fixture, a 12-position main
+panel, one/two-pole breakers, a junction box and a five-port wire splice.
+The duplex outlet also appears under Rack equipment / Power for AC rack cords.
+
+Drag breakers into panel bays, or use Properties to choose a numbered position.
+Two-pole breakers need two free adjacent rows on one side. Click a switch handle
+to flip it; click a breaker handle to turn it off/on. Keyboard Enter/Space works.
+
+Connect NM cable entry circles first. The jacket snaps to each device and exposes
+black hot, white neutral and bare copper ground leads. Connect each lead to its
+labeled screw terminal. Cables between two three-way switches automatically add
+a red traveler; Properties can select two or three insulated wires plus ground.
+Junction/splice terminals permit proper branches and pigtails. Cable entries in
+the panel terminate inside its enclosure before the individual terminations.
+
+The main panel supplies ideal 120/240 V split-phase power. A properly connected
+light glows; outlets show a lightning bolt when a hot terminal is live. Open
+neutrals and reversed duplex polarity appear in Properties. Ground connection
+and load voltage are shown there too. Three-way switches select either traveler.
+Shorts trip the affected breaker red; click once to OFF, again to ON to reset.
+An unrepaired fault immediately trips again. Lamp wattage and breaker amp ratings
+also drive simple overload trips. Switch and breaker states autosave and undo.
+This is a connectivity/ideal-voltage teaching model; it does not model wire
+ampacity, thermal timing, GFCI/AFCI or replace electrical design/code assessment.
 
 Python blocks are first in the symbol menu. Basic starts with procedural coding
 and functions; Advanced adds built-ins, classes/OOP, exceptions and other language
