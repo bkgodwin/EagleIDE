@@ -192,6 +192,91 @@ class LabExamTests(unittest.TestCase):
             self.assertIn('exam',error)
         eagle._socket_sid_info.pop('exam-fixture',None)
 
+    def test_summary_reports_saved_progress_without_polling_source_or_keys(self):
+        a=self.create();self.start(a)
+        self.drafts.save(a['id'],self.student_email,self.responses(),0)
+        response=self.client.get(f'/api/lab-exams/{a["id"]}/teacher?summary=1',headers=self.teacher_headers)
+        self.assertEqual(response.status_code,200,response.json)
+        attempt=response.json['students'][0]['attempts'][0]
+        self.assertEqual(attempt['answeredCount'],3)
+        self.assertEqual(attempt['questionCount'],3)
+        self.assertEqual(attempt['progress'],[True,True,True])
+        self.assertNotIn('quiz',attempt);self.assertNotIn('responses',attempt)
+        self.assertNotIn('starterCode',response.text);self.assertNotIn('correctAnswers',response.text)
+        url=f'/api/lab-exams/{a["id"]}/attempts/{attempt["id"]}?student_email={self.student_email}'
+        review=self.client.get(url,headers=self.teacher_headers)
+        self.assertEqual(review.status_code,200)
+        self.assertEqual(review.json['attempt']['responses'][0]['answer'],'print(input())')
+        self.assertEqual(self.client.get(url,headers=self.student_headers).status_code,403)
+
+    def test_resume_approval_does_not_consume_a_lease_before_student_returns(self):
+        a=self.create();self.start(a);self.session(a,'pause',reason='hidden')
+        self.control(a,'resume',email=self.student_email)
+        attempt=lab_exams.current(self.stored(a),self.student_email)
+        self.assertEqual(attempt['status'],'paused');self.assertTrue(attempt['resumeAllowed'])
+        later=time.time()+120
+        with patch('lab_exams.time.time',return_value=later):
+            resumed=self.session(a)
+            self.assertEqual(resumed.json['attempt']['status'],'active')
+        attempt=lab_exams.current(self.stored(a),self.student_email)
+        self.assertEqual(attempt['heartbeatAt'],later)
+        self.assertLess(attempt['durationSeconds'],2)
+
+    def test_exam_options_are_server_normalized_and_standard_cannot_be_exam(self):
+        bad=self.client.post('/api/assignments/create',headers=self.teacher_headers,json={'name':'Invalid standard exam','classId':self.class_one,'assignmentType':'standard','examMode':True})
+        self.assertEqual(bad.status_code,400)
+        standard=fixtures.AssignmentWorkflowTestCase.create_assignment(self)
+        update=self.client.post('/api/assignments/update',headers=self.teacher_headers,json={'assignmentId':standard['id'],'examMode':True})
+        self.assertEqual(update.status_code,400)
+        a=self.create()
+        update=self.client.post('/api/assignments/update',headers=self.teacher_headers,json={'assignmentId':a['id'],'dueAt':'2099-01-01T00:00:00Z','allowGroupSubmission':True,'allowMultiFileSubmission':True,'maxFileSubmissions':5,'quizSettings':{'maxSubmissions':8}})
+        self.assertEqual(update.status_code,200,update.json)
+        stored=self.stored(a)
+        self.assertEqual(stored['dueAt'],'');self.assertEqual(stored['maxFileSubmissions'],0)
+        self.assertEqual(stored['quizSettings']['maxSubmissions'],0)
+        self.assertFalse(stored['allowGroupSubmission']);self.assertFalse(stored['allowMultiFileSubmission'])
+
+    def test_diagram_code_runs_use_the_exam_question_and_no_personal_workspace(self):
+        self.questions.append({'id':'drawing','type':'diagram_response','question':'Draw a process','points':4,'codeLanguage':'javascript','diagram':{'version':1,'nodes':[],'wires':[]}})
+        a=self.create();self.start(a)
+        payload={'user_token':self.student_token,'language':'python','labReport':{'assignmentId':a['id'],'questionId':'drawing','clientId':self.tab}}
+        with eagle.app.test_request_context('/'):
+            context,error=eagle._resolve_execution_context(payload,'exam-diagram')
+            self.assertIsNone(error);self.assertIsNone(context['allowed_root']);self.assertIsNone(context['run_dir'])
+            payload['file_path']='private.py'
+            self.assertIsNone(eagle._resolve_execution_context(payload,'exam-diagram')[0])
+        eagle._socket_sid_info.pop('exam-diagram',None)
+
+    def test_invalid_exam_control_payloads_are_rejected_without_internal_errors(self):
+        a=self.create()
+        for path in ('session','teacher','grade'):
+            headers=self.student_headers if path=='session' else self.teacher_headers
+            response=self.client.post(f'/api/lab-exams/{a["id"]}/{path}',headers=headers,json=[])
+            self.assertEqual(response.status_code,400,response.json)
+
+    def test_previous_class_members_keep_reviewable_attempts_and_can_be_closed(self):
+        a=self.create();self.start(a)
+        classes=eagle._load_classes();classes['classes'][0]['students'].remove(self.student_email);eagle._save_classes(classes)
+        result=self.client.get(f'/api/lab-exams/{a["id"]}/teacher?summary=1',headers=self.teacher_headers)
+        student=next(s for s in result.json['students'] if s['email']==self.student_email)
+        self.assertFalse(student['enrolled']);self.assertEqual(len(student['attempts']),1)
+        self.assertEqual(self.control(a,'close_student',email=self.student_email).status_code,200)
+
+    def test_pause_keeps_latest_work_when_an_autosave_just_committed(self):
+        a=self.create();self.start(a)
+        self.drafts.save(a['id'],self.student_email,self.responses(),0)
+        newer=self.responses();newer[0]['answer']='print("latest work at focus loss")'
+        paused=self.session(a,'pause',reason='blur',revision=0,responses=newer)
+        self.assertEqual(paused.status_code,200,paused.json)
+        saved=self.drafts.get(a['id'],self.student_email)
+        self.assertEqual(saved['revision'],2)
+        self.assertEqual(saved['responses'][0]['answer'],newer[0]['answer'])
+
+    def test_an_exam_requires_a_response_question(self):
+        for quiz in (None,{'questions':[]},{'questions':[{'id':'intro','type':'text_box','question':'Instructions only'}]}):
+            result=self.client.post('/api/assignments/create',headers=self.teacher_headers,json={'name':'Empty exam','classId':self.class_one,'assignmentType':'lab_report','examMode':True,'quiz':quiz})
+            self.assertEqual(result.status_code,400,result.json)
+
 
 if __name__ == '__main__':
     unittest.main()

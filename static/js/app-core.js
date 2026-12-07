@@ -8749,13 +8749,14 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       const openDetail = document.getElementById('assignmentDetailPanel') || list.querySelector('#assignmentDetailPanel');
       if (openDetail?.dataset?.assignmentId === currentAdminAssignmentName && openDetail.dataset.aiSettingsDirty === 'true' && openDetail.dataset.forceRefresh !== 'true') return;
       list.innerHTML = classAssignments.map(a => `
-        <section class="assignment-list-item" data-name="${escapeHtml(a.name).replace(/"/g, '&quot;')}" data-status="${a.gradingCompletedAt ? 'complete' : a.active ? 'open' : 'locked'}">
+        <section class="assignment-list-item" data-name="${escapeHtml(a.name).replace(/"/g, '&quot;')}" data-status="${a.gradingCompletedAt ? 'complete' : (a.examMode?a.examOpen:a.active) ? 'open' : 'locked'}">
           <button type="button" class="assignment-title-row" data-id="${escapeHtml(a.id || a.name)}" aria-expanded="${currentAdminAssignmentName === (a.id || a.name)}" aria-controls="assignmentWorkspace">
-            <span class="assignment-library-card-top"><span class="assignment-state is-${a.gradingCompletedAt ? 'complete' : a.active ? 'open' : 'locked'}">${a.gradingCompletedAt ? 'Complete' : a.active ? 'Open' : 'Locked'}</span><span class="assignment-library-kind">${a.assignmentType === 'lab_report' ? 'Lab report' : a.allowFileSubmission === false ? 'Quiz' : 'Files'}${a.allowFileSubmission !== false && a.quiz?.questions?.length ? ' + quiz' : ''}</span></span>
+            <span class="assignment-library-card-top"><span class="assignment-state is-${a.gradingCompletedAt ? 'complete' : (a.examMode?a.examOpen:a.active) ? 'open' : 'locked'}">${a.gradingCompletedAt ? 'Complete' : (a.examMode?a.examOpen:a.active) ? 'Open' : 'Locked'}</span><span class="assignment-library-kind">${a.examMode ? 'Exam' : a.assignmentType === 'lab_report' ? 'Lab report' : a.allowFileSubmission === false ? 'Quiz' : 'Files'}${a.allowFileSubmission !== false && a.quiz?.questions?.length ? ' + quiz' : ''}</span></span>
             <strong>${escapeHtml(a.name)}</strong>
-            <span class="assignment-library-card-meta">${a.dueAt ? `Due ${escapeHtml(assignmentDueLabel(a.dueAt))}` : 'No due date'}</span>
+            <span class="assignment-library-card-meta">${a.examMode?'Manual exam access':a.dueAt ? `Due ${escapeHtml(assignmentDueLabel(a.dueAt))}` : 'No due date'}</span>
             <span class="assignment-library-card-meta">${(a.submissions || []).filter(sub => !sub.withdrawn).length} turned in <span aria-hidden="true">·</span> ${(a.allowFileSubmission === false ? 0 : (a.maxScore || 0)) + (a.quiz?.totalPoints || 0)} points${!isCoTeacher() && a.pendingExtensionRequests ? ` · ${a.pendingExtensionRequests} extension request${a.pendingExtensionRequests === 1 ? '' : 's'}` : ''}</span>
           </button>
+          ${a.examMode&&!isCoTeacher()?`<button type="button" class="assignment-exam-card-action" data-exam-card="${escapeHtml(a.id)}">▥ Exam dashboard</button>`:''}
           ${currentAdminAssignmentName === (a.id || a.name) ? '<div id="assignmentDetailPanel" class="assignment-detail-panel"></div>' : ''}
         </section>
       `).join('');
@@ -8765,6 +8766,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         renderAdminAssignments();
         [...list.querySelectorAll('.assignment-title-row')].find(button => button.dataset.id === btn.dataset.id)?.focus?.({ preventScroll: true });
       }));
+      list.querySelectorAll('[data-exam-card]').forEach(button=>button.addEventListener('click',()=>window.EagleFeatures.openExamDashboard(getAssignmentByName(button.dataset.examCard),button)));
       const detail = list.querySelector('#assignmentDetailPanel');
       if (!detail) { window.TeacherAssignments?.clear(); return; }
       const assignment = getAssignmentByName(currentAdminAssignmentName);
@@ -8912,7 +8914,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       window.AssignmentWorkflow.bindTeacher(detail, assignment, !isCoTeacher());
       detail.querySelector('.edit-assignment-btn')?.addEventListener('click', () => showAssignmentModal(assignment));
       detail.querySelector('.lock-assignment-btn')?.addEventListener('click', (event) => toggleAssignmentActive(assignment.id, event.currentTarget.dataset.active !== 'true'));
-      detail.querySelector('[data-assignment-exam]')?.addEventListener('click',async()=>{await window.EagleFeatures.load('eagleLab');window.LabExams.teacherReview(assignment);});
+      detail.querySelector('[data-assignment-exam]')?.addEventListener('click',event=>window.EagleFeatures.openExamDashboard(assignment,event.currentTarget));
       detail.querySelector('.delete-assignment-btn')?.addEventListener('click', () => deleteAssignment(assignment.id));
       detail.querySelector('.copy-assignment-btn')?.addEventListener('click', () => copyAssignmentToClass(assignment.id));
       detail.querySelector('#assignmentAiRigor')?.addEventListener('input', (event) => {
@@ -9181,7 +9183,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           <input type="text" id="modalAssignmentName" value="${escapeHtml(existingAssignment?.name || '')}" ${existingAssignment ? 'disabled' : ''} placeholder="e.g., Loops Practice 1" />
           <label>Assignment Type</label>
           <label class="lab-exam-composer"><input type="checkbox" id="modalLabExamMode" ${existingAssignment?.examMode ? 'checked' : ''} ${existingAssignment?.releasedAt ? 'disabled' : ''}> Exam mode · manually opened, focus monitored</label><select id="modalAssignmentType"><option value="standard" ${existingAssignment?.assignmentType !== 'lab_report' ? 'selected' : ''}>Standard assignment</option><option value="lab_report" ${existingAssignment?.assignmentType === 'lab_report' ? 'selected' : ''}>Lab report</option></select>
-          <div class="option-help">Lab reports are continuous, autosaving pages with written responses, fill-in blanks, and procedure checklists.</div>
+          <div class="option-help" data-assignment-kind-help></div>
           <label>Task Description</label>
           <textarea id="modalAssignmentTask" placeholder="Describe what students need to do...">${escapeHtml(existingAssignment?.task || '')}</textarea>
           <div class="option-help">Markdown is supported, including headings, bold text, lists, quotes, links, and fenced code blocks.</div>
@@ -9190,7 +9192,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           <div class="option-help">The assignment locks automatically at this time. You can unlock it again after the deadline if needed.</div>
           <label id="modalAssignmentMaxScoreLabel">Max Score (Code)</label>
           <input type="number" id="modalAssignmentMaxScore" value="${existingAssignment?.maxScore || 100}" min="1" />
-          <label style="margin-bottom:2px;">Assignment Options</label>
+          <label id="modalAssignmentOptionsLabel" style="margin-bottom:2px;">Assignment Options</label>
           <label class="choice-item"><input type="checkbox" id="modalAssignmentMultiFile" ${existingAssignment?.allowMultiFileSubmission ? 'checked' : ''}> Allow multiple files</label>
           ${existingAssignment?.fileControl ? '' : `<label class="choice-item"><input type="checkbox" id="modalAssignmentGroupSubmission" ${existingAssignment?.allowGroupSubmission ? 'checked' : ''}> Allow group submissions</label>`}
           <label for="modalAssignmentSubmissionAccess">When students can turn in work</label>
@@ -9239,8 +9241,19 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       `;
       document.body.appendChild(modal);
 
+      const setOptionVisible=(id,visible)=>{const field=modal.querySelector('#'+id);if(!field)return;field.hidden=!visible;field.disabled=!visible;const wrapper=field.closest('label');const label=wrapper||modal.querySelector('label[for="'+id+'"]')||(field.previousElementSibling?.tagName==='LABEL'?field.previousElementSibling:null);if(label)label.hidden=!visible;if(field.nextElementSibling?.classList.contains('option-help'))field.nextElementSibling.hidden=!visible;};
       const syncSubmissionOptions = () => {
         const labReport = modal.querySelector('#modalAssignmentType')?.value === 'lab_report';
+        const examToggle=modal.querySelector('#modalLabExamMode');
+        if(!labReport)examToggle.checked=false;
+        examToggle.closest('label').hidden=!labReport;examToggle.disabled=!labReport||!!existingAssignment?.releasedAt;
+        const exam=labReport&&examToggle.checked;
+        for(const id of ['modalAssignmentMultiFile','modalAssignmentGroupSubmission','modalAssignmentFileAttempts'])setOptionVisible(id,!labReport);
+        for(const id of ['modalAssignmentDueAt','modalAssignmentSubmissionAccess','modalAssignmentMaxQuizSubmissions'])setOptionVisible(id,!exam);
+        modal.querySelector('#modalAssignmentOptionsLabel').hidden=labReport;
+        modal.querySelector('[data-assignment-kind-help]').textContent=exam?'Exams open and close in the Exam dashboard. Students get one attempt unless you grant a retest.':labReport?'A continuous, autosaving report with written, coding, choice, checklist, and diagram questions.':'Coding assignments use files and optional quiz questions. Exam mode is available for lab reports.';
+        const notice=modal.querySelector('[data-exam-rules]');if(notice)notice.hidden=!exam;
+        modal.querySelector('.workspace-modal-header h3').textContent=exam?(existingAssignment?'Edit Exam':'New Exam'):labReport?(existingAssignment?'Edit Lab Report':'New Lab Report'):(existingAssignment?'Edit Assignment':'New Assignment');
         const multiple = modal.querySelector('#modalAssignmentMultiFile'), allow = modal.querySelector('#modalAssignmentAllowFileSubmission');
         multiple.disabled = labReport || existingAssignment?.allowFileSubmission === false;
         allow.checked = !labReport && (existingAssignment?.allowFileSubmission !== false || existingAssignment?.assignmentType === 'lab_report');
@@ -9250,10 +9263,12 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         modal.querySelector('#assignmentQuestionSectionTitle').textContent=labReport?'Lab Report Sections':'Quiz (Optional)';
         modal.querySelector('#viewQuizAsStudentBtn').textContent=labReport?'Preview lab report':'View as Student';
         modal.querySelector('#addQuestionBtn').textContent=labReport?'+ Add section':'+ Add Question';
-        modal.querySelector('.workspace-modal-header h3').textContent=labReport?(existingAssignment?'Edit Lab Report':'New Lab Report'):(existingAssignment?'Edit Assignment':'New Assignment');
+
         const skillBox=modal.querySelector('#modalAssignmentSkillTags');if(skillBox){skillBox.hidden=labReport;if(skillBox.previousElementSibling)skillBox.previousElementSibling.hidden=labReport;}
       };
       modal.querySelector('#modalAssignmentType').onchange=syncSubmissionOptions;
+      modal.querySelector('#modalLabExamMode').onchange=syncSubmissionOptions;
+      modal.querySelector('#modalAssignmentType').disabled=!!(existingAssignment?.releasedAt||existingAssignment?.fileControl);
       syncSubmissionOptions();
 
       let quizQuestions = JSON.parse(JSON.stringify(existingAssignment?.quiz?.questions || []));
@@ -9305,6 +9320,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       });
       renderQuizQuestions();
       window.TeacherAssignments?.enhanceComposer(modal);
+      const examRules=document.createElement('p');examRules.dataset.examRules='';examRules.className='assignment-exam-rules';examRules.textContent='Manage exam availability, pauses, individual access, and retests in the Exam dashboard. Automatic deadlines, class submission windows, file options, and submission limits do not apply.';modal.querySelector('#composer-pane-rules')?.append(examRules);syncSubmissionOptions();
       const enhanceLabComposer=async()=>{if(modal.querySelector('#modalAssignmentType').value!=='lab_report')return;await window.EagleFeatures?.load?.('eagleLab');if(modal.isConnected){window.LabReportEditor?.attachComposer(modal,()=>quizQuestions,existingAssignment?.id);renderQuizQuestions();}};
       modal.querySelector('#modalAssignmentType').addEventListener('change',enhanceLabComposer);
       enhanceLabComposer();
@@ -9323,12 +9339,14 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         const mergedSkillTags = [...new Set(selectedSkillTags)];
         const maxQuizSubmissions = Math.max(0, Math.min(100, parseInt(document.getElementById('modalAssignmentMaxQuizSubmissions')?.value, 10) || 0));
         const assignmentType = modal.querySelector('#modalAssignmentType')?.value || 'standard';
+        const exam=assignmentType==='lab_report'&&!!modal.querySelector('#modalLabExamMode')?.checked;
         if (!name) {
           modal.querySelector('#composer-tab-details')?.click();
           modal.querySelector('#modalAssignmentName')?.focus();
           alert('Please enter an assignment name.');
           return;
         }
+        if(exam&&!quizQuestions.some(q=>!['text_box','image','video','diagram'].includes(q.type))){alert('Add at least one response question before making an exam.');modal.querySelector('#composer-tab-questions')?.click();return;}
         if (assignmentType === 'lab_report' && quizQuestions.some(question => !['written', 'fill_blank', 'procedure', 'text_box', 'image', 'video', 'image_upload', 'diagram', 'diagram_response', 'coding_response', 'multiple_choice'].includes(question.type))) {
           alert('Remove incompatible question types before saving this lab report.');
           return;
@@ -9342,17 +9360,17 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           name,
           task,
           assignmentType,
-          examMode: assignmentType === 'lab_report' && !!modal.querySelector('#modalLabExamMode')?.checked,
-          dueAt,
-          maxScore,
-          allowFileSubmission,
-          allowMultiFileSubmission: !!document.getElementById('modalAssignmentMultiFile')?.checked,
-          allowGroupSubmission: !!document.getElementById('modalAssignmentGroupSubmission')?.checked,
-          submissionAccess: document.getElementById('modalAssignmentSubmissionAccess').value || undefined,
-          maxFileSubmissions: Number(document.getElementById('modalAssignmentFileAttempts')?.value || 0),
+          examMode: exam,
+          dueAt:exam?'':dueAt,
+          maxScore:assignmentType==='lab_report'?0:maxScore,
+          allowFileSubmission:assignmentType==='lab_report'?false:allowFileSubmission,
+          allowMultiFileSubmission: assignmentType==='standard'&&!!document.getElementById('modalAssignmentMultiFile')?.checked,
+          allowGroupSubmission: assignmentType==='standard'&&!!document.getElementById('modalAssignmentGroupSubmission')?.checked,
+          submissionAccess: exam?'any':document.getElementById('modalAssignmentSubmissionAccess').value || undefined,
+          maxFileSubmissions: assignmentType==='lab_report'?0:Number(document.getElementById('modalAssignmentFileAttempts')?.value || 0),
           classId,
-          skillTags: mergedSkillTags,
-          quizSettings: { maxSubmissions: maxQuizSubmissions },
+          skillTags: assignmentType==='lab_report'?[]:mergedSkillTags,
+          quizSettings: { maxSubmissions: exam?0:maxQuizSubmissions },
           quiz: buildQuizPayload(quizQuestions)
         };
         const url = existingAssignment ? '/api/assignments/update' : '/api/assignments/create';

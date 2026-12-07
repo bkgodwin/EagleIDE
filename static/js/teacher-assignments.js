@@ -263,6 +263,7 @@
     detail.dataset.settingsBase = fingerprint(assignment);
     const original = [...detail.children];
     const title = detail.querySelector('h4');
+    const exam = detail.querySelector('[data-assignment-exam]');
     const tools = detail.querySelector('.assignment-review-tools');
     const manage = detail.querySelector('.assignment-manage-actions');
     const development = detail.querySelector('.assignment-development-actions');
@@ -278,8 +279,9 @@
     detail.querySelector('.assignment-workspace-heading').append(title);
     const edit = manage.querySelector('.edit-assignment-btn'), lock = manage.querySelector('.lock-assignment-btn');
     edit.textContent = 'Edit assignment'; lock.textContent = assignment.gradingCompletedAt ? 'Grading complete' : assignment.active ? 'Lock submissions' : 'Unlock submissions';
-    edit.hidden = lock.hidden = !owner;
+    edit.hidden = !owner; lock.hidden = !owner || assignment.examMode;
     detail.querySelector('.assignment-header-actions').append(edit, lock);
+    if(exam){exam.hidden=!owner;detail.querySelector('.assignment-header-actions').prepend(exam);}
     const subs = assignment.submissions || [];
     const submitted = roster.filter(student => subs.some(sub => !sub.withdrawn && String(sub.email).toLowerCase() === String(student.email).toLowerCase())).length;
     const graded = roster.filter(student => subs.some(sub => !sub.withdrawn && String(sub.email).toLowerCase() === String(student.email).toLowerCase() && scoreOf(sub) != null)).length;
@@ -289,7 +291,7 @@
       const text = document.createElement('span'); text.textContent = label; metric.append(number,text); summary.append(metric);
     });
     const overviewHeading = document.createElement('h3'); overviewHeading.textContent = 'Assignment brief'; panel('overview').append(overviewHeading);
-    original.filter(el => ![title,tools,manage,development,ai,exportBar,table].includes(el)).forEach(el => panel('overview').append(el));
+    original.filter(el => ![title,exam,tools,manage,development,ai,exportBar,table].includes(el)).forEach(el => panel('overview').append(el));
     if (ai) panel('grading').append(ai);
     else panel('grading').innerHTML = '<h3>Quiz grading</h3><p>This assignment uses quiz questions only. Review and score responses from the Submissions section.</p>';
     const manageIntro = document.createElement('div'); manageIntro.innerHTML = '<h3>Manage assignment</h3><p>Copy this assignment to another class or manage its lifecycle.</p>';

@@ -47,6 +47,8 @@
     const identity = () => JSON.stringify(root.LabReportContent.headers(true)),
       original = identity();
     const context = () => root.EagleIDE?.getContext?.() || {};
+    const runSource=options.examContext?'lab_report':'diagram';
+    const stopRun=()=>options.examContext?context().stopLabReportRun?.():context().stopDiagramRun?.();
     let disposed = false,
       shown = false,
       cm,
@@ -110,16 +112,17 @@
         busy ||
         validating ||
         !result.blocks ||
-        !c.canAccessIDE ||
+        (!options.examContext && !c.canAccessIDE) ||
+        (!!options.examContext && (!!options.readOnly || root.LabExams?.isPaused())) ||
         root.EagleIDE?.connection?.canRun?.() === false;
       panel.querySelector('[data-stop-python]').disabled = !(
         ownRun &&
         busy &&
-        c.activeRunSource === 'diagram'
+        c.activeRunSource === runSource
       );
       panel.querySelector('[data-open-python]').disabled =
         busy || validating || !result.blocks || !c.canAccessIDE;
-      stdin.disabled = !(ownRun && busy && waiting && c.activeRunSource === 'diagram');
+      stdin.disabled = !(ownRun && busy && waiting && c.activeRunSource === runSource);
       panel.querySelector('[data-python-stdin] button').disabled = stdin.disabled;
     }
     function update() {
@@ -295,6 +298,7 @@
       cm = root.CodeMirror.fromTextArea(textarea, {
         mode: 'python',
         theme: 'eagle',
+        labReportDark:!!options.examContext,
         lineNumbers: true,
         indentUnit: 4,
         tabSize: 4,
@@ -312,6 +316,7 @@
       });
       root.EagleEditorAppearance?.apply(cm);
       cm.on('change', codeEdited);
+      if(options.examContext)cm.on('beforeChange',(_cm,change)=>{if(/paste|drop/i.test(change.origin||''))change.cancel();});
     } else {
       textarea.readOnly = !!options.readOnly;
       textarea.oninput = codeEdited;
@@ -362,7 +367,9 @@
           if (!disposed && !stdin.disabled) stdin.focus({ preventScroll: true });
         });
       });
-      const ok = c.runDiagramCode?.({
+      const runCode=options.examContext?c.runLabReportCode:c.runDiagramCode;
+      const ok = runCode?.({
+        ...(options.examContext?{labReport:options.examContext}:{}),
         code: result.source,
         language: 'python',
         onOutput: (text) => {
@@ -385,7 +392,7 @@
     }
     panel.querySelector('[data-run-python]').onclick = run;
     panel.querySelector('[data-stop-python]').onclick = () => {
-      if (ownRun && identity() === original) context().stopDiagramRun?.();
+      if (ownRun && identity() === original) stopRun();
     };
     panel.querySelector('[data-clear-shell]').onclick = () => {
       outputText = '';
@@ -394,7 +401,8 @@
     panel.querySelector('[data-python-stdin]').onsubmit = (e) => {
       e.preventDefault();
       if (stdin.disabled || identity() !== original) return;
-      if (context().sendDiagramInput?.(stdin.value)) {
+      const sendInput=options.examContext?context().sendLabReportInput:context().sendDiagramInput;
+      if (sendInput?.(stdin.value)) {
         stdin.value = '';
         waiting = false;
         update();
@@ -402,6 +410,7 @@
     };
     panel.querySelector('[data-close-python]').onclick = () => show(false);
     panel.querySelector('[data-open-python]').onclick = async () => {
+      if(options.examContext)return;
       if (context().isProgramRunning) return;
       const result = await parseCurrent({ apply: true });
       if (!result || disposed || source().source !== result.text) return;
@@ -453,8 +462,8 @@
         return shown;
       },
       dispose() {
-        if (ownRun && identity() === original && context().activeRunSource === 'diagram')
-          context().stopDiagramRun?.();
+        if (ownRun && identity() === original && context().activeRunSource === runSource)
+          stopRun();
         disposed = true;
         requestId++;
         requestController?.abort();

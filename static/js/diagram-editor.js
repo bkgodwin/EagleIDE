@@ -48,8 +48,8 @@
     const openingAuth = auth();
     const diagramContext = window.EagleLab?.diagramContext?.() || {};
     const classId = options.classId || diagramContext.classId || '';
-    let codeOnly = !!diagramContext.codeOnly;
-    if (classId) {
+    let codeOnly = options.examContext ? false : !!diagramContext.codeOnly;
+    if (classId && !options.examContext) {
       try {
         const settings = await api(
           '/api/eagle-lab/classes/' + encodeURIComponent(classId) + '/diagram-settings'
@@ -74,7 +74,7 @@
     }
     const original = auth(),
       root = document.createElement('section');
-    root.className = 'lab-diagram-editor' + (codeOnly ? ' diagram-code-only' : '');
+    root.className = 'lab-diagram-editor' + (options.examContext?' diagram-exam-response':'')+(options.reviewLayer?' diagram-exam-review':'') + (codeOnly ? ' diagram-code-only' : '');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', options.title || 'Simulator');
@@ -94,7 +94,7 @@
       status = $('[data-diagram-status]');
     const suspended = [
       ...document.querySelectorAll(
-        '.lab-report-overlay,.lab-section-editor,.lab-report-grading,.lab-diagram-library,.eagle-lab-workspace'
+        '.lab-report-overlay,.lab-section-editor,.lab-report-grading,.lab-diagram-library,.eagle-lab-workspace,.lab-exam-dashboard'
       )
     ].map((el) => ({ el, inert: el.inert }));
     suspended.forEach(({ el }) => (el.inert = true));
@@ -130,6 +130,7 @@
     let programUI,
       programLevel = 'basic',
       programReading = true;
+    let releaseExamSurface;
     let propertyTimer,
       propertyJob = null;
     let patchEditor = null;
@@ -288,7 +289,7 @@
         previousInert = background?.inert;
       const layers = [
         ...document.querySelectorAll(
-          '.lab-report-overlay,.lab-section-editor,.lab-report-grading,.lab-diagram-library,.eagle-lab-workspace'
+          '.lab-report-overlay,.lab-section-editor,.lab-report-grading,.lab-diagram-library,.eagle-lab-workspace,.lab-exam-dashboard'
         )
       ].map((el) => ({ el, hidden: el.hidden, inert: el.inert }));
       const modes = ['wiki-mode', 'eagle-lab-mode', 'external-tool-mode'],
@@ -363,6 +364,7 @@
       queuedMove = null;
       clearTimeout(propertyTimer);
       propertyJob = null;
+      releaseExamSurface?.();
       root.remove();
       resize.disconnect();
       disposeDocument?.();
@@ -808,7 +810,7 @@
           ['cloud', 'access_point'].includes(n.kind));
       const label = (name, body) => `<label>${name}${body}</label>`,
         prop = (key, value, type = 'text', extra = '') =>
-          `<input data-property="${key}" type="${type}" value="${esc(value)}" ${extra}>`;
+          `<input data-property="${key}" type="${options.examContext&&type==='color'?'text':type}" value="${esc(value)}" ${options.examContext&&type==='color'?'maxlength="7" aria-label="Color as a hex value"':''} ${extra}>`;
       inspector.innerHTML =
         `<h2>${n ? esc(M.catalog()[n.kind].label) : w ? 'Wire properties' : 'Line defaults'}</h2>` +
         (n?.program
@@ -2021,7 +2023,7 @@
     }
     document.addEventListener('keydown', key, true);
     const picker = $('.diagram-saved-picker');
-    if (picker) {
+    if (picker && !options.examContext) {
       picker.ontoggle = async () => {
         if (!picker.open) return;
         try {
@@ -2342,7 +2344,7 @@
     };
     $('[data-reset]')?.addEventListener('click', () => {
       if (
-        confirm('Replace your current diagram with the teacher’s starting diagram? You can undo this reset.')
+        (options.examContext || confirm('Replace your current diagram with the teacher’s starting diagram? You can undo this reset.'))
       ) {
         mutate(() => (doc = M.clone(starter)));
         select('');
@@ -2463,6 +2465,7 @@
       selected: () => selected,
       select,
       readOnly,
+      examContext:options.examContext,
       mutate: (fn, config) => mutate(() => fn(doc), config),
       dragged: () => drag?.node,
       reading: () => programReading,
@@ -2507,6 +2510,11 @@
       getDocument: () => M.normalize(doc),
       getPython: () => programUI.source()
     };
+    if(options.examContext){
+      root.querySelector('.lab-report-eyebrow').textContent='EXAM · DIAGRAM RESPONSE';
+      root.querySelectorAll('[data-export-json],[data-export-png],[data-export-svg],[data-save-copy],.diagram-saved-picker,[data-open-python]').forEach(el=>{el.hidden=true;if('disabled' in el)el.disabled=true;});
+      releaseExamSurface=window.LabExams.registerSurface(root,{...options.examContext,beforePause:commitProperty});
+    }
     canvas.focus({ preventScroll: true });
     return active;
   }

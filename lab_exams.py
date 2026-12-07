@@ -24,6 +24,35 @@ def enabled(assignment):
     return assignment.get("assignmentType") == "lab_report" and assignment.get("examMode") is True
 
 
+def normalize_options(assignment):
+    """Exam admission and retests are explicit, independent of ordinary deadlines."""
+    if enabled(assignment):
+        assignment.update(dueAt='', dueLockOverride=False, allowFileSubmission=False,
+                          allowMultiFileSubmission=False, allowGroupSubmission=False,
+                          maxFileSubmissions=0, allowSubmissionAnyTime=True, submissionAccess='any')
+        assignment['quizSettings'] = {**(assignment.get('quizSettings') or {}), 'maxSubmissions': 0}
+    return assignment
+
+
+def quiz_error(quiz):
+    questions = quiz.get('questions', []) if isinstance(quiz, dict) else []
+    if not isinstance(questions, list) or not any(isinstance(q, dict) and q.get('type', 'written') not in DISPLAY_TYPES for q in questions):
+        return 'Add at least one response question before making an exam'
+    return ''
+
+
+def answered(question, answer):
+    if question.get('type') in DISPLAY_TYPES:
+        return False
+    if question.get('type') == 'diagram_response':
+        return isinstance(answer, dict) and bool(answer.get('nodes') or answer.get('wires'))
+    if question.get('type') == 'procedure':
+        return isinstance(answer, list) and len(answer) == len(question.get('steps', [])) and bool(answer) and all(a is True for a in answer)
+    if question.get('type') == 'multiple_choice':
+        return bool(answer) if question.get('multiSelect') else type(answer) is int
+    return isinstance(answer, str) and bool(answer.strip())
+
+
 def record(assignment, email):
     return (assignment.get("examStudents") or {}).get(email.lower(), {})
 
@@ -143,6 +172,12 @@ def register(app, eagle):
         if not eagle._save_assignment(assignment):
             raise OSError("Could not save exam state")
 
+    def payload():
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            raise ValueError('A JSON object is required')
+        return data
+
     def student_assignment(assignment_id):
         user = eagle._require_user(request)
         assignment = eagle._load_assignment(assignment_id)
@@ -200,7 +235,7 @@ def register(app, eagle):
             with eagle._assignment_lock:
                 user, assignment = student_assignment(assignment_id)
                 email = user['email'].lower()
-                data = request.get_json(silent=True) or {}
+                data = payload()
                 action, client = data.get('action'), data.get('clientId')
                 if not isinstance(client, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{16,80}', client):
                     raise ValueError('Invalid exam tab identifier')
@@ -213,7 +248,8 @@ def register(app, eagle):
                         raise PermissionError('Finish your current exam first')
                     if pending(assignment, email):
                         if attempt.pop('resumeAllowed', False):
-                            attempt['clientId'] = client
+                            attempt.update(clientId=client, status='active', reason='', activeSince=time.time(), heartbeatAt=time.time())
+                            attempt.setdefault('events', []).append({'reason': 'Student resumed with teacher approval', 'at': time.time()})
                         elif attempt['clientId'] != client:
                             pause(attempt, 'Exam opened in a different tab or reloaded')
                         save(assignment)
@@ -241,10 +277,19 @@ def register(app, eagle):
                             try:
                                 responses = _clean_responses(assignment, data['responses'])
                                 app.extensions['lab_report_response_images'].validate(assignment, email, responses)
-                                app.extensions['lab_report_drafts'].save(assignment_id, email, responses, data['revision'])
+                                drafts = app.extensions['lab_report_drafts']
+                                try:
+                                    drafts.save(assignment_id, email, responses, data['revision'])
+                                except ValueError as exc:
+                                    existing = getattr(exc, 'current', None)
+                                    if existing is None:
+                                        raise
+                                    # One leased tab owns this active attempt.
+                                    # Its focus-loss snapshot is newer than an
+                                    # autosave that just committed under this lock.
+                                    drafts.save(assignment_id, email, responses, existing['revision'])
                             except ValueError:
-                                # A concurrent autosave may already have won. A
-                                # save conflict must never suppress a focus pause.
+                                # Invalid/over-quota work must not suppress a pause.
                                 pass
                         reasons = {'hidden': 'Browser tab hidden or app switched', 'blur': 'Browser lost focus', 'leave': 'Student left the exam', 'pagehide': 'Page closed or navigated', 'offline': 'Connection lost'}
                         pause(attempt, reasons.get(data.get('reason'), 'Exam left focus'))
@@ -276,6 +321,48 @@ def register(app, eagle):
             raise PermissionError('Class owner access required')
         return assignment
 
+    def teacher_students(assignment, cls):
+        enrolled = cls.get('students', [])
+        roster = list(dict.fromkeys([*enrolled, *(assignment.get('examStudents') or {})]))
+        rows = []
+        for email in roster:
+            state = copy.deepcopy(record(assignment, email))
+            if request.args.get('summary') == '1':
+                summaries = []
+                for attempt in state.get('attempts', []):
+                    questions = [q for q in attempt['quiz']['questions'] if q.get('type') not in DISPLAY_TYPES]
+                    responses = attempt.get('responses', [])
+                    if attempt['status'] in {'active', 'paused'}:
+                        responses = app.extensions['lab_report_drafts'].get(assignment['id'], email)['responses']
+                    answers = {r['questionId']: r.get('answer') for r in responses}
+                    progress = [answered(q, answers.get(q['id'])) for q in questions]
+                    summary = {key: attempt.get(key) for key in ('id', 'status', 'reason', 'startedAt', 'submittedAt', 'endedAt', 'heartbeatAt', 'elapsedSeconds', 'durationSeconds', 'score', 'gradingPending', 'gradingRevision', 'resumeAllowed')}
+                    if attempt['status'] == 'active':
+                        summary['durationSeconds'] = round((attempt.get('durationSeconds') or 0) + max(0, min(time.time(), attempt['heartbeatAt'] + LEASE_SECONDS) - attempt['activeSince']), 2)
+                    summary.update(questionCount=len(questions), answeredCount=sum(progress), progress=progress, pauseCount=len([e for e in attempt.get('events', []) if e.get('reason') not in {'Teacher approved resume', 'Student resumed with teacher approval'}]))
+                    summaries.append(summary)
+                state['attempts'] = summaries
+            rows.append({'email': email, 'name': (eagle._find_user(email) or {}).get('name', email), 'enrolled': email in enrolled, **state})
+        return rows
+
+    @app.get('/api/lab-exams/<assignment_id>/attempts/<attempt_id>')
+    def teacher_attempt(assignment_id, attempt_id):
+        try:
+            with eagle._assignment_lock:
+                assignment = teacher_assignment(assignment_id)
+                email = str(request.args.get('student_email') or '').strip().lower()
+                attempt = next((a for a in record(assignment, email).get('attempts', []) if a['id'] == attempt_id), None)
+                if not attempt:
+                    return jsonify(ok=False, error='Exam attempt not found'), 404
+                result = copy.deepcopy(attempt)
+                if attempt['status'] in {'active', 'paused'}:
+                    result['responses'] = app.extensions['lab_report_drafts'].get(assignment_id, email)['responses']
+                return jsonify(ok=True, attempt=result)
+        except PermissionError as exc:
+            return jsonify(ok=False, error=str(exc)), 403
+        except (OSError, ValueError):
+            return jsonify(ok=False, error='Exam attempt is temporarily unavailable'), 503
+
     @app.route('/api/lab-exams/<assignment_id>/teacher', methods=['GET', 'POST'])
     def teacher_control(assignment_id):
         try:
@@ -286,11 +373,14 @@ def register(app, eagle):
                 cls = eagle._find_class_by_id(assignment['targetClassId']) or {}
                 roster = cls.get('students', [])
                 if request.method == 'POST':
-                    data = request.get_json(silent=True) or {}
+                    data = payload()
                     action, email = data.get('action'), str(data.get('email') or '').strip().lower()
                     if action in {'open', 'close'}:
                         assignment['examOpen'] = action == 'open'
                         if action == 'open':
+                            reason = quiz_error(assignment.get('quiz'))
+                            if reason:
+                                raise ValueError(reason)
                             assignment['active'] = True
                             assignment['releasedAt'] = assignment.get('releasedAt') or eagle._current_timestamp()
                         else:
@@ -298,7 +388,7 @@ def register(app, eagle):
                                 close_attempt(assignment, member)
                                 record(assignment, member)['access'] = 'locked'
                     else:
-                        if email not in roster:
+                        if email not in roster and (action not in {'lock', 'close_student'} or email not in (assignment.get('examStudents') or {})):
                             raise ValueError('Student is not in this class')
                         state = assignment.setdefault('examStudents', {}).setdefault(email, {'access': 'inherit', 'attempts': []})
                         attempt = current(assignment, email)
@@ -315,7 +405,8 @@ def register(app, eagle):
                             if not attempt or attempt.get('status') != 'paused':
                                 raise ValueError('There is no paused attempt')
                             # The next start binds the resumed attempt to its tab.
-                            attempt.update(status='active', reason='', activeSince=time.time(), heartbeatAt=time.time(), resumeAllowed=True)
+                            attempt.update(resumeAllowed=True)
+                            attempt.setdefault('events', []).append({'reason': 'Teacher approved resume', 'at': time.time()})
                             state['access'] = 'unlocked'
                         else:
                             raise ValueError('Unknown exam control')
@@ -325,7 +416,7 @@ def register(app, eagle):
                             stop_runs(member)
                     elif action in {'lock', 'close_student'}:
                         stop_runs(email)
-                return jsonify(ok=True, open=bool(assignment.get('examOpen')), students=[{'email': email, 'name': (eagle._find_user(email) or {}).get('name', email), **copy.deepcopy(record(assignment, email))} for email in roster])
+                return jsonify(ok=True, open=bool(assignment.get('examOpen')), questionCount=sum(q.get('type') not in DISPLAY_TYPES for q in (assignment.get('quiz') or {}).get('questions', [])), students=teacher_students(assignment, cls))
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
         except ValueError as exc:
@@ -357,7 +448,7 @@ def register(app, eagle):
         try:
             with eagle._assignment_lock:
                 assignment = teacher_assignment(assignment_id)
-                data = request.get_json(silent=True) or {}
+                data = payload()
                 attempt = next((a for a in record(assignment, str(data.get('email') or '')).get('attempts', []) if a['id'] == data.get('attemptId')), None)
                 if not attempt or attempt['status'] not in {'submitted', 'closed'}:
                     raise ValueError('Completed attempt not found')

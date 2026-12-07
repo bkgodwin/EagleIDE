@@ -5,9 +5,10 @@
   const definitions = {
     adminCleanup: ['/static/js/admin-cleanup.js?v=20261109-history'],
     externalToolsAdmin: ['/static/js/external-tools-admin.js?v=20261020-storage-1'],
-    labDiagrams: ['/static/css/features/lab-diagrams.css?v=20261206-electrical-refinement', '/static/js/diagram-components.js?v=20261206-electrical-refinement', '/static/js/diagram-program.js?v=20261206-electrical-refinement', '/static/js/diagram-routing.js?v=20261206-electrical-refinement', '/static/js/diagram-rack.js?v=20261206-electrical-refinement', '/static/js/diagram-cables.js?v=20261206-electrical-refinement', '/static/js/diagram-wire-view.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical-art.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical-routing.js?v=20261206-electrical-refinement', '/static/js/diagram-model.js?v=20261206-electrical-refinement', '/static/js/diagram-code-workspace.js?v=20261206-electrical-refinement', '/static/js/diagram-program-ui.js?v=20261206-electrical-refinement', '/static/js/diagram-editor.js?v=20261207-public-access-2'],
+    labDiagrams: ['/static/css/features/lab-diagrams.css?v=20261206-electrical-refinement', '/static/js/diagram-components.js?v=20261206-electrical-refinement', '/static/js/diagram-program.js?v=20261206-electrical-refinement', '/static/js/diagram-routing.js?v=20261206-electrical-refinement', '/static/js/diagram-rack.js?v=20261206-electrical-refinement', '/static/js/diagram-cables.js?v=20261206-electrical-refinement', '/static/js/diagram-wire-view.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical-art.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical-routing.js?v=20261206-electrical-refinement', '/static/js/diagram-model.js?v=20261206-electrical-refinement', '/static/js/diagram-code-workspace.js?v=20261207-exam-fixes', '/static/js/diagram-program-ui.js?v=20261206-electrical-refinement', '/static/js/diagram-editor.js?v=20261207-exam-fixes'],
     labDiagramPreview: ['/static/js/diagram-components.js?v=20261206-electrical-refinement', '/static/js/diagram-program.js?v=20261206-electrical-refinement', '/static/js/diagram-routing.js?v=20261206-electrical-refinement', '/static/js/diagram-rack.js?v=20261206-electrical-refinement', '/static/js/diagram-cables.js?v=20261206-electrical-refinement', '/static/js/diagram-wire-view.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical-art.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical-routing.js?v=20261206-electrical-refinement', '/static/js/diagram-model.js?v=20261206-electrical-refinement'],
-    eagleLab: ['/static/js/lab-report-coding.js?v=20261207-exams', '/static/js/lab-report-content.js?v=20261207-exams', '/static/js/eagle-lab.js?v=20261207-exams', '/static/js/lab-manual.js?v=20261206-the-lab', '/static/js/lab-report-editor.js?v=20261207-exams'],
+    labExamDashboard: ['/static/js/lab-report-coding.js?v=20261207-exam-fixes', '/static/js/lab-report-content.js?v=20261207-exam-fixes', '/static/js/lab-exam-dashboard.js?v=20261207-exam-fixes'],
+    eagleLab: ['/static/js/lab-report-coding.js?v=20261207-exam-fixes', '/static/js/lab-report-content.js?v=20261207-exam-fixes', '/static/js/eagle-lab.js?v=20261207-exam-fixes', '/static/js/lab-manual.js?v=20261206-the-lab', '/static/js/lab-report-editor.js?v=20261207-exam-fixes'],
     infraSim: ['/static/css/features/infra-sim.css?v=20261207-lab', '/static/js/infra-sim.js?v=20261207-public-access-2'],
     labSettings: ['/static/css/features/infra-sim.css?v=20261207-lab', '/static/js/lab-infra-settings.js?v=20261207-public-access-2'],
     wifiSite: [
@@ -125,6 +126,13 @@
     }
   }
 
+  async function openExamDashboard(assignment, trigger) {
+    if(trigger){trigger.disabled=true;trigger.setAttribute('aria-busy','true');}
+    try{await load('labExamDashboard');return await window.LabExamDashboard.open(assignment);}
+    catch(error){alert(error.message || 'The exam dashboard could not open.');}
+    finally{if(trigger?.isConnected){trigger.disabled=false;trigger.removeAttribute('aria-busy');}}
+  }
+
   async function openLabReport(assignmentId, assignment) {
     await load('eagleLab');
     return window.EagleLab?.openReportById?.(assignmentId, assignment);
@@ -152,6 +160,7 @@
     load,
     openEagleLab,
     openLabReport,
+    openExamDashboard,
     isLoaded: name => (
       (name === 'eagleLab' && !!window.EagleLab)
       || (name === 'wikiTools' && !!window.WikiTools)
