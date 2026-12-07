@@ -58,7 +58,7 @@
   const blankDiagram=()=>({version:1,nodes:[],wires:[]});
   function diagramMarkup(document,{questionId='',response=false,readOnly=true,preview=false,starter=blankDiagram()}={}){
     const value=document||starter||blankDiagram();
-    return `<div class="lab-diagram-response" data-report-diagram data-diagram-document="${esc(JSON.stringify(value))}" data-diagram-starter="${esc(JSON.stringify(starter))}" data-diagram-readonly="${readOnly}">${response?`<input type="hidden" data-report-question="${esc(questionId)}" value="${document?esc(JSON.stringify(document)):''}" ${readOnly||preview?'disabled':''}>`:''}<div class="lab-diagram-preview" data-diagram-json="${esc(JSON.stringify(value))}"></div><button class="btn secondary" type="button" data-enter-diagram ${preview?'disabled':''}>${readOnly?'View diagram':'Enter Diagram Tool'}</button><p class="lab-diagram-instructions" data-diagram-status role="status">${readOnly?'Diagram reference':'Autosaves with your report. Use Done to return to your lab.'}</p></div>`;
+    return `<div class="lab-diagram-response" data-report-diagram data-diagram-document="${esc(JSON.stringify(value))}" data-diagram-starter="${esc(JSON.stringify(starter))}" data-diagram-readonly="${readOnly}">${response?`<input type="hidden" data-report-question="${esc(questionId)}" value="${document?esc(JSON.stringify(document)):''}" ${readOnly||preview?'disabled':''}>`:''}<div class="lab-diagram-preview" data-diagram-json="${esc(JSON.stringify(value))}"></div><button class="btn secondary" type="button" data-enter-diagram ${preview?'disabled':''}>${readOnly?'View diagram':'Enter Simulator'}</button><p class="lab-diagram-instructions" data-diagram-status role="status">${readOnly?'Diagram reference':'Autosaves with your report. Use Done to return to your lab.'}</p></div>`;
   }
   function responseImage(id) {
     return /^[a-f0-9]{32}$/.test(id || '') ? `<figure class="lab-report-image" data-response-image="${id}"><span role="status">Image loading…</span><img alt="Student uploaded image" hidden decoding="async"></figure>` : '';
@@ -163,7 +163,7 @@
     const observedDiagrams=new WeakSet();
     let diagramEditor=null;
     async function drawDiagram(figure){
-      try{await window.LabDiagramModel.ready();if(closed||original!==identity()||!root.contains(figure))return;const json=figure.dataset.diagramJson;if(renderedDiagrams.get(figure)===json)return;const value=JSON.parse(json),failed=await window.LabDiagramModel.prepare(value);if(closed||original!==identity()||!root.contains(figure)||figure.dataset.diagramJson!==json)return;figure.innerHTML=window.LabDiagramModel.svg(value);if(failed){figure.dataset.diagramError='true';}else{renderedDiagrams.set(figure,json);delete figure.dataset.diagramError;}}
+      try{if(!window.LabDiagramModel)await window.EagleFeatures.load('labDiagramPreview');await window.LabDiagramModel.ready();if(closed||original!==identity()||!root.contains(figure))return;const json=figure.dataset.diagramJson;if(renderedDiagrams.get(figure)===json)return;const value=JSON.parse(json),failed=await window.LabDiagramModel.prepare(value);if(closed||original!==identity()||!root.contains(figure)||figure.dataset.diagramJson!==json)return;figure.innerHTML=window.LabDiagramModel.svg(value);if(failed){figure.dataset.diagramError='true';}else{renderedDiagrams.set(figure,json);delete figure.dataset.diagramError;}}
       catch(e){if(!closed){figure.textContent=e.message;figure.dataset.diagramError='true';}}
     }
     const diagramObserver=!eager&&!livePreview&&typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){diagramObserver.unobserve(entry.target);drawDiagram(entry.target);}},{rootMargin:'120px'}):null;
@@ -189,7 +189,7 @@
       const button=event.target.closest?.('[data-lab-copy]');if(!button||!root.contains(button))return;
       event.preventDefault(); // A copy command inside a checklist must not toggle its checkbox.
       const status=root.querySelector('[data-copy-status]');
-      try{const system=await writeClipboard(button.dataset.labCopy);if(status)status.textContent=system?'Copied to clipboard':'Copied for Eagle Lab';button.classList.add('is-copied');button.title='Copied for Eagle Lab';}
+      try{const system=await writeClipboard(button.dataset.labCopy);if(status)status.textContent=system?'Copied to clipboard':'Copied for The Lab';button.classList.add('is-copied');button.title='Copied for The Lab';}
       catch{if(status)status.textContent='Clipboard unavailable. Select the highlighted text and copy it.';button.title='Select this text and copy it manually';}
     }
     root.addEventListener('click',copy);
@@ -463,7 +463,7 @@
   async function printReport({assignment, questions, answers={}, blank=false, studentName='', studentEmail='', teacherPreview=false, student=false}) {
     if(document.querySelector('.lab-print-sheet'))throw Error('A report is already being prepared for printing.');
     const sheet=document.createElement('article');sheet.className='lab-print-sheet';
-    sheet.innerHTML=`<header class="lab-print-heading"><span>EAGLE LAB · ${blank?'LABORATORY WORKSHEET':'COMPLETED LAB REPORT'}</span><h1>${esc(assignment.name)}</h1><div>${blank?'Name: ____________________________________':`Student: ${esc(studentName)}`}<span>Date: __________________</span></div></header>${render(assignment.task)}${sections(questions,{answers:blank?{}:answers,readOnly:true,previewId:'print'})}<footer class="lab-print-footer">Eagle Lab · ${esc(assignment.name)}</footer>`;
+    sheet.innerHTML=`<header class="lab-print-heading"><span>THE LAB · ${blank?'LABORATORY WORKSHEET':'COMPLETED LAB REPORT'}</span><h1>${esc(assignment.name)}</h1><div>${blank?'Name: ____________________________________':`Student: ${esc(studentName)}`}<span>Date: __________________</span></div></header>${render(assignment.task)}${sections(questions,{answers:blank?{}:answers,readOnly:true,previewId:'print'})}<footer class="lab-print-footer">The Lab · ${esc(assignment.name)}</footer>`;
     sheet.querySelectorAll('textarea,input[type=text]').forEach(field=>{
       const output=document.createElement('div');output.className=blank?'lab-print-lines':'lab-print-answer';
       if(blank)output.innerHTML='<div class="lab-print-writing-line"></div>'.repeat(field.tagName==='TEXTAREA'?5:1);

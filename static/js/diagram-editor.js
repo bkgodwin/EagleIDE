@@ -77,8 +77,8 @@
     root.className = 'lab-diagram-editor' + (codeOnly ? ' diagram-code-only' : '');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', options.title || 'Diagram tool');
-    root.innerHTML = `<header class="diagram-header"><div><span class="lab-report-eyebrow">EAGLE LAB · DIAGRAM TOOL</span><h1>${esc(options.title || 'Untitled diagram')}</h1></div><span data-diagram-status role="status" aria-live="polite"></span><button type="button" class="btn secondary" data-export-json>Download backup</button><button type="button" class="btn secondary" data-export-png>Save as PNG</button><button type="button" class="btn secondary" data-export-svg>Export SVG</button>${options.saveCopy ? '<button type="button" class="btn secondary" data-save-copy>Save a copy</button>' : ''}<button type="button" class="btn run" data-diagram-done>Done</button></header>
+    root.setAttribute('aria-label', options.title || 'Simulator');
+    root.innerHTML = `<header class="diagram-header"><div><span class="lab-report-eyebrow">THE LAB · SIMULATOR</span><h1>${esc(options.title || 'Untitled diagram')}</h1></div><span data-diagram-status role="status" aria-live="polite"></span><button type="button" class="btn secondary" data-export-json>Download backup</button><button type="button" class="btn secondary" data-export-png>Save as PNG</button><button type="button" class="btn secondary" data-export-svg>Export SVG</button>${options.saveCopy ? '<button type="button" class="btn secondary" data-save-copy>Save a copy</button>' : ''}<button type="button" class="btn run" data-diagram-done>Done</button></header>
       <div class="diagram-toolbar" role="toolbar" aria-label="Diagram controls"><button type="button" data-tool="select" aria-pressed="true">Select / move</button><button type="button" data-tool="pan">Pan</button><button type="button" data-tool="wire">Wire / line</button><button type="button" data-tool="fence" title="Draw a labeled fence behind related elements (F)">Fence</button><button type="button" data-finish-wire hidden>Finish line here</button><button type="button" data-cancel-wire hidden>Cancel line</button><button type="button" data-wire-detail aria-pressed="false" title="Show individual strands in shared cable routes">Detailed wiring</button><button type="button" data-code-viewer>Code viewer</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button><button type="button" data-delete>Delete</button>${options.starter ? '<button type="button" data-reset>Reset to starting diagram</button>' : ''}<button type="button" data-zoom-out aria-label="Zoom out">−</button><button type="button" data-fit>Fit diagram</button><button type="button" data-zoom-in aria-label="Zoom in">+</button><button type="button" data-toggle-palette aria-expanded="true">Symbols</button><button type="button" data-toggle-inspector aria-expanded="true">Properties</button><button type="button" data-retry>Save now</button>${!options.readOnly ? '<details class="diagram-saved-picker"><summary>My diagrams</summary><div><select data-saved-copy aria-label="Saved diagram to copy"></select><button type="button" data-load-copy>Use as copy</button><span data-copy-error role="status"></span></div></details>' : ''}</div>
       <div class="diagram-layout"><aside class="diagram-palette" aria-label="Diagram symbols"><label>Find a symbol<input type="search" data-symbol-search placeholder="CPU, rack, loop…"></label><div data-symbols></div></aside><div class="diagram-canvas" tabindex="0" role="group" aria-label="Diagram canvas. Drag shapes to move; use arrow keys to nudge. Tap two connectors to wire. Pinch or use zoom controls."></div><aside class="diagram-inspector" aria-label="Selected element properties"></aside></div><footer class="diagram-help">Drag symbols from the menu or click to add. Tap a port to start wiring. Python blocks snap into stacks. Use Wire / line for bends. Wheel to zoom; middle mouse to pan. Touch: drag empty canvas and pinch to zoom. Delete removes the selection. Ctrl/⌘ Z undoes.</footer>`;
     document.body.append(root);
@@ -2507,7 +2507,7 @@
     canvas.focus({ preventScroll: true });
     return active;
   }
-  async function openLibrary() {
+  async function openLibrary({container=null}={}) {
     await M.ready();
     if (library?.isConnected) {
       library.querySelector('h1').focus();
@@ -2515,15 +2515,17 @@
     }
     const original = auth(),
       root = document.createElement('section');
-    root.className = 'lab-diagram-library';
-    root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-modal', 'true');
+    root.className = 'lab-diagram-library'+(container?' lab-simulator-library':'');
+    root.setAttribute('role',container?'region':'dialog');
+    if(!container)root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', 'My diagrams');
     root.innerHTML =
-      '<header><div><span class="lab-report-eyebrow">EAGLE LAB</span><h1 tabindex="-1">My diagrams</h1><p>Create a diagram or continue one saved to your account.</p></div><button class="btn secondary" data-library-close type="button">Done</button></header><div class="diagram-library-actions"><label>Diagram name<input data-new-name maxlength="100" placeholder="Untitled diagram"></label><button class="btn run" data-new-diagram type="button">Create diagram</button><label>Import a backup<input data-import type="file" accept="application/json,.json"></label></div><p role="status" data-library-status></p><div data-saved-diagrams></div>';
-    document.body.append(root);
+      '<header><div><span class="lab-report-eyebrow">THE LAB</span><h1 tabindex="-1">Simulator</h1><p>Build a circuit, map a network, or bring Python to life. Your diagrams save to your account.</p></div><button class="btn secondary" data-library-close type="button">Back to reports</button></header><div class="diagram-library-actions"><label>Diagram name<input data-new-name maxlength="100" placeholder="Untitled diagram"></label><button class="btn run" data-new-diagram type="button">Create diagram</button><button class="btn secondary" data-import-trigger type="button">Import a backup</button><input data-import type="file" accept="application/json,.json" hidden></div><p role="status" data-library-status></p><div data-saved-diagrams></div>';
+    (container||document.body).append(root);
+    if(!container)root.querySelector('[data-library-close]').textContent='Done';
+    if(container)container.querySelector('.lab-inline-status')?.remove();
     library = root;
-    const disposeDocument = window.LabReportContent.documentView(root),
+    const disposeDocument = container?null:window.LabReportContent.documentView(root),
       $ = (s) => root.querySelector(s),
       status = $('[data-library-status]');
     async function load() {
@@ -2544,6 +2546,8 @@
       }
     }
     async function edit(row) {
+      const isCurrent=()=>root.isConnected&&original===auth()&&(!container||root.getClientRects().length>0);
+      if(!isCurrent())return;
       const account = window.EagleIDE?.getContext?.(),
         email = (account?.currentUser?.email || account?.currentTeacher?.email || '').toLowerCase(),
         prefix = 'eagle-diagram-recovery:' + email + ':';
@@ -2560,7 +2564,7 @@
       )
         doc = M.normalize(recovery.document);
       await open({
-        isCurrent: () => root.isConnected && original === auth(),
+        isCurrent,
         title: row.name,
         document: doc,
         onChange: (document) => {
@@ -2619,6 +2623,7 @@
           })
         });
         await edit(row);
+        if(!active)await load();
       } catch (e) {
         status.textContent = e.message;
       } finally {
@@ -2641,6 +2646,7 @@
           })
         });
         await edit(row);
+        if(!active)await load();
       } catch (e) {
         status.textContent = e.message;
       }
@@ -2669,14 +2675,14 @@
         button.disabled = false;
       }
     });
-    const suspended = [
+    const suspended = (container?[]:[
       ...document.querySelectorAll(
         '.lab-report-overlay,.lab-section-editor,.lab-report-grading,.eagle-lab-workspace'
       )
-    ].map((el) => ({ el, inert: el.inert }));
+    ]).map((el) => ({ el, inert: el.inert }));
     suspended.forEach(({ el }) => (el.inert = true));
     function libraryKeys(event) {
-      if (active || !root.isConnected) return;
+      if (container || active || !root.isConnected) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -2714,7 +2720,8 @@
       }
     }
     window.addEventListener('eagle-context-updated', changed);
-    $('[data-library-close]').onclick = close;
+    $('[data-library-close]').onclick = container?()=>window.EagleLab?.selectTab('reports'):close;
+    $('[data-import-trigger]').onclick=()=>$('[data-import]').click();
     await load();
     $('h1').focus();
   }

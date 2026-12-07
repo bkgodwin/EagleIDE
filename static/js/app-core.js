@@ -4287,8 +4287,8 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
                 await window.EagleFeatures?.load?.('eagleLab');
                 await window.EagleLab?.openTeacherPanel?.();
               } catch (error) {
-                console.error('Eagle Lab failed to load:', error);
-                alert('Eagle Lab could not be loaded. Refresh the page and try again.');
+                console.error('The Lab failed to load:', error);
+                alert('The Lab could not be loaded. Refresh the page and try again.');
               }
             } else {
               stopTeacherDashboardRosterPolling();
@@ -4406,8 +4406,8 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
             await window.EagleFeatures?.load?.('eagleLab');
             window.EagleLab?.openTeacherPanel?.();
           } catch (error) {
-            console.error('Eagle Lab failed to load:', error);
-            alert('Eagle Lab could not be loaded. Refresh the page and try again.');
+            console.error('The Lab failed to load:', error);
+            alert('The Lab could not be loaded. Refresh the page and try again.');
           }
         }
       });

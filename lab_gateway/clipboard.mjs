@@ -7,7 +7,7 @@ function installClipboard({clipboardKey, portalOrigin}) {
   const pending = new Map();
   function request(method, text) {
     return new Promise((resolve, reject) => {
-      if (!broker) { reject(new Error('Open this console through Eagle Lab to use the clipboard.')); return; }
+      if (!broker) { reject(new Error('Open this console through The Lab to use the clipboard.')); return; }
       if (pending.size >= 8) { reject(new Error('Clipboard is busy. Try again.')); return; }
       const id = crypto.randomUUID();
       const timer = setTimeout(() => {

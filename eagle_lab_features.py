@@ -1,4 +1,4 @@
-"""Native Eagle Lab routes with admin enrollment and class-scoped access."""
+"""Native The Lab routes with admin enrollment and class-scoped access."""
 
 from __future__ import annotations
 
@@ -177,14 +177,14 @@ def register(
         current = actor()
         class_id = str(request.args.get("class_id") or "").strip()
         if current["role"] == "guest":
-            return jsonify(ok=False, error="Sign in to open Eagle Lab"), 401
+            return jsonify(ok=False, error="Sign in to open The Lab"), 401
         if current["role"] == "student" and not class_id:
             enabled_classes = [str(item) for item in get_user_class_ids(current.get("record")) if store.class_rule(item)["enabled"]]
             class_id = enabled_classes[0] if enabled_classes else ""
         if current["role"] == "teacher" and not class_id:
-            return jsonify(ok=False, error="Choose a class to open Eagle Lab"), 400
+            return jsonify(ok=False, error="Choose a class to open The Lab"), 400
         if not class_access(current, class_id):
-            message = "Eagle Lab is disabled for this class" if global_enabled() else "Eagle Lab is disabled"
+            message = "The Lab is disabled for this class" if global_enabled() else "The Lab is disabled"
             return jsonify(ok=False, error=message, enabled=False), 403
         rule = store.class_rule(class_id) if current["role"] != "admin" else {"enabled": True, "show_credentials": True, "server_ids": [item["id"] for item in store.list_servers()]}
         role = current["role"]
@@ -202,12 +202,15 @@ def register(
             "admin_preview": current["role"] == "admin" and not global_enabled(),
             "role": current["role"],
             "class_id": class_id,
+            "class_name": (find_class(class_id) or {}).get("name", "Class") if class_id else "",
             "hours_message": hours_message,
             "diagram_code_only": bool(rule.get('diagram_code_only')),
             "show_credentials": bool(rule.get("show_credentials")) or current["role"] in {"admin", "teacher"},
             "gateway_configured": gateway.configured,
             "gateway_transport": gateway.transport,
-            "servers": with_status(servers),
+            # Catalog-only reads never enqueue or wait for status probes.
+            "servers": ([{**server, "status": "checking", "status_reason": "Checking availability…"} for server in servers]
+                        if request.args.get("status") == "deferred" else with_status(servers)),
         })
 
     @app.get("/api/eagle-lab/servers/<server_id>/credentials")
@@ -215,7 +218,7 @@ def register(
         current = actor()
         class_id = str(request.args.get("class_id") or "").strip()
         if current["role"] == "guest" or not class_access(current, class_id):
-            return jsonify(ok=False, error="Eagle Lab access required"), 403
+            return jsonify(ok=False, error="The Lab access required"), 403
         if current["role"] != "admin":
             rule = store.class_rule(class_id)
             if server_id not in store.permitted_server_ids(rule, current["role"]):

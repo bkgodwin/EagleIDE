@@ -15,7 +15,7 @@ async function account(session){const context=await browser.newContext({viewport
 async function screenshot(page,name){if(output){mkdirSync(output,{recursive:true});await page.screenshot({path:join(output,name+'.png')});}}
 async function inBounds(page,selector){
   await page.waitForFunction(selector=>{
-    const r=document.querySelector(selector)?.getBoundingClientRect();
+    const el=document.querySelector(selector),r=el?.getBoundingClientRect();if(el?.closest('.lab-report-embedded'))return r&&r.left>=0&&r.right<=innerWidth+1;
     return r && r.left>=0 && r.top>=0 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1;
   },selector);
 }
@@ -71,6 +71,7 @@ async function verifyTouchWindows(page) {
   return report;
 }
 async function verifyTouchConsole(page) {
+  await page.locator('[data-lab-tab="data-center"]').tap();
   await page.route('**/api/eagle-lab/servers/*/launch',route=>route.fulfill({json:{ok:true,data:{transport:'path',url:base+'/fixture-touch-console',ticket:'fixture',clipboard_key:'touch-fixture'}}}));
   await page.route('**/fixture-touch-console',route=>route.fulfill({contentType:'text/html',body:'<h1>Touch console fixture</h1>'}));
   await page.locator('[data-lab-server]').first().tap();
@@ -93,7 +94,7 @@ async function verifyTouchConsole(page) {
   await inBounds(page,'.lab-manual-window');
   await manual.getByRole('button',{name:'Close Lab Manual'}).tap();
   await manual.waitFor({state:'detached'});
-  await workspace.getByRole('button',{name:'Return to Eagle Lab',exact:false}).tap();
+  await workspace.getByRole('button',{name:'Return to The Lab',exact:false}).tap();
   await workspace.waitFor({state:'detached',timeout:3000}).catch(async error=>{
     console.log('Touch exit state:',await page.evaluate(()=>({reportOpen:!!EagleLab.getState().report,reportDirty:EagleLab.getState().report?.dirty(),status:document.querySelector('[data-report-status]')?.textContent,manualOpen:!!document.querySelector('.lab-manual-overlay')})));
     await screenshot(page,'touch-exit-failure');throw error;
@@ -153,8 +154,8 @@ try{
   await touchContext.close();
 
   const {context:studentContext,page:student}=await account({userToken:'agenda-student',currentUser:{email:'student@example.test',role:'student'}});
-  await student.locator('#eagleLabViewBtn').waitFor({state:'visible'});await student.locator('#eagleLabViewBtn').click();await student.locator('[data-lab-server]').first().waitFor();
-  assert.equal(await student.locator('[data-lab-server]').count(),3);await screenshot(student,'lab-student-dark');
+  await student.locator('#eagleLabViewBtn').waitFor({state:'visible'});await student.locator('#eagleLabViewBtn').click();await student.locator('[data-lab-tab="data-center"]').click();await student.locator('[data-lab-server]').first().waitFor();
+  assert.equal(await student.locator('[data-lab-server]').count(),3);await screenshot(student,'lab-student-dark');await student.locator('[data-lab-tab=reports]').click();
   await student.getByRole('button',{name:/Your first self hosted service/}).click();await student.locator('.lab-report-window').waitFor();
   assert.equal(await student.locator('.lab-report-window').getAttribute('role'),'region');
   await student.locator('[data-lab-copy="hostname"]').click();assert.equal(await student.evaluate(()=>navigator.clipboard.readText()),'hostname');
@@ -165,7 +166,7 @@ try{
   assert.equal(await student.locator('[data-float-minimize]').count(),0);
   await student.getByRole('button',{name:'Close for now'}).click();await student.locator('.lab-report-overlay').waitFor({state:'detached'});
   await student.locator('#eagleLabManualBtn').click();await student.locator('.lab-manual-window').waitFor();await student.locator('.lab-manual-search input').fill('network');await student.locator('[data-chapter="network"]').click();await student.locator('.lab-copy-text').first().click();assert.equal(await student.evaluate(()=>navigator.clipboard.readText()),'ip -br addr');await screenshot(student,'lab-manual-dark');
-  await student.setViewportSize({width:390,height:844});await inBounds(student,'.lab-manual-window');await screenshot(student,'lab-manual-mobile');await student.locator('[data-manual-close]').click();
+  await student.setViewportSize({width:390,height:844});await inBounds(student,'.lab-manual-window');await screenshot(student,'lab-manual-mobile');await student.locator('[data-manual-close]').click();await student.locator('[data-lab-tab="data-center"]').click();
   for(const light of [false,true]){await student.evaluate(light=>document.body.classList.toggle('light-mode',light),light);await student.locator('#eagleLabSearch').fill('');await screenshot(student,'lab-student-mobile-'+(light?'light':'dark'));assert.ok(await student.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
   await student.setViewportSize({width:1440,height:1000});
   await student.locator('[data-lab-server]').first().click();
@@ -222,7 +223,7 @@ try{
   await floatingManual.locator('[data-float-restore]').click();
   await inBounds(student,'.lab-manual-window');
   await floatingManual.getByRole('button',{name:'Close Lab Manual'}).click();
-  await workspace.getByRole('button',{name:'Return to Eagle Lab',exact:false}).click();
+  await workspace.getByRole('button',{name:'Return to The Lab',exact:false}).click();
   await student.unroute('**/api/eagle-lab/servers/*/launch');
   await student.unroute('**/fixture-console');
 

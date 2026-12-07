@@ -25,7 +25,7 @@ function installConsoleKeyboard({clipboardKey, portalOrigin}) {
       show(term ? 'Select shell text to copy.' : 'Copy text inside the guest first. VM clipboard transfer requires guest clipboard support.');
       return;
     }
-    try { await navigator.clipboard.writeText(text); show('Copied for Eagle Lab'); }
+    try { await navigator.clipboard.writeText(text); show('Copied for The Lab'); }
     catch (error) { show(error.message); }
   }
   function pasteText(target, text, shifted = false) {
@@ -63,7 +63,7 @@ function installConsoleKeyboard({clipboardKey, portalOrigin}) {
       const text = await navigator.clipboard.readText();
       if (serial === pasteSerial) pasteText(target,text,shifted);
     } catch (error) {
-      if (serial === pasteSerial) show(error.message || 'Copy an instruction in Eagle Lab and try Paste again.');
+      if (serial === pasteSerial) show(error.message || 'Copy an instruction in The Lab and try Paste again.');
     } finally {
       if (serial === pasteSerial) pastePending = false;
     }
@@ -85,7 +85,7 @@ function installConsoleKeyboard({clipboardKey, portalOrigin}) {
     event.preventDefault();
     event.stopImmediatePropagation();
     event.clipboardData?.setData('text/plain',text);
-    navigator.clipboard.writeText(text).then(()=>show('Copied for Eagle Lab')).catch(error=>show(error.message));
+    navigator.clipboard.writeText(text).then(()=>show('Copied for The Lab')).catch(error=>show(error.message));
   },true);
 
   window.addEventListener('message', event => {

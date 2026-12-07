@@ -63,6 +63,7 @@ async function account(teacher = false) {
   page.on('dialog', (d) => d.accept());
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.locator('#eagleLabViewBtn').click();
+  await page.evaluate(() => EagleFeatures.load('labDiagramPreview'));
   await page.waitForFunction(() => window.LabReportEditor && window.LabDiagramModel);
   await page.evaluate(() => LabDiagramModel.ready());
   return { page, context };
@@ -200,7 +201,11 @@ try {
   await student.locator('.lab-diagram-editor').waitFor();
   await add(student, 'server');
   await props(student);
-  await position(student, 144, 684);
+  const serverPosition=await student.evaluate(()=>{
+    const M=LabDiagramModel,rack=LabDiagram.active().getDocument().nodes.find(n=>n.kind==='rack');
+    return M.rackPosition(rack,1,M.catalog().server.rackSize);
+  });
+  await position(student, serverPosition.x, serverPosition.y);
   doc = await student.evaluate(() => LabDiagram.active().getDocument());
   assert.equal(doc.nodes.find((n) => n.kind === 'server').slot, 'U1');
   await student.locator('[data-tool=wire]').click();
@@ -253,6 +258,7 @@ try {
       body: '<input aria-label="Console work" value="Server work retained">'
     })
   );
+  await student.locator('[data-lab-tab="data-center"]').click();
   await student.locator('[data-lab-server]').first().click();
   await student.getByRole('button', { name: 'Connect to PVE' }).click();
   const workspace = student.locator('.eagle-lab-workspace');
@@ -283,6 +289,7 @@ try {
   );
   await popup.getByRole('button', { name: 'Close for now' }).click();
   await workspace.locator('[data-workspace-exit]').click();
+  await student.locator('[data-lab-tab="reports"]').click();
   await student.locator('[data-lab-report="' + report.id + '"]').click();
   await form.getByRole('button', { name: 'Submit report', exact: true }).click();
   await form.getByText('Submitted', { exact: true }).waitFor();

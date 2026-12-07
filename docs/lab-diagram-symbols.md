@@ -46,7 +46,7 @@ Module output orders imports, classes, functions, then procedural statements.
 Common block punctuation and tab indentation are generated. Values still use quoted
 strings, `True`/`False`, numbers, bracketed lists and typed variable names. Rare
 syntax can be entered in Advanced custom blocks. The class owner can enable
-Python-only diagrams in Eagle Lab settings; existing non-code elements are retained.
+Python-only diagrams in The Lab settings; existing non-code elements are retained.
 
 PC artwork uses ATX socket positions from the catalog; rack gear retains the same
 bottom-numbered U slots and occupancy rules. Port drawings distinguish Ethernet,
