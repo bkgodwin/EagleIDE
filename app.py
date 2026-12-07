@@ -8681,8 +8681,9 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
                     error = lab_exams.access_error(report, email, report_run.get("clientId", ""))
                     if error:
                         return None, error
-                question = next((q for q in (report.get("quiz") or {}).get("questions", []) if q.get("id") == report_run.get("questionId") and q.get("type") == "coding_response"), None)
-                if not question or payload.get("groupProject") is not None or file_path or str(payload.get("language") or "python") != question.get("codeLanguage", "python"):
+                question = next((q for q in (report.get("quiz") or {}).get("questions", []) if q.get("id") == report_run.get("questionId") and q.get("type") in {"coding_response", "diagram_response"}), None)
+                report_language = "python" if (question or {}).get("type") == "diagram_response" else (question or {}).get("codeLanguage", "python")
+                if not question or payload.get("groupProject") is not None or file_path or str(payload.get("language") or "python") != report_language:
                     return None, "Invalid lab report coding run"
             if active_exam and (not report or active_exam["id"] != report["id"]):
                 return None, "Finish your exam before using the IDE"
@@ -10072,6 +10073,7 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
         max_submissions = 0
     quiz_settings["maxSubmissions"] = max(0, min(100, max_submissions))
     normalized["quizSettings"] = quiz_settings
+    lab_exams.normalize_options(normalized)
     submissions = []
     for sub in (normalized.get("submissions") or []):
         if not isinstance(sub, dict):
@@ -10655,8 +10657,10 @@ def _create_assignment_locked():
     assignment_type = str(data.get("assignmentType") or "standard").strip().lower()
     if assignment_type not in {"standard", "lab_report"}:
         return jsonify(ok=False, error="Invalid assignment type"), 400
+    if data.get("examMode") is True and assignment_type != "lab_report":
+        return jsonify(ok=False, error="Exam mode is available only for lab reports"), 400
     if assignment_type == "lab_report":
-        report_error = _lab_report_quiz_error(data.get("quiz"))
+        report_error = _lab_report_quiz_error(data.get("quiz")) or (lab_exams.quiz_error(data.get("quiz")) if data.get("examMode") is True else "")
         if report_error:
             return jsonify(ok=False, error=report_error), 400
     
@@ -10814,6 +10818,8 @@ def _update_assignment_locked():
         assignment["assignmentType"] = assignment_type
     if "examMode" in data:
         mode = data["examMode"] is True
+        if mode and assignment.get("assignmentType") != "lab_report":
+            return jsonify(ok=False, error="Exam mode is available only for lab reports"), 400
         if mode != bool(assignment.get("examMode")) and (assignment.get("releasedAt") or assignment.get("submissions") or assignment.get("examStudents")):
             return jsonify(ok=False, error="Copy this report to change exam mode after release"), 409
         assignment["examMode"] = assignment.get("assignmentType") == "lab_report" and mode
@@ -10872,7 +10878,7 @@ def _update_assignment_locked():
     if "quizSettings" in data:
         assignment["quizSettings"] = data.get("quizSettings") or {}
     if assignment.get("assignmentType") == "lab_report":
-        report_error = _lab_report_quiz_error(assignment.get("quiz"))
+        report_error = _lab_report_quiz_error(assignment.get("quiz")) or (lab_exams.quiz_error(assignment.get("quiz")) if lab_exams.enabled(assignment) else "")
         if report_error:
             return jsonify(ok=False, error=report_error), 400
         assignment["allowFileSubmission"] = False

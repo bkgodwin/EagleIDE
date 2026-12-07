@@ -76,11 +76,11 @@ try{
     if(kind==='multiple_choice')assert.deepEqual(q.correctAnswers,[0,2]);else assert.equal(q.starterCode,'# Starter');
   }
   await teacher.evaluate(a=>LabExams.teacherReview(a),a);
-  await teacher.locator('[data-review]').first().click();
-  await teacher.locator('[data-attempt] .quiz-manual-score[data-question-id=code]').fill('5');await teacher.locator('[data-attempt] .quiz-manual-score[data-question-id=code]').press('Tab');
-  await teacher.locator('[data-attempt] .quiz-score-save-status[data-question-id=code]').filter({hasText:'Saved'}).waitFor();
-  await teacher.locator('[data-attempt] .quiz-manual-score[data-question-id=notes]').fill('2');await teacher.locator('[data-attempt] .quiz-manual-score[data-question-id=notes]').press('Tab');
-  await teacher.locator('[data-attempt] .quiz-score-save-status[data-question-id=notes]').filter({hasText:'Saved'}).waitFor();
+  await teacher.locator('[data-student-review]').first().click();
+  await teacher.locator('[data-review-content] .quiz-manual-score[data-question-id=code]').fill('5');await teacher.locator('[data-review-content] .quiz-manual-score[data-question-id=code]').press('Tab');
+  await teacher.locator('[data-review-content] .quiz-score-save-status[data-question-id=code]').filter({hasText:'Saved'}).waitFor();
+  await teacher.locator('[data-review-content] .quiz-manual-score[data-question-id=notes]').fill('2');await teacher.locator('[data-review-content] .quiz-manual-score[data-question-id=notes]').press('Tab');
+  await teacher.locator('[data-review-content] .quiz-score-save-status[data-question-id=notes]').filter({hasText:'Saved'}).waitFor();
   await control(a.id,'retest',{email:'student@example.test'});
   await page.bringToFront();await page.evaluate(()=>EagleLab.show({tab:'reports'}));await page.evaluate(a=>EagleLab.openReportById(a.id,a),a);
   await page.locator('.lab-exam-document').waitFor();

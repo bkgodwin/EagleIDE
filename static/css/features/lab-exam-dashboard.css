@@ -1,0 +1,104 @@
+/* A class overview and roster, inspired by assessment monitoring workspaces. */
+.lab-exam-dashboard {
+  --monitor-ink:#182b48; --monitor-muted:#63738a; --monitor-line:#e0e7f0;
+  --monitor-blue:#225bd7; --monitor-canvas:#f4f7fb; --monitor-surface:#fff;
+  position:fixed; inset:0; z-index:150000; display:flex; flex-direction:column;
+  background:var(--monitor-canvas); color:var(--monitor-ink); font:14px/1.5 Inter,system-ui,sans-serif;
+  text-align:left; color-scheme:light; isolation:isolate;
+}
+.lab-exam-dashboard [hidden] { display:none!important; }
+.lab-exam-dashboard * { box-sizing:border-box; }
+.lab-exam-dashboard button,.lab-exam-dashboard input,.lab-exam-dashboard select { font:inherit; }
+.lab-exam-dashboard button { cursor:pointer; }
+.lab-exam-dashboard button:disabled { cursor:default; opacity:.5; }
+.lab-exam-dashboard :focus-visible { outline:3px solid #729cf4; outline-offset:3px; }
+.exam-monitor-header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:18px 32px; flex:none; background:#fff; border-bottom:1px solid var(--monitor-line); }
+.exam-monitor-brand { display:flex; align-items:center; gap:12px; }
+.exam-monitor-brand>span { display:grid; place-items:center; background:#e9f0ff; color:#225bd7; font-size:25px; width:44px; height:44px; border-radius:12px; }
+.exam-monitor-brand strong { display:block; font-size:16px; }
+.exam-monitor-eyebrow { display:block; color:#667b97; letter-spacing:.12em; font-size:10px; font-weight:800; line-height:1.8; }
+.exam-monitor-scroll { overflow:auto; flex:1; min-height:0; padding:30px max(24px,calc((100vw - 1440px)/2)); overscroll-behavior:contain; }
+.exam-monitor-heading { display:flex; align-items:center; justify-content:space-between; gap:28px; margin-bottom:20px; }
+.exam-monitor-heading h1 { margin:6px 0 8px; font-size:clamp(25px,2.6vw,36px); line-height:1.2; letter-spacing:-.035em; color:var(--monitor-ink); }
+.exam-monitor-heading p,.exam-monitor-section-title p,.exam-monitor-review-heading p { margin:4px 0 0; color:var(--monitor-muted); }
+.exam-monitor-session { display:flex; align-items:flex-end; flex-direction:column; gap:10px; flex:none; }
+.exam-monitor-session-actions { display:flex; gap:8px; }
+.exam-monitor-session small { color:var(--monitor-muted); font-size:11px; }
+.exam-monitor-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:9px 14px; border:1px solid #d7e0ee; border-radius:7px; background:#fff; color:#274267; font-weight:650; line-height:1.5; white-space:nowrap; text-decoration:none; box-shadow:0 1px 2px #193c6b05; }
+.exam-monitor-button:hover:enabled { background:#f2f6ff; border-color:#a8bfe8; }
+.exam-monitor-button.is-primary { color:white; background:#225bd7; border-color:#225bd7; }
+.exam-monitor-button.is-primary:hover:enabled { background:#164abc; }
+.exam-monitor-button.is-danger { color:#b33a43; border-color:#e7b9bf; background:#fff9fa; }
+.exam-monitor-button.is-warning { color:#885519; background:#fff8e9; border-color:#edcf96; }
+.exam-monitor-message { min-height:0; margin:0; color:#285f47; }
+.exam-monitor-message:not(:empty) { padding:12px 16px; background:#edf8f1; border:1px solid #cce9d6; border-radius:8px; margin-bottom:18px; }
+.exam-monitor-message.is-error { color:#9e243b; background:#fff2f4; border-color:#f4cbd2; }
+.exam-monitor-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin:22px 0; }
+.exam-monitor-metric { padding:19px 21px; background:var(--monitor-surface); border:1px solid var(--monitor-line); border-radius:11px; box-shadow:0 2px 4px #16375e03; border-top:3px solid #92a4bd; }
+.exam-monitor-metric span { color:var(--monitor-muted); font-size:12px; font-weight:600; }
+.exam-monitor-metric strong { display:block; margin-top:7px; font-size:31px; font-weight:700; line-height:1.2; color:var(--monitor-ink); }
+.exam-monitor-metric.is-active { border-top-color:#427deb; }.exam-monitor-metric.is-paused { border-top-color:#e8a935; }.exam-monitor-metric.is-submitted { border-top-color:#29a788; }
+.exam-monitor-card { background:var(--monitor-surface); border:1px solid var(--monitor-line); border-radius:11px; padding:22px 24px; box-shadow:0 2px 4px #16375e03; }
+.exam-monitor-section-title { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:20px; }
+.exam-monitor-section-title h2 { margin:0; font-size:16px; color:var(--monitor-ink); }
+.exam-monitor-section-title p,.exam-monitor-updated { font-size:12px; color:var(--monitor-muted); }
+.exam-monitor-distribution { display:flex; height:16px; border-radius:5px; overflow:hidden; background:#e8edf4; gap:2px; }
+.exam-monitor-distribution span { min-width:3px; }
+.exam-monitor-legend { display:flex; flex-wrap:wrap; gap:12px 24px; margin-top:15px; color:var(--monitor-muted); font-size:12px; }
+.exam-monitor-legend span { display:flex; gap:7px; align-items:center; }
+.exam-monitor-legend i { width:9px; height:9px; border-radius:3px; }
+.exam-monitor-distribution .is-active,.exam-monitor-legend .is-active { background:#427deb; }
+.exam-monitor-distribution .is-paused,.exam-monitor-legend .is-paused { background:#e8a935; }
+.exam-monitor-distribution .is-submitted,.exam-monitor-legend .is-submitted { background:#29a788; }
+.exam-monitor-distribution .is-closed,.exam-monitor-legend .is-closed { background:#8791b5; }
+.exam-monitor-distribution .is-not_started,.exam-monitor-legend .is-not_started { background:#c9d3e0; }
+.exam-monitor-tabs { display:flex; gap:25px; margin:25px 0 0; border-bottom:1px solid var(--monitor-line); }
+.exam-monitor-tabs button { color:var(--monitor-muted); background:none; border:0; border-bottom:3px solid transparent; padding:12px 3px; font-weight:700; }
+.exam-monitor-tabs button.is-selected { color:var(--monitor-blue); border-bottom-color:var(--monitor-blue); }
+.exam-monitor-toolbar { display:flex; align-items:center; gap:12px; padding:20px 0; }
+.exam-monitor-search { flex:1; max-width:440px; }
+.lab-exam-dashboard input[type=search],.lab-exam-dashboard select { width:100%; padding:10px 13px; color:var(--monitor-ink); background:#fff; border:1px solid #d7e0ee; border-radius:7px; }
+.exam-monitor-toolbar>label:has(select) { width:170px; margin-left:auto; }
+.exam-monitor-table-wrap { padding:0; overflow-x:auto; }
+.exam-monitor-table-wrap:has(details[open]) { padding-bottom:140px; }
+.exam-monitor-table { width:100%; border-collapse:collapse; color:var(--monitor-ink); background:#fff; text-align:left; }
+.exam-monitor-table th { background:#f9fbfe; padding:13px 18px; font-size:11px; letter-spacing:.045em; color:#667b97; font-weight:700; border-bottom:1px solid var(--monitor-line); white-space:nowrap; }
+.exam-monitor-table td { padding:18px; border-bottom:1px solid #e9eef5; vertical-align:middle; }
+.exam-monitor-table tbody tr:last-child td { border-bottom:0; }
+.exam-monitor-table tbody tr:hover { background:#fbfcff; }
+.exam-monitor-table small { display:block; color:var(--monitor-muted); font-size:11px; max-width:260px; }
+.exam-monitor-student { display:flex; align-items:center; gap:11px; min-width:185px; }
+.exam-monitor-student strong { display:block; font-size:13px; }
+.exam-monitor-avatar { display:grid; place-items:center; flex:none; width:35px; height:35px; border-radius:50%; background:#edf2fa; color:#46648a; font-size:11px; font-weight:750; }
+.exam-monitor-question-progress { display:flex; gap:3px; margin-bottom:6px; max-width:170px; min-width:100px; flex-wrap:wrap; }
+.exam-monitor-question-progress i { width:12px; height:16px; background:#e7edf5; border-radius:3px; }.exam-monitor-question-progress .is-answered { background:#5089eb; }
+.exam-monitor-badge { display:inline-flex; padding:4px 9px; font-size:11px; font-weight:750; border-radius:5px; color:#566981; background:#eaf0f6; white-space:nowrap; }
+.exam-monitor-badge.is-active { color:#2359b2; background:#eaf1ff; }.exam-monitor-badge.is-paused { color:#976314; background:#fff3d9; }.exam-monitor-badge.is-submitted { color:#197e62; background:#e4f6ee; }.exam-monitor-badge.is-closed { color:#667195; background:#eff0f8; }
+.exam-monitor-pause-reason { margin-top:5px; line-height:1.4; }
+.exam-monitor-row-actions { display:flex; align-items:center; gap:8px; justify-content:flex-end; }
+.exam-monitor-row-actions .exam-monitor-button { padding:7px 11px; font-size:12px; }
+.exam-monitor-actions { position:relative; font-size:12px; }
+.exam-monitor-actions summary { cursor:pointer; padding:8px; white-space:nowrap; list-style:none; color:#4a658b; }
+.exam-monitor-actions summary::-webkit-details-marker { display:none; }
+.exam-monitor-actions>div { position:absolute; z-index:4; top:100%; right:0; width:190px; padding:6px; background:white; box-shadow:0 8px 28px #24406525; border:1px solid var(--monitor-line); border-radius:8px; }
+.exam-monitor-actions button { display:block; width:100%; text-align:left; background:none; border:0; border-radius:5px; padding:9px; color:#314e73; }
+.exam-monitor-actions button:hover:enabled { background:#edf3fc; }
+.exam-monitor-empty { padding:25px; text-align:center; color:var(--monitor-muted); }
+.exam-monitor-footnote { color:var(--monitor-muted); font-size:11px; margin:15px 2px 30px; }
+.exam-monitor-review { padding-top:22px; }.exam-monitor-review-heading { display:flex; justify-content:space-between; align-items:center; gap:20px; margin:22px 0; }
+.exam-monitor-review-heading h2 { color:var(--monitor-ink); margin:4px 0; font-size:25px; }.exam-monitor-review-heading label { display:grid; gap:6px; color:var(--monitor-muted); font-size:11px; }
+.exam-monitor-review-summary { display:flex; align-items:center; flex-wrap:wrap; gap:18px; padding:15px 20px; border-radius:9px; background:#fff; border:1px solid var(--monitor-line); }
+.exam-monitor-events { padding:16px 0; }.exam-monitor-events summary { cursor:pointer; font-weight:650; }.exam-monitor-events ol { list-style:none; padding:0; display:grid; gap:8px; }.exam-monitor-events li { display:flex; gap:20px; }.exam-monitor-events time { color:var(--monitor-muted); min-width:170px; }
+.exam-monitor-notice { padding:12px 16px; color:#46648a; background:#eaf1ff; border-radius:8px; }
+.exam-monitor-responses { --theme-text:#182b48; --theme-text-dim:#63738a; --theme-bg:#fff; --theme-input-bg:#f7f9fc; --theme-border-mid:#d7e0ee; --lab-text:#182b48; --lab-muted:#63738a; --lab-line:#d7e0ee; --lab-glass:#fff; color:#182b48; }
+.exam-monitor-responses .lab-report-question { background:#fff; border:1px solid var(--monitor-line); margin-top:15px; padding:22px; }
+.assignment-exam-card-action { margin:0 14px 14px; padding:9px 12px; border:1px solid #94b4ea; border-radius:7px; background:color-mix(in srgb,var(--columbia-blue) 14%,var(--theme-panel-hdr)); color:var(--theme-text); font-weight:700; cursor:pointer; }
+@media(max-width:950px) {
+  .exam-monitor-header { padding:14px 20px; }.exam-monitor-scroll { padding:22px 18px; }.exam-monitor-heading { align-items:flex-start; flex-direction:column; }.exam-monitor-session { align-items:flex-start; width:100%; flex-direction:row; flex-wrap:wrap; }.exam-monitor-session small { width:100%; }.exam-monitor-metrics { gap:8px; }.exam-monitor-metric { padding:14px; }.exam-monitor-metric strong { font-size:25px; }
+}
+@media(max-width:600px) {
+  .exam-monitor-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.exam-monitor-metric:first-child { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; }.exam-monitor-metric:first-child strong { margin:0; }.exam-monitor-toolbar { flex-wrap:wrap; }.exam-monitor-search { min-width:100%; }.exam-monitor-toolbar>label:has(select) { margin-left:0; flex:1; }.exam-monitor-card { padding:16px; }.exam-monitor-table-wrap { padding:0; }.exam-monitor-section-title { align-items:flex-start; flex-direction:column; gap:8px; }.exam-monitor-brand>span { display:none; }.exam-monitor-header .exam-monitor-button { font-size:12px; padding:8px; }.exam-monitor-review-heading { align-items:flex-start; flex-direction:column; }
+}
+@media print { .lab-exam-dashboard { display:none!important; } }
+
+.diagram-exam-review { z-index:150010!important; }

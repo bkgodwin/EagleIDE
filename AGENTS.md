@@ -278,6 +278,24 @@ with authoritative HTTP/runner checks and a 35-second heartbeat lease. See
 `tests/test_lab_exams.py`, `tests/lab_report_coding.test.js`, and the synthetic
 `tests/lab_exams_browser_checks.mjs` Chrome/Edge/WebKit walkthrough.
 
+The independent lazy `labExamDashboard` bundle loads `lab-exam-dashboard.js`
+and the shared read-only report renderer without requiring The Lab to be open.
+Assignment cards and workspace headers call `EagleFeatures.openExamDashboard`.
+Keep the full-screen dashboard above its teacher parent, retain pending grading
+edits across roster polls, and load answer snapshots only for the selected
+attempt (`teacher?summary=1` is the metadata polling route). Exam maker options
+hide file controls, deadlines, class-hour submission rules and automatic attempt
+limits; the server rejects standard assignments with exam mode and normalizes
+legacy exam rules. A resume approval remains paused until its student claims it.
+`LabExams.registerSurface` binds a diagram editor to the active report; do not
+exempt arbitrary elements by class name from exam navigation checks. Diagram
+properties commit before focus-pause snapshots and exam diagram execution uses
+the `lab_report` source with the bound question and no personal filesystem root.
+Personal copies, exports, external links and IDE handoff stay unavailable there.
+The additional `tests/lab_exam_monitor_browser_checks.mjs` exercises actual card
+and workspace buttons, composer visibility/payloads, exam-only presentation,
+diagram editing/execution, teacher diagram review, grading, retests and exit.
+
 ### Backend
 
 `app.py` is intentionally broad and is the source of truth for most server behavior. Its major areas, in file order, are configuration and admin bootstrap, account/class helpers, file storage, notebook helpers, REST routes, HTML runtime, execution runners, Socket.IO handlers, assignments/quizzes, mastery reporting, and server health. Socket.IO uses standard threaded mode with `simple-websocket`; do not reintroduce Eventlet monkey-patching.
