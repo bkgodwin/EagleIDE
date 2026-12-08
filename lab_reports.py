@@ -207,6 +207,8 @@ def register(app, eagle, *, base_dir: Path):
         if error:
             return error
         quiz = copy.deepcopy(assignment.get("quiz") or {})
+        if lab_exams.enabled(assignment):
+            quiz = lab_exams.projected_quiz(lab_exams.current(assignment, student['email']))
         for question in quiz.get("questions", []):
             question.pop("acceptedAnswers", None)
             question.pop("correctAnswer", None)
@@ -228,6 +230,8 @@ def register(app, eagle, *, base_dir: Path):
             return error
         try:
             draft = store.get(assignment["id"], student.get("email"))
+            if lab_exams.enabled(assignment):
+                draft['responses'] = lab_exams.mapped_responses(lab_exams.current(assignment, student['email']), draft['responses'], display=True)
         except ValueError as exc:
             return jsonify(ok=False, error=str(exc)), 503
         return jsonify(ok=True, data=draft)
@@ -249,12 +253,17 @@ def register(app, eagle, *, base_dir: Path):
         if not isinstance(data, dict) or type(data.get("revision")) is not int:
             return jsonify(ok=False, error="A draft revision and responses are required"), 400
         try:
-            responses = _clean_responses(assignment, data.get("responses"))
+            incoming = lab_exams.mapped_responses(lab_exams.current(assignment, student['email']), data.get('responses')) if lab_exams.enabled(assignment) else data.get('responses')
+            responses = _clean_responses(assignment, incoming)
             images.validate(assignment, student["email"], responses)
             saved = store.save(assignment["id"], student.get("email"), responses, data["revision"])
+            if lab_exams.enabled(assignment):
+                saved['responses'] = lab_exams.mapped_responses(lab_exams.current(assignment, student['email']), saved['responses'], display=True)
         except ValueError as exc:
             current = getattr(exc, "current", None)
             if current is not None:
+                if lab_exams.enabled(assignment):
+                    current = {**current, 'responses': lab_exams.mapped_responses(lab_exams.current(assignment, student['email']), current['responses'], display=True)}
                 return jsonify(ok=False, error=str(exc), data=current), 409
             return jsonify(ok=False, error=str(exc)), 400
         return jsonify(ok=True, data=saved)

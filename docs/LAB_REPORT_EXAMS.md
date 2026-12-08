@@ -21,10 +21,14 @@ also has an **Exam dashboard** button on each teacher exam card and beside the
 selected exam in a server console's report menu. The
 monitor stays beneath the site's working navbar and shares The Lab's theme.
 A compact student grid shows live status, saved question progress, active time,
-attempt count and highest score. Paused students needing approval sort first;
+attempt count, pause count, and selected score. Click the pause count for a
+reason/timestamp log across attempts. Each card defaults to **Highest score**
+and lets the teacher select an individual attempt. The latest attempt still
+controls the live status and progress shown on the card. Paused students needing approval sort first;
 status counters filter the grid, with name search and alphabetical sorting also
 available. Individual access and retests live in each card's menu. Attempt review
-has its own tab. Roster polling contains metadata rather than entire answer
+has its own tab, previous/next student arrows, compact responses, and an
+**Only manually graded items** checkbox. Roster polling contains metadata rather than entire answer
 and question snapshots; review loads the selected attempt on demand. The class
 owner can:
 
@@ -65,7 +69,9 @@ The Lab home, report browser, and site navigation remain hidden throughout a
 pending attempt, including when the exam was opened from a server console.
 Pause and exit saves the current answers and returns to the paused entry screen;
 it does not restore access to other study resources. Closing the exam or
-submitting it releases those restrictions.
+submitting it releases those restrictions. Students can submit incomplete exams
+after confirming an in-page warning; ordinary reports retain their completion
+checks. Unanswered items receive zero unless manually graded otherwise.
 
 Diagram responses open a surface bound to the current exam. Drawing, properties,
 undo, zoom, expression menus, and returning with Done do not count as leaving
@@ -94,6 +100,50 @@ scores in private assignment metadata. Exam evidence is independent of the
 bounded history used for ordinary file submissions. Back up the private
 assignments directory; do not commit it.
 
+## Question order and class results
+
+The exam composer enables **Randomize question order** and **Randomize
+multiple-choice responses** by default. Questions shuffle within runs between
+instruction/display sections, preserving those boundaries. Option shuffling
+supports both single-answer and multi-answer questions. Disable response
+shuffling for choices that refer to their position, such as “all of the above.”
+Each attempt saves its own ordering. Reload/resume and released review keep it;
+a returned-for-changes attempt copies the same order and answers. A retest gets
+a fresh randomization. Private mappings translate displayed choices to canonical
+indices before saving/scoring; students receive no answer keys or mappings.
+
+**Score insights** shows the filtered average, median, population standard
+deviation (percentage points), distribution, fitted normal reference, and
+colored average/median/±1 SD lines. Hover or keyboard-focus an individual dot
+for its student, score, active time and elapsed time. Empty groups and groups
+with no fully graded selected attempts show no numeric average. A normal curve
+requires at least two distinct scores.
+
+The student search and latest-status filter apply to both the grid and insights,
+and to CSV/PDF exports. Default statistics use one highest fully graded completed
+attempt per currently enrolled student in that group. A card's explicit attempt
+selection replaces that student's default for statistics, review and exports.
+An ungraded or active selected attempt remains in the list/export but contributes
+no score to statistics. A student actively retaking a test appears in **In
+progress**, with their earlier best graded score used until another attempt is
+selected. Previous class members remain available for review/export but do not
+contribute to enrolled-class statistics.
+
+**Present anonymously** replaces names with stable numbered aliases and shuffles
+the roster for that presentation. Plot tooltips, pause logs and downloads use
+those aliases. Named review/access controls are hidden. An existing name-search
+group is preserved without displaying the private search text. Leaving presentation
+restores it. This is a teacher display feature, not access control for someone
+with access to the teacher's browser or account.
+
+CSV and portrait PDF reports default to one selected attempt per filtered student.
+Enable **Include all attempt history** for all attempts of that same group;
+statistics still use the selected attempt per student. PDFs include a vector
+plot, statistical notes and a paginated score register. CSV strings are quoted
+and spreadsheet formulas escaped. Exports contain score metadata, never question
+answers/keys, require class ownership, and are not cached. Reports cap CSV at
+10,000 rows and PDF at 3,000 rows / 20 MB, with one PDF generated at a time.
+
 ## Browser security boundaries
 
 The signed-in student cannot use other study APIs, personal files, notebooks,
@@ -112,8 +162,9 @@ On Windows, starting or resuming an exam requests browser fullscreen when the
 Fullscreen API is available. It needs a student click; if the browser rejects
 the request, reopen the exam or use Return to exam. No attempt starts before
 the request succeeds. Leaving fullscreen pauses the attempt and records the
-reason for the teacher. Submission or teacher closure exits fullscreen if the
-exam entered it; pre-existing fullscreen is preserved. Browsers that disable
+reason for the teacher. Pause and exit, submission, and teacher closure exit
+Fullscreen API mode on Windows, including a pre-existing API fullscreen session.
+Browser F11 fullscreen remains under browser/OS control. Browsers that disable
 or do not implement the API retain the existing focus and visibility checks.
 A website cannot prevent Escape, switching apps, or OS-level window controls.
 See [Fullscreen API](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API).

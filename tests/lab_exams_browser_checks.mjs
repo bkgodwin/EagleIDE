@@ -18,7 +18,7 @@ try{
   const tc=await browser.newContext();
   async function control(id,action,data={}){const r=await tc.request.post(`${base}/api/lab-exams/${id}/teacher`,{headers:th,data:{action,...data}});assert.equal(r.status(),200,await r.text());return r.json();}
   const questions=[{id:'code',type:'coding_response',question:'Ask for a name and print a greeting.',starterCode:'# Begin here\n',codeLanguage:'python',points:5},{id:'choices',type:'multiple_choice',question:'Select both programming languages.',options:['Python','JavaScript','Ethernet'],multiSelect:true,correctAnswers:[0,1],points:3},{id:'notes',type:'written',question:'Explain your code.',points:2}];
-  const created=await tc.request.post(base+'/api/assignments/create',{headers:th,data:{name:'Programming exam',task:'Keep this tab focused while completing the exam.',classId:'agenda-class',assignmentType:'lab_report',examMode:true,quiz:{questions}}});
+  const created=await tc.request.post(base+'/api/assignments/create',{headers:th,data:{name:'Programming exam',task:'Keep this tab focused while completing the exam.',classId:'agenda-class',assignmentType:'lab_report',examMode:true,examRandomizeQuestions:false,examRandomizeChoices:false,quiz:{questions}}});
   assert.equal(created.status(),200,await created.text());const a=(await created.json()).assignment;
   await control(a.id,'open');
   const sc=await browser.newContext({viewport:touch?{width:820,height:1180}:{width:1440,height:1000},...(touch?{screen:{width:820,height:1180},hasTouch:true,isMobile:true,userAgent:'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'}:{})});

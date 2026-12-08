@@ -46,3 +46,6 @@ body.lab-exam-active > :not(.lab-exam-document):not(.lab-exam-gate):not(.lab-exa
 .lab-exam-composer { display:block; margin:8px 0; }
 @media(max-width:700px) { .lab-coding .CodeMirror { height:340px; } .lab-exam-gate>div { padding:20px; } }
 @media print { .lab-exam-active .app-shell,.lab-exam-active .lab-report-overlay,.lab-exam-gate { display:none!important; } }
+.exam-incomplete-confirm { position:absolute; inset:0; z-index:10; display:grid; place-items:center; padding:24px; background:#030b14dd; color:var(--lab-text); }
+.exam-incomplete-confirm>div { max-width:520px; padding:28px; border:1px solid var(--lab-line); background:var(--lab-panel); box-shadow:0 18px 70px #0008; }
+.exam-incomplete-confirm h2 { margin-top:0; }.exam-incomplete-confirm p { line-height:1.6; }.exam-incomplete-confirm button { min-height:44px; margin:6px; }

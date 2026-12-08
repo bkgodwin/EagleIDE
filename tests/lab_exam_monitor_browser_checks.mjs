@@ -29,7 +29,7 @@ try{
   const {page:teacher,context:tc}=await account(true);
   currentTeacher=teacher;
   const questions=[{id:'drawing',type:'diagram_response',question:'Draw and label a process. You may use the Python code viewer.',diagram:{version:1,nodes:[],wires:[]},points:6},{id:'notes',type:'written',question:'Explain the diagram.',points:4}];
-  const created=await tc.request.post(base+'/api/assignments/create',{headers:th,data:{classId:'agenda-class',name:'Diagram security exam',task:'Work inside this exam.',assignmentType:'lab_report',examMode:true,quiz:{questions}}});
+  const created=await tc.request.post(base+'/api/assignments/create',{headers:th,data:{classId:'agenda-class',name:'Diagram security exam',task:'Work inside this exam.',assignmentType:'lab_report',examMode:true,examRandomizeQuestions:false,examRandomizeChoices:false,quiz:{questions}}});
   assert.equal(created.status(),200,await created.text());const a=(await created.json()).assignment;
   await teacher.evaluate(()=>EagleIDE.getContext().openLessonPlanDashboard());
   await teacher.locator('#teacherDashboardModal [data-view=dash-assignments]').click();
@@ -150,8 +150,8 @@ try{
   await teacher.route(`**/api/lab-exams/${a.id}/teacher?summary=1`,route=>route.fulfill({json:classGrid}));
   await teacher.bringToFront();await monitor.locator('[data-refresh]').click();await teacher.waitForFunction(()=>document.querySelectorAll('.exam-monitor-student-card').length===30);
   assert.equal(await monitor.locator('.exam-monitor-student-card').first().getAttribute('class'),'exam-monitor-student-card is-paused','Paused students needing approval sort first');
-  if(!touch)assert.equal(await monitor.locator('.exam-monitor-student-card').last().evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight),true,'30 students fit the desktop screen');
   await shot(teacher,'exam-monitor-class-grid');
+  if(!touch){const grid=await monitor.evaluate(el=>({last:el.querySelector('.exam-monitor-student-card:last-child').getBoundingClientRect().bottom,height:innerHeight,columns:getComputedStyle(el.querySelector('[data-roster]')).gridTemplateColumns,first:el.querySelector('.exam-monitor-student-card').getBoundingClientRect().toJSON()}));assert.ok(grid.last<=grid.height,'30 students fit the desktop screen: '+JSON.stringify(grid));}
   await monitor.locator('.exam-monitor-student-card [data-student-review]').first().focus();
   await teacher.evaluate(()=>{window.__focusBeforeRefresh=document.activeElement;document.querySelector('.lab-exam-dashboard [data-refresh]').click();});
   await teacher.waitForFunction(()=>document.activeElement!==window.__focusBeforeRefresh&&document.activeElement?.matches('[data-student-review]'));

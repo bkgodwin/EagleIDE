@@ -570,6 +570,21 @@
     const button=(text,attribute,icon,primary=false)=>`<button class="btn ${primary?'run':'secondary'} lab-report-command" type="button" ${attribute}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><path d="${icons[icon]}"/></svg><span>${text}</span></button>`;
     return `<div class="lab-report-command-bar">${button('Close for now','data-report-close','close')}${fullPage?(teacherPreview?button('Print blank report','data-report-print="blank"','print'):'')+button('Print completed report','data-report-print=""','print'):''}${teacherPreview?button('Reset my practice','data-report-reset','reset'):readOnly?'':button('Submit report','data-report-submit','submit',true)}</div>`;
   }
+  function confirmIncompleteExam(root,missing){
+    if(root.querySelector('[data-incomplete-confirm]'))return Promise.resolve(false);
+    return new Promise(resolve=>{
+      const previous=document.activeElement,panel=root.querySelector('.lab-report-window'),wasInert=panel.inert;
+      const dialog=document.createElement('section');dialog.className='exam-incomplete-confirm';dialog.dataset.incompleteConfirm='';
+      dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','Submit incomplete exam');
+      dialog.innerHTML=`<div><h2>Some answers are incomplete</h2><p>Sections ${missing.join(', ')} have unanswered items or unfinished checklists. Your current answers will be submitted, and unanswered items may receive zero points.</p><p>Submit this exam anyway?</p><button type="button" class="btn secondary" data-keep-working>Keep working</button><button type="button" class="btn run" data-confirm-incomplete>Submit incomplete exam</button></div>`;
+      panel.inert=true;root.append(dialog);
+      const finish=value=>{panel.inert=wasInert;dialog.remove();previous?.focus?.({preventScroll:true});resolve(value);};
+      dialog.querySelector('[data-keep-working]').onclick=()=>finish(false);dialog.querySelector('[data-confirm-incomplete]').onclick=()=>finish(true);
+      dialog.cancelIncomplete=()=>finish(false);
+      dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false);}else if(event.key==='Tab'){event.preventDefault();const controls=[...dialog.querySelectorAll('button')];controls[document.activeElement===controls[0]?1:0].focus();}});
+      dialog.querySelector('[data-keep-working]').focus();
+    });
+  }
   async function openReportById(assignmentId, assignmentHint=null, options={}){
     if(!state.workspace&&$('eagleLabReportWorkspace')&&!document.body.classList.contains('eagle-lab-mode'))await show();
     const reportSession=sessionKey();
@@ -632,7 +647,7 @@
       const disposeDocument=fullPage&&!embedded?content.documentView(overlay):null;
       const disposeContent=content?.mount(overlay,{assignmentId,classId:assignment.targetClassId||state.classId,student:!teacherPreview,teacherPreview,uploads:!readOnly}),floating=!fullPage&&content?.floating(overlay,{topRightOffset:()=> (state.workspace?.root.querySelector('.eagle-lab-workspace-toolbar')?.getBoundingClientRect().bottom || 0) + 8});
       let disposeExam;
-      const dispose=()=>{clearTimeout(timer);disposeExam?.();disposeContent?.();disposeNavigation?.();disposeDocument?.();floating?.dispose?.();overlay.remove();if(embedded&&$('labReportPlaceholder'))$('labReportPlaceholder').hidden=false;};
+      const dispose=()=>{overlay.querySelector('[data-incomplete-confirm]')?.cancelIncomplete?.();clearTimeout(timer);disposeExam?.();disposeContent?.();disposeNavigation?.();disposeDocument?.();floating?.dispose?.();overlay.remove();if(embedded&&$('labReportPlaceholder'))$('labReportPlaceholder').hidden=false;};
       let savedOkay=true,submitting=false,editVersion=0,savedVersion=0;
       const conflictMessage = teacherPreview ? 'Practice changed in another session. Reset my practice starts again.'
         : 'Draft changed in another session. You can submit the answers shown here.';
@@ -705,8 +720,8 @@
         if(disposeContent?.pendingUploads?.()){setReportStatus('Wait for your image upload to finish before submitting.');return;}
         const {responses, missing} = reportResponses(questions, overlay, false);
         if (missing.length) {
-          setReportStatus(`Complete every response and checklist step in sections ${missing.join(', ')}.`);
-          return;
+          if(!quizData.examMode){setReportStatus(`Complete every response and checklist step in sections ${missing.join(', ')}.`);return;}
+          if(!await confirmIncompleteExam(overlay,missing)||window.LabExams.isPaused()||reportSession!==sessionKey())return;
         }
         if (!quizData.examMode && !confirm('Submit the answers shown in this lab report?')) return;
         // Give autosave a chance to preserve the latest edits if final submission fails.

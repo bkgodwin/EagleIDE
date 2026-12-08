@@ -38,7 +38,7 @@ class LabExamTests(unittest.TestCase):
     def create(self, exam=True):
         response = self.client.post('/api/assignments/create', headers=self.teacher_headers, json={
             'name': 'Exam' if exam else 'Report', 'task': 'Complete the questions', 'classId': self.class_one,
-            'assignmentType': 'lab_report', 'examMode': exam, 'quiz': {'questions': self.questions}, 'quizSettings': {'maxSubmissions': 1}})
+            'assignmentType': 'lab_report', 'examMode': exam, 'examRandomizeQuestions': False, 'examRandomizeChoices': False, 'quiz': {'questions': self.questions}, 'quizSettings': {'maxSubmissions': 1}})
         self.assertEqual(response.status_code, 200, response.json)
         assignment = response.json['assignment']
         result = self.client.post('/api/assignments/update', headers=self.teacher_headers, json={'assignmentId': assignment['id'], 'active': True})
@@ -383,6 +383,81 @@ class LabExamTests(unittest.TestCase):
         for quiz in (None,{'questions':[]},{'questions':[{'id':'intro','type':'text_box','question':'Instructions only'}]}):
             result=self.client.post('/api/assignments/create',headers=self.teacher_headers,json={'name':'Empty exam','classId':self.class_one,'assignmentType':'lab_report','examMode':True,'quiz':quiz})
             self.assertEqual(result.status_code,400,result.json)
+
+    def test_incomplete_exam_accepts_missing_questions_and_empty_diagrams(self):
+        self.questions.append({'id':'diagram','type':'diagram_response','question':'Draw a process','points':4})
+        a=self.create();self.start(a)
+        result=self.submit(a,[{'questionId':'single','answer':None},{'questionId':'diagram','answer':None}])
+        self.assertEqual(result.status_code,200,result.json)
+        attempt=lab_exams.current(self.stored(a),self.student_email)
+        self.assertEqual(len(attempt['responses']),4)
+        self.assertEqual(attempt['score'],0)
+        self.assertTrue(attempt['gradingPending'])
+
+    def test_randomized_choice_mapping_stays_private_and_survives_draft_submit_and_review(self):
+        a=self.create();saved=self.stored(a)
+        saved.update(examRandomizeQuestions=True,examRandomizeChoices=True)
+        eagle._save_assignment(saved)
+        class Reverse:
+            def shuffle(self,values):values.reverse()
+        with patch.object(lab_exams.secrets,'SystemRandom',return_value=Reverse()):
+            self.start(a)
+        attempt=lab_exams.current(self.stored(a),self.student_email)
+        self.assertEqual([q['id'] for q in attempt['quiz']['questions']],['single','choice','code'])
+        view=self.client.get(f'/api/lab-reports/{a["id"]}/report',headers=self.exam_headers)
+        self.assertEqual(view.json['quiz']['questions'][0]['options'],['Ethernet','Python'])
+        self.assertNotIn('correctAnswer',view.text);self.assertNotIn('choiceOrder',view.text)
+        answers=lab_exams.mapped_responses(attempt,self.responses(),display=True)
+        draft=self.client.put(f'/api/lab-reports/{a["id"]}/draft',headers=self.exam_headers,json={'revision':0,'responses':answers})
+        self.assertEqual(draft.status_code,200,draft.json)
+        self.assertEqual(draft.json['data']['responses'],self.client.get(f'/api/lab-reports/{a["id"]}/draft',headers=self.exam_headers).json['data']['responses'])
+        self.assertEqual(self.submit(a,answers).status_code,200)
+        self.assertEqual(lab_exams.current(self.stored(a),self.student_email)['score'],5)
+        self.grade_code(a);self.control(a,'release_scores')
+        review=self.client.get(f'/api/lab-exams/{a["id"]}/review',headers=self.student_headers)
+        response=next(r for r in review.json['savedResponses'] if r['questionId']=='single')
+        question=next(q for q in review.json['quiz']['questions'] if q['id']=='single')
+        self.assertEqual(question['options'][response['answer']],'Python')
+        original=copy.deepcopy(lab_exams.current(self.stored(a),self.student_email))
+        self.control(a,'unsubmit',email=self.student_email);self.session(a)
+        returned=lab_exams.current(self.stored(a),self.student_email)
+        self.assertEqual(returned['choiceOrder'],original['choiceOrder'])
+        self.assertEqual(returned['quiz'],original['quiz'])
+
+    def test_pause_log_counts_only_actual_pauses_and_reports_are_owner_only(self):
+        a=self.create();self.start(a)
+        self.session(a,'pause',reason='blur');self.control(a,'resume',email=self.student_email);self.session(a)
+        self.session(a,'pause',reason='leave');self.control(a,'close')
+        log=f'/api/lab-exams/{a["id"]}/pause-log?student_email={self.student_email}'
+        result=self.client.get(log,headers=self.teacher_headers)
+        self.assertEqual(result.json['total'],2);self.assertEqual(len(result.json['events']),2)
+        for path in [log,f'/api/lab-exams/{a["id"]}/export.csv',f'/api/lab-exams/{a["id"]}/export.pdf']:
+            self.assertEqual(self.client.get(path,headers=self.student_headers).status_code,403)
+        exported=self.client.get(f'/api/lab-exams/{a["id"]}/export.csv',headers=self.teacher_headers)
+        self.assertEqual(exported.status_code,200);self.assertIn('attachment;',exported.headers['Content-Disposition'])
+        self.assertIn('no-store',exported.headers['Cache-Control']);self.assertIn(self.student_email,exported.text)
+        anonymous=self.client.get(f'/api/lab-exams/{a["id"]}/export.csv?presentation_seed='+('a'*32),headers=self.teacher_headers)
+        self.assertNotIn(self.student_email,anonymous.text)
+        invalid=self.client.get(f'/api/lab-exams/{a["id"]}/export.csv?presentation_seed=invalid',headers=self.teacher_headers)
+        self.assertEqual(invalid.status_code,400)
+
+    def test_filtered_analytics_and_export_validate_owner_roster_and_attempt(self):
+        a=self.create();self.start(a);self.submit(a);self.grade_code(a)
+        base=f'/api/lab-exams/{a["id"]}'
+        options={'studentEmails':[self.student_email],'scopeLabel':'Submitted students'}
+        result=self.client.post(base+'/analytics',headers=self.teacher_headers,json=options)
+        self.assertEqual(result.status_code,200,result.json)
+        self.assertEqual(result.json['analytics']['statistics']['count'],1)
+        self.assertNotIn('responses',result.text);self.assertNotIn('correctAnswer',result.text)
+        self.assertIn('no-store',result.headers['Cache-Control'])
+        self.assertEqual(self.client.post(base+'/analytics',headers=self.student_headers,json=options).status_code,403)
+        empty=self.client.post(base+'/analytics',headers=self.teacher_headers,json={'studentEmails':[]})
+        self.assertEqual(empty.json['analytics']['statistics']['count'],0)
+        csv=self.client.post(base+'/export.csv',headers=self.teacher_headers,json={'studentEmails':[]})
+        self.assertNotIn(self.student_email,csv.text)
+        for invalid in [{'studentEmails':['other@example.test']},{'studentEmails':{}},{'status':[]},{'attemptSelection':[]},{'attemptSelection':{self.student_email:'unknown'}},{'presentation_seed':[]},{'includeHistory':'yes'}]:
+            result=self.client.post(base+'/analytics',headers=self.teacher_headers,json=invalid)
+            self.assertEqual(result.status_code,400,(invalid,result.text))
 
 
 if __name__ == '__main__':

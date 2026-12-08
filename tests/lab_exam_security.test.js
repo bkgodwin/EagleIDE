@@ -61,11 +61,12 @@ test('desktop-mode iPad is monitored but ordinary desktop resizing is permitted'
   const desktop=setup('Linux');desktop.window.innerWidth=400;await desktop.api.begin(assignment);assert.equal(desktop.api.isPaused(),false);
 });
 
-test('Windows fullscreen is entered before starting, exiting pauses, and cleanup releases only owned fullscreen',async()=>{
+test('Windows fullscreen is entered before starting and exits after pause or completion',async()=>{
   const s=setup('Win32');await s.api.begin(assignment);assert.equal(s.entries(),1);assert.equal(s.requests[0].data.action,'start');
   s.document.fullscreenElement=null;s.events.fullscreenchange();assert.equal(s.api.isPaused(),true);assert.equal(s.requests.at(-1).data.reason,'fullscreen');
   await s.api.begin(assignment);assert.equal(s.entries(),2);s.api.finished();assert.equal(s.exits(),1);
-  const preexisting=setup('Win32');preexisting.document.fullscreenElement=preexisting.document.documentElement;await preexisting.api.begin(assignment);preexisting.api.finished();assert.equal(preexisting.exits(),0);
+  const preexisting=setup('Win32');preexisting.document.fullscreenElement=preexisting.document.documentElement;await preexisting.api.begin(assignment);preexisting.api.finished();assert.equal(preexisting.exits(),1);
+  const paused=setup('Win32');await paused.api.begin(assignment);await paused.api.pause('leave');assert.equal(paused.exits(),1);assert.equal(paused.api.isPaused(),true);
   const denied=setup('Win32');denied.document.documentElement.requestFullscreen=async()=>{throw Error('Denied');};
   await assert.rejects(denied.api.begin(assignment),/Fullscreen is required/);assert.equal(denied.requests.length,0,'No attempt starts before fullscreen permission');
   const unsupported=setup('Win32');unsupported.document.fullscreenEnabled=false;await unsupported.api.begin(assignment);assert.equal(unsupported.entries(),0);assert.equal(unsupported.api.isPaused(),false);
