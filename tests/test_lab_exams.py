@@ -132,7 +132,8 @@ class LabExamTests(unittest.TestCase):
 
     def test_multi_select_exact_set_and_manual_grading_with_highest_retest(self):
         a = self.create(); self.start(a)
-        self.assertEqual(self.submit(a).json['quizScore'], 5)
+        self.assertIsNone(self.submit(a).json['quizScore'])
+        self.assertEqual(lab_exams.current(self.stored(a), self.student_email)['score'], 5)
         self.assertEqual(self.session(a).status_code, 403)
         saved = self.stored(a); attempt = lab_exams.current(saved, self.student_email)
         self.assertTrue(attempt['gradingPending'])
@@ -140,12 +141,14 @@ class LabExamTests(unittest.TestCase):
         url=f'/api/lab-exams/{a["id"]}/grade'
         self.assertEqual(self.client.post(url, headers=self.teacher_headers, json=grade).status_code, 200)
         self.assertEqual(self.client.post(url, headers=self.teacher_headers, json=grade).status_code, 409)
+        self.assertEqual(self.control(a, 'release_scores', email=self.student_email).status_code, 200)
         self.control(a, 'retest', email=self.student_email)
         self.assertEqual(self.session(a).status_code, 200)
         view=self.client.get(f'/api/lab-reports/{a["id"]}/report',headers=self.exam_headers)
         self.assertEqual(view.json['savedResponses'],[])
         self.assertEqual(self.drafts.get(a['id'],self.student_email)['responses'],[])
-        self.assertEqual(self.submit(a, self.responses([0])).json['quizScore'], 2)
+        self.assertIsNone(self.submit(a, self.responses([0])).json['quizScore'])
+        self.assertEqual(lab_exams.current(self.stored(a), self.student_email)['score'], 2)
         saved = self.stored(a); summary=lab_exams.student_summary(saved, self.student_email)
         self.assertEqual(summary['bestScore'], 10)
         self.assertTrue(summary['gradingPending'])
@@ -284,6 +287,97 @@ class LabExamTests(unittest.TestCase):
         saved=self.drafts.get(a['id'],self.student_email)
         self.assertEqual(saved['revision'],2)
         self.assertEqual(saved['responses'][0]['answer'],newer[0]['answer'])
+
+    def grade_code(self, assignment, score=5):
+        attempt = lab_exams.current(self.stored(assignment), self.student_email)
+        result = self.client.post(f'/api/lab-exams/{assignment["id"]}/grade', headers=self.teacher_headers,
+                                 json={'email': self.student_email, 'attemptId': attempt['id'], 'questionId': 'code', 'score': score, 'revision': attempt.get('gradingRevision', 0)})
+        self.assertEqual(result.status_code, 200, result.json)
+
+    def test_scores_are_private_until_release_and_review_is_read_only_without_keys(self):
+        a = self.create(); self.start(a); self.submit(a)
+        review = f'/api/lab-exams/{a["id"]}/review'
+        self.assertEqual(self.client.get(review, headers=self.student_headers).status_code, 403)
+        self.assertEqual(self.control(a, 'release_scores').status_code, 400)
+        self.grade_code(a)
+        private = eagle._student_assignment_payload(self.stored(a), self.student_email, include_submission=True)
+        self.assertIsNone(private['exam']['bestScore'])
+        self.assertIsNone(private['studentSubmissionSummary']['quizScore'])
+        self.assertIsNone(private['studentSubmission']['totalScore'])
+        self.assertEqual(self.client.get(f'/api/quiz/report/{a["id"]}', headers=self.student_headers).status_code, 403)
+        self.assertEqual(self.control(a, 'release_scores').status_code, 200)
+        released = self.client.get(review, headers=self.student_headers)
+        self.assertEqual(released.status_code, 200, released.json)
+        self.assertTrue(released.json['readOnly']); self.assertEqual(released.json['score'], 10)
+        self.assertNotIn('correctAnswer', released.text); self.assertNotIn('acceptedAnswers', released.text)
+        self.assertEqual(released.json['savedResponses'][0]['answer'], 'print(input())')
+        self.assertEqual(released.json['savedResponses'][0]['pointsEarned'], 5)
+        self.assertEqual(self.client.put(f'/api/lab-reports/{a["id"]}/draft', headers=self.exam_headers, json={'revision': 0, 'responses': self.responses()}).status_code, 403)
+        self.assertEqual(self.client.get(review, headers=self.teacher_headers).status_code, 403)
+
+    def test_hiding_or_editing_released_grades_revokes_student_results(self):
+        a = self.create(); self.start(a); self.submit(a); self.grade_code(a)
+        review = f'/api/lab-exams/{a["id"]}/review'
+        self.control(a, 'release_scores')
+        self.assertEqual(self.client.get(review, headers=self.student_headers).status_code, 200)
+        self.grade_code(a, 4)
+        self.assertEqual(self.client.get(review, headers=self.student_headers).status_code, 403)
+        self.assertIsNone(lab_exams.student_summary(self.stored(a), self.student_email)['bestScore'])
+        self.control(a, 'release_scores'); self.control(a, 'hide_scores')
+        self.assertEqual(self.client.get(review, headers=self.student_headers).status_code, 403)
+        self.assertEqual(self.client.get(f'/api/quiz/report/{a["id"]}', headers=self.student_headers).status_code, 403)
+
+    def test_release_controls_score_lists_and_mastery_even_with_cached_teacher_reports(self):
+        a = self.create()
+        saved = self.stored(a); saved['skillTags'] = ['Exam mastery']; eagle._save_assignment(saved)
+        self.start(a); self.submit(a); self.grade_code(a)
+        # Seed the teacher cache with private, fully graded work first.
+        teacher = self.client.get(f'/api/teacher/classes/{self.class_one}/mastery', headers=self.teacher_headers)
+        self.assertEqual(teacher.status_code, 200)
+        scores = lambda: self.client.post('/api/assignments/student-scores', headers=self.student_headers).json['scores']
+        mastery = lambda: next(s for s in self.client.get(f'/api/student/mastery?classId={self.class_one}', headers=self.student_headers).json['report']['skills'] if s['name'] == 'Exam mastery')['score']
+        self.assertFalse(any(s['assignmentId'] == a['id'] for s in scores()))
+        self.assertIsNone(mastery())
+        self.control(a, 'release_scores')
+        self.assertEqual(next(s for s in scores() if s['assignmentId'] == a['id'])['quizScore'], 10)
+        self.assertEqual(mastery(), 100)
+        self.control(a, 'hide_scores')
+        self.assertIsNone(mastery())
+        self.assertFalse(any(s['assignmentId'] == a['id'] for s in scores()))
+
+    def test_unsubmit_returns_answers_and_preserves_the_original_attempt(self):
+        a = self.create(); self.start(a); self.submit(a); self.grade_code(a)
+        original = copy.deepcopy(lab_exams.current(self.stored(a), self.student_email))
+        self.assertEqual(self.control(a, 'unsubmit', email=self.student_email).status_code, 200)
+        self.assertIsNone(lab_exams.pending(self.stored(a), self.student_email))
+        self.assertTrue(lab_exams.student_summary(self.stored(a), self.student_email)['returnedForChanges'])
+        availability = self.client.get(f'/api/lab-exams/{a["id"]}/availability', headers=self.student_headers)
+        self.assertTrue(availability.json['exam']['returnedForChanges'])
+        self.assertNotIn('responses', availability.text); self.assertNotIn('quiz', availability.text)
+        resumed = self.session(a)
+        self.assertEqual(resumed.status_code, 200, resumed.json)
+        self.assertEqual(resumed.json['attempt']['status'], 'active')
+        draft = self.drafts.get(a['id'], self.student_email)
+        self.assertEqual(draft['responses'][0]['answer'], original['responses'][0]['answer'])
+        self.assertNotIn('manualScore', draft['responses'][0])
+        self.assertEqual(self.control(a, 'unsubmit', email=self.student_email).status_code, 400)
+        self.submit(a)
+        attempts = lab_exams.record(self.stored(a), self.student_email)['attempts']
+        self.assertEqual(attempts[0], original)
+        self.assertNotEqual(attempts[1]['id'], original['id'])
+        self.assertEqual(attempts[1]['returnedFromAttemptId'], original['id'])
+        self.assertTrue(attempts[1]['gradingPending'])
+
+    def test_released_review_checks_membership_ownership_and_pending_attempts(self):
+        a = self.create(); self.start(a); self.submit(a); self.grade_code(a); self.control(a, 'release_scores')
+        review = f'/api/lab-exams/{a["id"]}/review'
+        self.assertEqual(self.client.get(review+'?attemptId='+('f'*32), headers=self.student_headers).status_code, 403)
+        self.assertEqual(self.client.post(f'/api/lab-exams/{a["id"]}/teacher', headers=self.student_headers, json={'action': 'release_scores'}).status_code, 403)
+        self.control(a, 'retest', email=self.student_email); self.session(a)
+        self.assertEqual(self.client.get(review, headers=self.student_headers).status_code, 423)
+        self.control(a, 'close')
+        with patch.object(eagle, '_user_in_class', return_value=False):
+            self.assertEqual(self.client.get(review, headers=self.student_headers).status_code, 403)
 
     def test_an_exam_requires_a_response_question(self):
         for quiz in (None,{'questions':[]},{'questions':[{'id':'intro','type':'text_box','question':'Instructions only'}]}):

@@ -125,3 +125,15 @@ body.guest-workspace #classSelectorWrap { display:none !important; }
 .lab-class-picker:has(select[hidden]) { display:none; }
 .wiki-home .site-portals p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .lesson-plan-home-section .lesson-plan-frame-header { display:none; }
+
+/* One site-wide active class, mirrored at the top of each account dashboard. */
+body:not(.external-tool-mode) #topbarPrimary > #classSelectorWrap { flex:0 1 240px; width:clamp(100px,17vw,240px); max-width:240px; min-width:0; margin-left:8px; }
+body:not(.external-tool-mode) #topbarPrimary > #classSelectorWrap .class-selector-row { width:100%; }
+#classSelector { min-height:36px; border:1px solid var(--lab-line); border-radius:0; color:var(--lab-text); background:var(--lab-panel-2); font:600 12px Inter,system-ui,sans-serif; }
+.dashboard-active-class { display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:5; padding:12px 58px 12px 20px; margin-bottom:12px; background:var(--lab-panel); color:var(--lab-muted); border-bottom:1px solid var(--lab-line); font-size:12px; font-weight:700; }
+.dashboard-active-class[hidden] { display:none; }
+.dashboard-active-class select { flex:1; max-width:340px; min-width:0; min-height:40px; color:var(--lab-text); background:var(--lab-panel-2); border:1px solid var(--lab-line); padding:6px 10px; }
+:is(#wikiClassContext,.lab-class-picker,#teacherClassesActiveSelect,#teacherAssignmentsClassSelect,#teacherReportsClassSelect,#teacherNotebookClassSelect,#eagleLabTeacherClassSelect,#lessonPlanTeacherClass),
+label:is([for=teacherClassesActiveSelect],[for=teacherAssignmentsClassSelect],[for=teacherReportsClassSelect],[for=teacherNotebookClassSelect],[for=eagleLabTeacherClassSelect]),
+label:has(>#lessonPlanTeacherClass) { display:none!important; }
+@media(max-width:600px) { #classSelectorWrap .control-label { display:none; }body:not(.external-tool-mode) #topbarPrimary > #classSelectorWrap { margin-left:0; width:110px; } }

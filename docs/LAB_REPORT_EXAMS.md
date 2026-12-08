@@ -16,7 +16,9 @@ Answer keys remain on the server and are removed from student responses.
 
 Enable **Exam mode** before releasing the report. An exam starts closed even
 when the assignment is released. Open its **Exam dashboard** from the teacher's
-assignment card, assignment workspace header, or teacher report preview. The
+assignment card, assignment workspace header, or teacher report preview. The Lab
+also has an **Exam dashboard** button on each teacher exam card and beside the
+selected exam in a server console's report menu. The
 monitor stays beneath the site's working navbar and shares The Lab's theme.
 A compact student grid shows live status, saved question progress, active time,
 attempt count and highest score. Paused students needing approval sort first;
@@ -37,10 +39,20 @@ owner can:
   starter code and blank answers. Previous answers, scores and grading remain.
 - Review and grade each completed attempt. Concurrent score edits reject stale
   revisions. Historical grades do not overwrite another attempt's work.
+- Choose **Unsubmit · return for changes** in a student's access menu to let
+  them reopen with their submitted answers. This authorizes a new working
+  attempt copied from the completed one; the original answers, grades and
+  duration remain available in attempt history. Returned work needs grading
+  again after resubmission. A regular retest still starts blank.
+- Use **Release graded scores** for the class, or **Release this attempt's
+  scores** while reviewing one attempt. Only fully graded completed attempts
+  can be released. **Hide released scores** revokes future review access, and
+  editing a grade requires releasing that attempt again.
 
 Closing a class exam ends active and paused attempts and revokes individual
-unlocks. Students cannot reopen completed attempts; grant a retest to permit a
-new one. Merely reopening class access does not grant another attempt. Exam
+unlocks. Students reopen completed work only through a teacher's return for
+changes, a retest, or released read-only results. Merely reopening class access
+does not grant another attempt. Exam
 questions cannot change after attempts start; copy the exam for new questions.
 Standard coding assignments cannot enable exam mode. The composer hides file
 options for lab reports and hides automatic deadlines, class submission windows,
@@ -65,9 +77,18 @@ the attempt, including while editing a diagram. Pending properties are committed
 before collecting a pause snapshot. If an autosave just won the revision race,
 the pause snapshot still preserves the latest work from the leased exam tab.
 
-After submission, the exam card shows the highest earned score and an **In
-progress — awaiting teacher grading** label while any completed attempt has
-ungraded manual items. Each attempt retains start/end timestamps, elapsed wall
+After submission, the exam card shows **In progress — awaiting teacher grading**
+for ungraded manual items and **Awaiting score release** after grading. Scores
+remain private in cards, assignment summaries, legacy score reports, score lists
+and student skill mastery until released. The card then shows the highest
+released score. **View released results** opens that completed attempt's saved
+questions and responses with static per-question scores. Answers, code and
+diagrams are read-only; there are no Submit or grading controls, and code cannot
+run. The review API checks current enrollment and exposes only the signed-in
+student's released attempts with answer keys removed. Reviewing previous results
+is blocked while another exam attempt is pending. Cards fetch current access
+metadata before opening, so a teacher's unsubmit/release action takes effect even
+if the card was already on screen. Each attempt retains start/end timestamps, elapsed wall
 time, active working duration, pause events, a question snapshot, answers and
 scores in private assignment metadata. Exam evidence is independent of the
 bounded history used for ordinary file submissions. Back up the private
@@ -135,6 +156,7 @@ $env:EAGLE_LAB_PLAYWRIGHT_MODULE = 'C:/path/to/playwright/index.mjs'
 $env:EAGLE_LAB_BROWSER = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 node tests/lab_exams_browser_checks.mjs
 node tests/lab_exam_monitor_browser_checks.mjs
+node tests/active_class_exam_browser_checks.mjs
 # Use Edge's executable to test Edge. For WebKit with an iPad touch viewport:
 $env:EAGLE_LAB_TEST_ENGINE = 'webkit'
 node tests/lab_exams_browser_checks.mjs

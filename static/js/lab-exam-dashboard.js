@@ -15,7 +15,7 @@
     root.className = 'lab-exam-dashboard';
     root.setAttribute('role','main'); root.setAttribute('aria-labelledby','examMonitorTitle');
     root.innerHTML = `<header class="exam-monitor-header"><span class="exam-monitor-eyebrow">TEACHER WORKSPACE / EXAM MONITOR</span><button type="button" class="exam-monitor-button" data-close aria-label="Close exam dashboard">← Back to assignments</button></header>
-      <div class="exam-monitor-scroll"><section class="exam-monitor-heading"><div><h1 id="examMonitorTitle"></h1><p>Live progress and access for your class</p></div><div class="exam-monitor-session"><span data-class-state class="exam-monitor-badge">Loading</span><div class="exam-monitor-session-actions"><button type="button" class="exam-monitor-button is-primary" data-exam-action="open">Open class exam</button><button type="button" class="exam-monitor-button is-danger" data-exam-action="close">Close class exam</button></div></div></section>
+      <div class="exam-monitor-scroll"><section class="exam-monitor-heading"><div><h1 id="examMonitorTitle"></h1><p>Live progress and access for your class</p></div><div class="exam-monitor-session"><span data-class-state class="exam-monitor-badge">Loading</span><div class="exam-monitor-session-actions"><button type="button" class="exam-monitor-button is-primary" data-exam-action="open">Open class exam</button><button type="button" class="exam-monitor-button is-danger" data-exam-action="close">Close class exam</button><button type="button" class="exam-monitor-button" data-exam-action="release_scores">Release graded scores</button></div></div></section>
       <p class="exam-monitor-message" data-status role="status" aria-live="polite"></p>
       <div class="exam-monitor-metrics" data-metrics></div>
       <div class="exam-monitor-distribution" data-distribution role="img" aria-label="Student attempt statuses"></div>
@@ -103,7 +103,7 @@
         const percent=a?.questionCount?Math.round(a.answeredCount*100/a.questionCount):0;
         const access=s.access==='unlocked'?'Individually unlocked':s.access==='locked'?'Individually locked':'Class access';
         const resume=a?.status==='paused'&&!a.resumeAllowed&&s.enrolled;
-        return `<article role="listitem" class="exam-monitor-student-card is-${status(s)}" data-email="${esc(s.email)}"><header><span class="exam-monitor-avatar" aria-hidden="true">${esc(initials)}</span><strong title="${esc(s.name)} · ${esc(s.email)}">${esc(s.name)}</strong><details class="exam-monitor-actions"><summary aria-label="Access controls for ${esc(s.name)}">⋯</summary><div><small>${esc(s.email)}<br>${esc(access)}${!s.enrolled?' · Previous class member':''}</small>${[['unlock','Unlock access',!s.enrolled],['lock','Lock access',false],['retest','Grant retest',!s.enrolled||['active','paused'].includes(status(s))],['close_student','End current attempt',!['active','paused'].includes(status(s))]].map(([action,label,disabled])=>`<button type="button" data-student-action="${action}" ${disabled?'disabled':''}>${label}</button>`).join('')}</div></details></header><div class="exam-monitor-card-status"><span class="exam-monitor-badge is-${status(s)}">${a?.resumeAllowed?'Resume approved':statusLabel[status(s)]}</span>${['locked','unlocked'].includes(s.access)?`<span class="exam-monitor-access" title="${esc(access)}">${s.access==='locked'?'Locked':'Unlocked'}</span>`:''}<span>${a?duration(a.durationSeconds):'—'}</span></div><div class="exam-monitor-question-progress" role="progressbar" aria-label="Answers complete" aria-valuenow="${a?.answeredCount||0}" aria-valuemin="0" aria-valuemax="${a?.questionCount||data.questionCount||0}"><span style="width:${percent}%"></span></div><div class="exam-monitor-card-stats"><span>${a?.answeredCount||0}/${a?.questionCount||data.questionCount||0} answered</span><span title="${attempts.length} attempts; highest score">${attempts.length} attempts · Best ${Number.isFinite(best)?best:'—'}</span></div><footer>${resume?'<button type="button" class="exam-monitor-button is-warning" data-student-action="resume">Allow resume</button>':`<small class="exam-monitor-pause-reason" title="${esc(a?.reason||'')}">${esc(a?.resumeAllowed?'Waiting for student':a?.reason || (a?.gradingPending?'Needs grading':!s.enrolled?'Previous member':''))}</small>`}<button type="button" class="exam-monitor-button" data-student-review ${!attempts.length?'disabled':''}>Review</button></footer>${resume&&a.reason?`<small class="exam-monitor-pause-reason" title="${esc(a.reason)}">${esc(a.reason)}</small>`:''}</article>`;
+        return `<article role="listitem" class="exam-monitor-student-card is-${status(s)}" data-email="${esc(s.email)}"><header><span class="exam-monitor-avatar" aria-hidden="true">${esc(initials)}</span><strong title="${esc(s.name)} · ${esc(s.email)}">${esc(s.name)}</strong><details class="exam-monitor-actions"><summary aria-label="Access controls for ${esc(s.name)}">⋯</summary><div><small>${esc(s.email)}<br>${esc(access)}${!s.enrolled?' · Previous class member':''}</small>${[['unlock','Unlock access',!s.enrolled],['lock','Lock access',false],['retest','Grant retest',!s.enrolled||['active','paused'].includes(status(s))],['unsubmit','Unsubmit · return for changes',!s.enrolled||!['submitted','closed'].includes(status(s))],['close_student','End current attempt',!['active','paused'].includes(status(s))]].map(([action,label,disabled])=>`<button type="button" data-student-action="${action}" ${disabled?'disabled':''}>${label}</button>`).join('')}</div></details></header><div class="exam-monitor-card-status"><span class="exam-monitor-badge is-${status(s)}">${a?.resumeAllowed?'Resume approved':statusLabel[status(s)]}</span>${['locked','unlocked'].includes(s.access)?`<span class="exam-monitor-access" title="${esc(access)}">${s.access==='locked'?'Locked':'Unlocked'}</span>`:''}<span>${a?duration(a.durationSeconds):'—'}</span></div><div class="exam-monitor-question-progress" role="progressbar" aria-label="Answers complete" aria-valuenow="${a?.answeredCount||0}" aria-valuemin="0" aria-valuemax="${a?.questionCount||data.questionCount||0}"><span style="width:${percent}%"></span></div><div class="exam-monitor-card-stats"><span>${a?.answeredCount||0}/${a?.questionCount||data.questionCount||0} answered</span><span title="${attempts.length} attempts; highest score">${attempts.length} attempts · Best ${Number.isFinite(best)?best:'—'}</span></div><footer>${resume?'<button type="button" class="exam-monitor-button is-warning" data-student-action="resume">Allow resume</button>':`<small class="exam-monitor-pause-reason" title="${esc(a?.reason||'')}">${esc(a?.resumeAllowed?'Waiting for student':a?.reason || (s.reopenFrom?'Returned for changes':a?.scoresReleasedAt?'Scores released':a?.gradingPending?'Needs grading':!s.enrolled?'Previous member':''))}</small>`}<button type="button" class="exam-monitor-button" data-student-review ${!attempts.length?'disabled':''}>Review</button></footer>${resume&&a.reason?`<small class="exam-monitor-pause-reason" title="${esc(a.reason)}">${esc(a.reason)}</small>`:''}</article>`;
       }).join('');
       if(focusedStudent&&focusControl)[...$('[data-roster]').children].find(el=>el.dataset.email===focusedStudent)?.querySelector(focusControl)?.focus({preventScroll:true});
       $('[data-empty]').hidden=visible.length>0;
@@ -122,14 +122,15 @@
       }catch(e){if(isCurrent())message(e.message,true);}
       finally{loading=false;schedule();}
     }
-    async function action(action,email) {
+    async function action(action,email,attemptId) {
+      if(pendingGrades){message('Wait for scores to finish saving.');return;}
       if(mutation||!isCurrent())return;
       if(action==='close'&&!confirm('Close the class exam and end all active or paused attempts? Saved work will be kept.'))return;
       if(action==='close_student'&&!confirm('End this student’s current attempt? Saved work will be kept.'))return;
       requestVersion++;mutation=true;root.querySelectorAll('[data-exam-action],[data-student-action]').forEach(b=>b.disabled=true);message('Saving exam access…');
-      try {data=await api(endpoint+'/teacher?summary=1',{action,...(email?{email}:{})});render();message({open:'The class exam is open.',close:'The class exam is closed. Saved attempts are retained.',resume:'Resume approved. The student can return when ready.',retest:'Retest granted. The next attempt starts with blank answers.',unlock:'Student access unlocked.',lock:'Student access locked.',close_student:'Student attempt ended. Saved work is retained.'}[action]);}
+      try {data=await api(endpoint+'/teacher?summary=1',{action,...(email?{email}:{}),...(attemptId?{attemptId}:{})});render();if(selected&&(!attemptId||attemptId===selected.attempt.id)){selected.attempt.scoresReleasedAt=data.students.find(s=>s.email===selected.email)?.attempts.find(a=>a.id===selected.attempt.id)?.scoresReleasedAt;syncReleaseButton();}message({open:'The class exam is open.',close:'The class exam is closed. Saved attempts are retained.',resume:'Resume approved. The student can return when ready.',retest:'Retest granted. The next attempt starts with blank answers.',unlock:'Student access unlocked.',lock:'Student access locked.',close_student:'Student attempt ended. Saved work is retained.',unsubmit:'Returned for changes. The student can reopen with their previous answers; the original attempt is preserved.',release_scores:'Fully graded scores are released. Students can review their answers and per-question scores.',hide_scores:'Scores and student result access are hidden.'}[action]);}
       catch(e){message(e.message,true);}
-      finally{mutation=false;if(isCurrent())render();schedule();}
+      finally{mutation=false;if(isCurrent()){render();syncReleaseButton();}schedule();}
     }
     async function review(email,attemptId) {
       if(pendingGrades){message('Wait for scores to finish saving before switching attempts.');return;}
@@ -140,29 +141,34 @@
         if(ticket!==selectionTicket||!isCurrent())return;
         reviewMount?.();selected={email,attempt:result.attempt};
         const a=selected.attempt, complete=['submitted','closed'].includes(a.status), box=$('[data-review-content]'), responses=Object.fromEntries((a.responses||[]).map(r=>[r.questionId,r]));
-        box.innerHTML=`<header class="exam-monitor-review-heading"><div><span class="exam-monitor-eyebrow">STUDENT ATTEMPTS</span><h2>${esc(student.name)}</h2><p>${esc(student.email)}</p></div><label>Attempt<select data-attempt-select>${student.attempts.map((item,index)=>`<option value="${esc(item.id)}" ${item.id===a.id?'selected':''}>Attempt ${index+1} · ${statusLabel[item.status]}</option>`).join('')}</select></label></header><div class="exam-monitor-review-summary"><span class="exam-monitor-badge is-${a.status}">${statusLabel[a.status]}</span><span>${duration(a.durationSeconds)} active</span><span>${duration(a.elapsedSeconds)} elapsed</span><strong data-attempt-total>${a.score??'—'} points${a.gradingPending?' · Needs manual grading':''}</strong></div>
+        box.innerHTML=`<header class="exam-monitor-review-heading"><div><span class="exam-monitor-eyebrow">STUDENT ATTEMPTS</span><h2>${esc(student.name)}</h2><p>${esc(student.email)}</p></div><label>Attempt<select data-attempt-select>${student.attempts.map((item,index)=>`<option value="${esc(item.id)}" ${item.id===a.id?'selected':''}>Attempt ${index+1} · ${statusLabel[item.status]}</option>`).join('')}</select></label></header><div class="exam-monitor-review-summary"><span class="exam-monitor-badge is-${a.status}">${statusLabel[a.status]}</span><span>${duration(a.durationSeconds)} active</span><span>${duration(a.elapsedSeconds)} elapsed</span><strong data-attempt-total>${a.score??'—'} points${a.gradingPending?' · Needs manual grading':''}</strong>${complete?'<button type="button" class="exam-monitor-button" data-release-attempt></button>':''}</div>
           <details class="exam-monitor-events"><summary>Activity and pause history (${a.events?.length||0})</summary><ol>${(a.events||[]).map(e=>`<li><time>${esc(new Date(e.at*1000).toLocaleString())}</time><span>${esc(e.reason)}</span></li>`).join('')||'<li>No pauses recorded.</li>'}</ol></details>${complete?'':'<p class="exam-monitor-notice">This is saved work from an ongoing attempt. End or submit the attempt before grading.</p>'}<div class="lab-report-document exam-monitor-responses">${window.LabReportContent.sections(a.quiz.questions,{answers:Object.fromEntries((a.responses||[]).map(r=>[r.questionId,r.answer])),readOnly:true,scores:complete?responses:null,previewId:'exam-review'})}</div>`;
         reviewMount=window.LabReportContent.mount(box,{assignmentId:assignment.id,classId:assignment.targetClassId,studentEmail:email});
         box.querySelector('[data-attempt-select]').onchange=event=>review(email,event.target.value);
         box.querySelectorAll('.quiz-manual-score').forEach(input=>input.onchange=()=>saveScore(input,selected));
-        $('[data-view=review]').disabled=false;show('review');message('');
+        $('[data-view=review]').disabled=false;show('review');syncReleaseButton();message('');
         box.querySelector('h2').tabIndex=-1;box.querySelector('h2').focus({preventScroll:true});
       }catch(e){message(e.message,true);}
+    }
+    function syncReleaseButton(){
+      const button=$('[data-release-attempt]'),a=selected?.attempt;if(!button||!a)return;
+      button.textContent=a.scoresReleasedAt?'Hide released scores':'Release this attempt’s scores';
+      button.disabled=!!a.gradingPending||pendingGrades>0||mutation;
     }
     function saveScore(input, selection) {
       const value=input.value, questionId=input.dataset.questionId;
       if(value===''){message('Enter a score from zero to the question maximum.',true);return;}
-      input.disabled=true;pendingGrades++;
+      input.disabled=true;pendingGrades++;syncReleaseButton();
       gradeChain=gradeChain.then(async()=>{
         if(!isCurrent()||selected!==selection)return;
         const a=selection.attempt, saved=await api(endpoint+'/grade',{email:selection.email,attemptId:a.id,questionId,score:Number(value),revision:a.gradingRevision||0});
-        a.gradingRevision=saved.revision;
+        a.gradingRevision=saved.revision;delete a.scoresReleasedAt;
         const response=a.responses.find(r=>r.questionId===questionId);response.manualScore=Number(value);response.pointsEarned=Number(value);
         a.score=a.responses.reduce((sum,r)=>sum+(r.pointsEarned||0),0);
         a.gradingPending=a.quiz.questions.some(q=>['written','written_code','coding_response','image_upload','diagram_response'].includes(q.type)&&!a.responses.some(r=>r.questionId===q.id&&r.manualScore!=null));
         $('[data-attempt-total]').textContent=a.score+' points'+(a.gradingPending?' · Needs manual grading':'');
         const label=input.closest('.lab-report-score')?.querySelector('.quiz-score-save-status');if(label)label.textContent='Saved';
-      }).catch(e=>message(e.message+' Reopen the attempt before retrying.',true)).finally(()=>{pendingGrades--;if(input.isConnected)input.disabled=false;});
+      }).catch(e=>message(e.message+' Reopen the attempt before retrying.',true)).finally(()=>{pendingGrades--;if(input.isConnected)input.disabled=false;syncReleaseButton();});
     }
     root.addEventListener('click',event=>{
       const button=event.target.closest('button');if(!button||button.disabled)return;
@@ -170,6 +176,7 @@
       if(button.hasAttribute('data-back'))return show('students');
       if(button.dataset.view)return show(button.dataset.view);
       if(button.hasAttribute('data-refresh'))return load();
+      if(button.hasAttribute('data-release-attempt'))return action(selected.attempt.scoresReleasedAt?'hide_scores':'release_scores',selected.email,selected.attempt.id);
       if(button.dataset.statusFilter){$('[data-filter]').value=button.dataset.statusFilter;return render();}
       if(button.dataset.examAction)return action(button.dataset.examAction);
       const row=button.closest('[data-email]'),email=row?.dataset.email;
@@ -183,5 +190,5 @@
     $('[data-close]').focus();await load();
     return current;
   }
-  window.LabExamDashboard={open};
+  window.LabExamDashboard={open,closeForClassChange:()=>current?.close()};
 })();

@@ -802,24 +802,11 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     }
 
     function syncStudentClassSelection(persist = true) {
-      const availableIds = studentClasses.map(cls => cls.id).filter(Boolean);
-      let nextId = currentStudentClassId;
-      if (!nextId || !availableIds.includes(nextId)) {
-        try {
-          const storedId = localStorage.getItem(STUDENT_CLASS_SELECTION_KEY);
-          if (storedId && availableIds.includes(storedId)) nextId = storedId;
-        } catch {}
-      }
-      if (!nextId || !availableIds.includes(nextId)) nextId = availableIds[0] || null;
+      const nextId = window.EagleActiveClass.resolve('student',currentUser?.email,studentClasses,currentStudentClassId);
       currentStudentClassId = nextId;
       studentClassData = studentClasses.find(cls => cls.id === currentStudentClassId) || null;
       if (currentUser) currentUser.class_id = studentClassData?.id || null;
-      if (persist) {
-        try {
-          if (currentStudentClassId) localStorage.setItem(STUDENT_CLASS_SELECTION_KEY, currentStudentClassId);
-          else localStorage.removeItem(STUDENT_CLASS_SELECTION_KEY);
-        } catch {}
-      }
+      if (persist) window.EagleActiveClass.remember('student',currentUser?.email,currentStudentClassId);
       return studentClassData;
     }
 
@@ -1040,7 +1027,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           settings: mergeClassroomSettings(c.settings),
         }));
         if (!studentClasses.some(c => c.id === currentStudentClassId)) {
-          currentStudentClassId = j?.classData?.id || null;
+          currentStudentClassId = j.activeClassId || null;
         }
         syncStudentClassSelection(false);
         studentClasses.forEach(cls => {
@@ -1067,7 +1054,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         if (!res.ok || !j?.ok || !Array.isArray(j.classes)) throw new Error(j?.error || 'Class data unavailable');
         teacherClasses = normalizeTeacherClasses(j.classes);
         if (!currentTeacherClassId || !teacherClasses.some(c => c.id === currentTeacherClassId)) {
-          currentTeacherClassId = teacherClasses[0]?.id || null;
+          currentTeacherClassId = window.EagleActiveClass.resolve('teacher',currentTeacher?.email,teacherClasses,j.activeClassId);
         }
         refreshEagleIDEContext();
         if (currentTeacherClassId) emitJoinClassRoom('teacher', TEACHER_TOKEN, currentTeacherClassId);
@@ -1397,6 +1384,8 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           studentClasses,
           studentClassData,
           getCurrentClassContext,
+          selectActiveClass,
+          refreshClassSelection:async()=>{if(TEACHER_TOKEN)await loadTeacherClasses();else if(USER_TOKEN)await loadStudentClassData();renderClassSelector();},
           canAccessIDE: canCurrentUserAccessIDE(),
           guestWorkspace: guestWorkspace(),
           loadFileTree,
@@ -1540,6 +1529,11 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         wrap.style.display = 'none';
         select.innerHTML = '';
       }
+      for(const id of ['teacherActiveClassSelect','studentActiveClassSelect']){
+        const control=document.getElementById(id);if(!control)continue;
+        control.innerHTML=select.innerHTML;control.value=select.value;
+        control.closest('.dashboard-active-class').hidden=!select.options.length;
+      }
       if (TEACHER_TOKEN && classCtx?.id) emitJoinClassRoom('teacher', TEACHER_TOKEN, classCtx.id);
       applyClassTabVisibility();
       updateTeacherStreamToggleState();
@@ -1559,6 +1553,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         emitLeaveClassRoom(previousId);
       }
       currentTeacherClassId = nextId;
+      window.EagleActiveClass.remember('teacher',currentTeacher?.email,nextId);
       activeAssignmentsClassId = nextId;
       if (changed) currentAdminAssignmentName = null;
       refreshEagleIDEContext();
@@ -1579,6 +1574,43 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       if (teacherStreamingEnabled && !teacherBroadcastActive) startTeacherBroadcast();
       if (teacherStreamingEnabled) scheduleTeacherBroadcastFlush(true);
       return true;
+    }
+
+    let activeClassChanging=false;
+    async function selectActiveClass(classId) {
+      const classes=TEACHER_TOKEN?teacherClasses:studentClasses;
+      if(activeClassChanging||!classes.some(c=>c.id===classId)||window.LabExams?.isActive())return false;
+      const original=TEACHER_TOKEN||USER_TOKEN;
+      const previous=TEACHER_TOKEN?currentTeacherClassId:currentStudentClassId;
+      if(previous===classId){renderClassSelector();return true;}
+      activeClassChanging=true;
+      const controls=['classSelector','teacherActiveClassSelect','studentActiveClassSelect'].map(id=>document.getElementById(id)).filter(Boolean);
+      controls.forEach(control=>control.disabled=true);
+      try{
+        if(window.ExternalTools?.active?.()&&!window.ExternalTools.leave())return false;
+        if(window.LabExamDashboard?.closeForClassChange?.()===false)return false;
+        if(window.LessonPlans?.prepareClassChange?.()===false)return false;
+        if(await window.EagleLab?.prepareClassChange?.()===false)return false;
+        if(TEACHER_TOKEN&&activeSubmissionContext&&!await saveReviewedScore())return false;
+        if(original!==(TEACHER_TOKEN||USER_TOKEN))return false;
+        const response=await fetch('/api/auth/active-class',{method:'POST',headers:{'Content-Type':'application/json',[TEACHER_TOKEN?'X-Teacher-Token':'X-User-Token']:original},body:JSON.stringify({classId}),signal:AbortSignal.timeout(12000)});
+        const result=await response.json();
+        if(!response.ok||!result.ok)throw Error(result.error||'Could not remember the selected class');
+        if(original!==(TEACHER_TOKEN||USER_TOKEN))return false;
+        if(TEACHER_TOKEN){
+          hideSubmissionScoringPanel();
+          if(!selectTeacherClass(classId))return false;
+          renderTeacherClassManagement();renderAdminAssignments();renderClassReports().catch(()=>{});
+          refreshActiveStudentsForClass(classId);window.StudentNotebook?.onTeacherDashboardOpen?.();
+        }else{
+          currentStudentClassId=classId;syncStudentClassSelection();refreshEagleIDEContext();
+          window.StudentNotebook?.onAuthChanged?.();updateTeacherStreamPaneVisibility();
+          if(teacherStreamLiveClasses[classId])presentTeacherStreamForStudent(true);else updateTeacherStreamToggleState();
+        }
+        renderClassSelector();applyClassTabVisibility();loadAssignments();
+        return true;
+      }catch(error){if(original===(TEACHER_TOKEN||USER_TOKEN))alert(error.message||'Could not change the active class');return false;}
+      finally{activeClassChanging=false;controls.forEach(control=>control.disabled=false);renderClassSelector();}
     }
 
     // Append a single line (no embedded newlines) to the shell output with correct coloring.
@@ -1999,34 +2031,13 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       appendOut('[Socket.IO library not loaded - IDE functionality limited]\n');
     }
 
-    document.getElementById('classSelector')?.addEventListener('change', (e) => {
-      const nextId = e.target.value;
-      if (TEACHER_TOKEN) {
-        if (!selectTeacherClass(nextId)) return;
-        refreshActiveStudentsForClass(currentTeacherClassId);
-        renderTeacherClassManagement();
-        renderClassReports().catch(() => {});
-      } else if (USER_TOKEN) {
-        if (nextId === CLASS_SELECTOR_ADD_OPTION_VALUE) {
-          document.getElementById('assignmentTabBtn')?.click();
-          const input = document.getElementById('joinClassCodeInput');
-          if (input) {
-            input.focus();
-            input.select();
-          }
-          renderClassSelector();
-          return;
-        }
-        currentStudentClassId = nextId || null;
-        syncStudentClassSelection();
-        refreshEagleIDEContext();
-        window.StudentNotebook?.onAuthChanged?.();
-        updateTeacherStreamPaneVisibility();
-        if (teacherStreamLiveClasses[currentStudentClassId]) presentTeacherStreamForStudent(true);
-        else updateTeacherStreamToggleState();
+    for(const id of ['classSelector','teacherActiveClassSelect','studentActiveClassSelect'])document.getElementById(id)?.addEventListener('change',async event=>{
+      if(event.target.value===CLASS_SELECTOR_ADD_OPTION_VALUE){
+        window.StudentDashboard?.open?.();
+        document.querySelector('#studentDashboardModal [data-view="student-dash-classes"]')?.click();
+        document.getElementById('joinClassCodeInput')?.focus();renderClassSelector();return;
       }
-      applyClassTabVisibility();
-      loadAssignments();
+      await selectActiveClass(event.target.value);
     });
 
     function isHtmlRuntimeFile(name) {
@@ -4443,9 +4454,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       if (!currentTeacherClassId || !teacherClasses.some(c => c.id === currentTeacherClassId)) {
         currentTeacherClassId = teacherClasses[0]?.id || null;
       }
-      if (!activeAssignmentsClassId || !teacherClasses.some(c => c.id === activeAssignmentsClassId)) {
-        activeAssignmentsClassId = currentTeacherClassId;
-      }
+      activeAssignmentsClassId = currentTeacherClassId;
       const reportSel = document.getElementById('teacherReportsClassSelect');
       if (reportSel && currentTeacherClassId) reportSel.value = currentTeacherClassId;
       const classesSel = document.getElementById('teacherClassesActiveSelect');
@@ -9040,19 +9049,12 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     }
 
     let agendaAssignmentRequest = 0;
-    function selectAgendaClass(classId) {
+    async function selectAgendaClass(classId) {
       if (!USER_TOKEN || TEACHER_TOKEN || !studentClasses.some(cls => cls.id === classId)) throw new Error('Sign in as a student in this class to open the assignment.');
-      if(currentStudentClassId===classId) return;
-      currentStudentClassId=classId;
-      syncStudentClassSelection();
-      renderClassSelector();
-      refreshEagleIDEContext();
-      window.StudentNotebook?.onAuthChanged?.();
-      updateTeacherStreamPaneVisibility();
-      applyClassTabVisibility();
+      if(!await selectActiveClass(classId))throw new Error('The active class could not be changed.');
     }
     async function openAgendaAssignment(assignmentId, classId) {
-      selectAgendaClass(classId);
+      await selectAgendaClass(classId);
       const token=USER_TOKEN, requestId=++agendaAssignmentRequest;
       await loadAssignments();
       if(token!==USER_TOKEN || classId!==currentStudentClassId || requestId!==agendaAssignmentRequest) return;
@@ -9674,9 +9676,8 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         });
         const data = await resp.json().catch(() => ({}));
         if (!data.ok) { alert(data.error || 'Failed to copy assignment'); return; }
-        currentAdminAssignmentName = data.assignment?.id || trimmedName;
-        activeAssignmentsClassId = classId;
-        currentTeacherClassId = classId;
+        currentAdminAssignmentName = currentTeacherClassId===classId ? data.assignment?.id || trimmedName : source?.id || null;
+        activeAssignmentsClassId = currentTeacherClassId;
         syncTeacherDashboardClassSelectors();
         renderClassSelector();
         await loadAssignments();

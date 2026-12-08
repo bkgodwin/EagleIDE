@@ -114,7 +114,7 @@
     root.querySelectorAll('[data-report-close] span').forEach(label=>label.textContent='Pause and exit');
     return()=>{if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
-  function restoreStudyAccess(){if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
+  async function restoreStudyAccess(){await context().refreshClassSelection?.();if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
   function finished() {active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay();}
   function registerSurface(root,config){
     if(!active||active.status!=='active'||config.assignmentId!==active.assignmentId||!mounted?.isConnected)throw Error('Reopen this diagram from the active exam question.');

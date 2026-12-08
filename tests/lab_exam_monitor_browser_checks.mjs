@@ -33,7 +33,7 @@ try{
   assert.equal(created.status(),200,await created.text());const a=(await created.json()).assignment;
   await teacher.evaluate(()=>EagleIDE.getContext().openLessonPlanDashboard());
   await teacher.locator('#teacherDashboardModal [data-view=dash-assignments]').click();
-  await teacher.locator('#teacherAssignmentsClassSelect').selectOption('agenda-class');
+  await teacher.locator('#teacherActiveClassSelect').selectOption('agenda-class');
   const card=teacher.locator(`[data-exam-card="${a.id}"]`);await card.waitFor();
   assert.equal(await teacher.evaluate(()=>!!window.EagleLab),false,'Dashboard works before The Lab is loaded');
   await card.click();

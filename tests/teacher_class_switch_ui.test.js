@@ -9,7 +9,7 @@ const functions = ['selectTeacherClass','stopTeacherBroadcast','setTeacherStream
 }).join('\n');
 test('switching teacher classes stops the old stream and cancels its pending flush before joining', () => {
   const events=[], cancelled=[];
-  const scope={events,clearTimeout:id=>cancelled.push(id),window:{},
+  const scope={events,clearTimeout:id=>cancelled.push(id),window:{EagleActiveClass:{remember(){}}},
     emitLeaveClassRoom:id=>events.push(['leave',id]),emitJoinClassRoom:(...args)=>events.push(['join',...args]),
     refreshEagleIDEContext(){},syncTeacherDashboardClassSelectors(){},renderTeacherReferenceAssignments(){},
     updateSendFileButtonVisibility(){},updateStreamingToggleButton(){},updateTeacherStreamToggleState(){},
@@ -17,7 +17,7 @@ test('switching teacher classes stops the old stream and cancels its pending flu
     scheduleTeacherBroadcastFlush(){throw new Error('Must not send code to the next class');}};
   vm.runInNewContext(`let TEACHER_TOKEN='fixture',teacherClasses=[{id:'one'},{id:'two'}],currentTeacherClassId='one',
     activeAssignmentsClassId='one',currentAdminAssignmentName='old',teacherStreamingEnabled=true,teacherBroadcastActive=true,teacherBroadcastFlushTimer=42,
-    auditPreviewActive=false;
+    auditPreviewActive=false,currentTeacher={email:'teacher@example.test'};
     const socket={emit:(...args)=>events.push(args)},getCurrentClassContext=()=>({id:currentTeacherClassId});
     ${functions}
     globalThis.select=selectTeacherClass;

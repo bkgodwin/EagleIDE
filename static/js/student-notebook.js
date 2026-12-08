@@ -1862,7 +1862,7 @@
     if (!sel) return null;
     const c = ctx();
     const classes = c.teacherClasses || [];
-    const current = classes.some(cls => cls.id === sel.value) ? sel.value : c.currentTeacherClassId || classes[0]?.id || '';
+    const current = c.currentTeacherClassId || classes[0]?.id || '';
     sel.innerHTML = classes.map(cls => `<option value="${escapeHtml(cls.id)}" ${cls.id === current ? 'selected' : ''}>${escapeHtml(cls.name)} (${escapeHtml(cls.join_code || '')})</option>`).join('');
     return sel.value || current;
   }

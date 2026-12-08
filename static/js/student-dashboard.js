@@ -62,7 +62,7 @@
     list.innerHTML = classes.map(cls => `
       <article class="student-class-membership${cls.id === activeId ? ' is-active' : ''}">
         <div><strong>${escapeHtml(cls.name || 'Class')}</strong><span>${cls.id === activeId ? 'Current class' : 'Class member'}</span></div>
-        ${cls.id === activeId ? '<span class="student-current-class-badge">Current</span>' : `<button class="btn secondary student-select-class-btn" type="button" data-class-id="${escapeHtml(cls.id)}">Switch</button>`}
+        ${cls.id === activeId ? '<span class="student-current-class-badge">Current</span>' : ''}
       </article>
     `).join('');
     list.querySelectorAll('.student-select-class-btn').forEach(button => {

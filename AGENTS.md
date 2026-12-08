@@ -110,6 +110,7 @@ Required runtime components:
 |       |-- lab-infra-settings.js Lazy class-owner Infra settings and on-demand progress
 |       |-- feature-loader.js    On-demand loading for large optional browser features
 |       |-- app-core.js          Active main UI state, APIs, sockets, auth, files, quizzes, admin
+|       |-- active-class.js      Account-scoped remembered class choice, validated against current membership
 |       |-- teacher-assignments.js Teacher assignment library, section navigation, draft retention, and composer presentation
 |       |-- assignment-workflow.js Collapsed assignment cards, attachments, feedback, and presentation
 |       |-- assignment-development.js Clipboard guards, one-second changed-code sampling, and bounded retry journal
@@ -278,6 +279,38 @@ with authoritative HTTP/runner checks and a 35-second heartbeat lease. See
 `tests/test_lab_exams.py`, `tests/lab_report_coding.test.js`, and the synthetic
 `tests/lab_exams_browser_checks.mjs` Chrome/Edge/WebKit walkthrough.
 
+Exam grades are private until `scoresReleasedAt` is set on a fully graded
+completed attempt. Keep assignment summaries, student score lists, legacy quiz
+reports and student mastery consistent with that rule (including cached teacher
+mastery reports). The student's `/api/lab-exams/<id>/review` returns only their
+own released immutable question/answer snapshot, sanitized keys and static
+per-question scores; it never permits editing or running code. An active exam
+blocks review of prior attempts. Grade edits revoke release. `unsubmit` records
+`reopenFrom`; the next start copies answers into a new draft/attempt with
+`returnedFromAttemptId`, preserving the original completed evidence and grades.
+The metadata-only `/availability` route prevents stale exam cards from choosing
+review instead of a teacher-authorized returned attempt. The Lab's exam cards
+and server report menu expose the teacher monitor directly.
+
+The active class lives in `currentTeacherClassId` / `currentStudentClassId` in
+`app-core.js`. `getContext().selectActiveClass` is the coordinated switch path:
+preserve lesson-plan drafts, save/close Lab work, wait for grading saves, stop
+old-class streaming, and publish the new context. `active-class.js` remembers
+the choice on the account through `/api/auth/active-class`, with an account-and-role
+localStorage fallback. Class-list responses return the validated saved preference
+so it survives a new browser/device login. Preference writes enforce current
+membership/dashboard access under the users/classes locks and accept no supplied
+identity. Roster refresh keeps
+a valid selection and falls back only if membership is gone. The navbar's
+`classSelector` is outside IDE-only tools and remains visible on Wiki/IDE/Lab.
+`teacherActiveClassSelect` and `studentActiveClassSelect` mirror it at the top
+of the corresponding account dashboard. Legacy per-feature active selectors
+remain hidden for existing render/API helpers; notebook, lesson-plan, Wiki and
+Lab views use the shared context. Assignment copy/source targeting controls
+remain independent and do not change the active class. `active_class.test.js`
+and `active_class_exam_browser_checks.mjs` cover persistence, synchronization,
+responsive pages, unsubmit, release and read-only results with synthetic data.
+
 The independent lazy `labExamDashboard` bundle loads `lab-exam-dashboard.js`
 and the shared read-only report renderer without requiring The Lab to be open.
 Assignment cards and workspace headers call `EagleFeatures.openExamDashboard`.
@@ -321,7 +354,7 @@ secure-context `randomUUID`; these IDs are not authorization capabilities.
 
 `wiki_features.py` is also registered near the end of `app.py`. It adapts the existing in-memory admin, teacher, and student authentication to `WikiStore`. Keep public reads separate from protected mutations, require teacher ownership for every class feature or Lesson Material bookmark, and do not expose drafts through public routes.
 
-`network_features.py` registers Infra Sim against the existing auth/class callbacks. Starter Labs, scenarios, and the example are public, independently of the historical school/class Infra flags. Those flags now control assessed Infra Sim Labs, with individual assignments still enforced. Only enrolled accounts/staff may persist projects. Classless accounts use the same temporary workflow as anonymous guests. Legacy class scenario visibility records are retained but do not hide public tools. Existing Data Center rules and server authorization remain separate and unchanged. The bootstrap validates `class_id` and scopes student labs to the selected current class. The Lab's single class picker controls the Infra library; there is no second picker beside Labs.
+`network_features.py` registers Infra Sim against the existing auth/class callbacks. Starter Labs, scenarios, and the example are public, independently of the historical school/class Infra flags. Those flags now control assessed Infra Sim Labs, with individual assignments still enforced. Only enrolled accounts/staff may persist projects. Classless accounts use the same temporary workflow as anonymous guests. Legacy class scenario visibility records are retained but do not hide public tools. Existing Data Center rules and server authorization remain separate and unchanged. The bootstrap validates `class_id` and scopes student labs to the selected current class. The site-wide active class controls the Infra library; The Lab has no additional visible class picker.
 
 Assessed Infra Sim Labs (tests/test_wifi_guided_labs.py) are separate from Starter Labs. Their private per-account files use a guided-labs hash under network_data/wifi and participate in account cleanup. Bind each run to a current class and catalog lab ID. Recheck the class assignment under the account lock before every write. Questions expose only options until an answer is committed. Answers stay fixed for the attempt. Final submission calculates 70% current server-validated objectives and 30% questions, increments the counter once, and freezes the attempt. A teacher reset rotates the attempt identity, clears answers and scores, and retains the design. Zero allowed submissions means unlimited. Teacher previews use separate private runs and never contribute to student scores. The Infra Sim hub lists every lab for teachers, with student access indicators for a selected owned class; previews also work without a class and while class access is off. The school-wide Infra Sim switch still applies. Supply current owned classes through the get_teacher_classes registration callback and serialize only class identity and assignment flags.
 
@@ -329,7 +362,7 @@ Question banks are immutable once published. Missing question_version means the 
 
 Starter Labs maintains one saved Cedar Street project per account, independent of general Saved Sites. Commit the plan and progress atomically under the same per-account lock. The server validates saved geometry and topology. Probe, ping, and export activities come from the editor and are constrained to the current lesson. Each lesson captures its starting plan for a restart. Repeating a course archives the current design in the account’s Saved Sites and retains the best lesson count. Keep progress and checkpoints out of portable project files. Expose summaries only to owners of classes on the current roster, and clean up both Infra Sim project stores on account removal.
 
-Infra Sim is a tab inside The Lab at `/lab?tab=infra`; `/network` redirects there. `eagle-lab-access.js` requests one lightweight aggregate entitlement from `/api/eagle-lab/access`. Its Infra callback does not grant server launch access. `infra-sim.js` loads only the library; `wifiSite` loads the editor on demand. Keep editor sessions mounted across Lab tabs and IDE navigation, suspend transient controls/workers when hidden or access is revoked, and clear private state on account changes. Position floating properties away from the selected physical object without moving the camera. Teacher controls live under Dashboard → The Lab in `lab-infra-settings.js`, sharing the Lab class selector. Use `include_progress=0` for initial settings, and request student records only when the progress disclosure is opened. Preserve per-class drafts and independent save failures. Access and scenario changes remain one catalog write. Infra writes recheck entitlement under the account lock. Portable projects open as fresh drafts.
+Infra Sim is a tab inside The Lab at `/lab?tab=infra`; `/network` redirects there. `eagle-lab-access.js` requests one lightweight aggregate entitlement from `/api/eagle-lab/access`. Its Infra callback does not grant server launch access. `infra-sim.js` loads only the library; `wifiSite` loads the editor on demand. Keep editor sessions mounted across Lab tabs and IDE navigation, suspend transient controls/workers when hidden or access is revoked, and clear private state on account changes. Position floating properties away from the selected physical object without moving the camera. Teacher controls live under Dashboard → The Lab in `lab-infra-settings.js`, sharing the site-wide active class. Use `include_progress=0` for initial settings, and request student records only when the progress disclosure is opened. Preserve per-class drafts and independent save failures. Access and scenario changes remain one catalog write. Infra writes recheck entitlement under the account lock. Portable projects open as fresh drafts.
 
 Built-in Infra Sim scenarios live in `wifi_scenarios.py`, with complex site geometry in `wifi_school.py`, `wifi_stadium.py`, `wifi_industrial.py`, `wifi_motel.py`, `wifi_office_park.py`, `wifi_hospital.py`, and `wifi_small_sites.py`. Keep starter layouts and briefs behind the scenario routes. Insert new scenarios into the catalog from smaller, simpler sites through larger campuses with more demanding network requirements. Scenario starters and the Northfield example open with the floor plan locked. Scenarios are public; legacy class visibility overrides are retained on disk but do not hide them. Enrolled accounts create private, numbered attempts under the existing Wi-Fi site save lock; guests and classless students receive temporary projects. Preserve scenario IDs and revision-checked autosave on private work.
 

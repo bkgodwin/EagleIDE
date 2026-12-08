@@ -890,6 +890,9 @@
 
   async function selectClass(classId, { show = false } = {}) {
     const nextId = String(classId || '');
+    if(nextId!==defaultClassId()&&availableClasses().some(cls=>cls.id===nextId)&&context().selectActiveClass){
+      if(!await context().selectActiveClass(nextId))return;
+    }
     if (availableClasses().some(cls => cls.id === nextId)) state.selectedClassId = nextId;
     syncClassSelector();
     if (show) return showHome();
