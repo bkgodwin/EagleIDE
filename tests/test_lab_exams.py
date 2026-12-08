@@ -97,6 +97,19 @@ class LabExamTests(unittest.TestCase):
         self.assertEqual(self.session(a).json['attempt']['status'], 'active')
         self.assertEqual(self.submit(a).status_code, 200)
 
+    def test_display_security_pause_reasons_are_durable_and_require_approval(self):
+        a = self.create(); self.start(a)
+        for reason, description in [('split_screen', 'possible split screen'), ('fullscreen', 'exited fullscreen')]:
+            with self.subTest(reason=reason):
+                paused = self.session(a, 'pause', reason=reason)
+                self.assertEqual(paused.status_code, 200)
+                self.assertIn(description, paused.json['attempt']['reason'])
+                self.assertEqual(self.session(a).json['attempt']['status'], 'paused')
+                saved = lab_exams.current(self.stored(a), self.student_email)
+                self.assertIn(description, saved['events'][-1]['reason'])
+                self.control(a, 'resume', email=self.student_email)
+                self.assertEqual(self.session(a).json['attempt']['status'], 'active')
+
     def test_reloaded_or_competing_tab_pauses_and_requires_teacher_handoff(self):
         a = self.create(); self.start(a)
         self.assertEqual(self.session(a, tab='b'*32).json['attempt']['status'], 'paused')

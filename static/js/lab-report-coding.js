@@ -22,7 +22,7 @@
         cm.on('change',changed);
         cm.on('beforeChange',(_cm,change)=>{
           const length=cm.getValue().length-(cm.indexFromPos(change.to)-cm.indexFromPos(change.from))+change.text.join('\n').length;
-          if(length>20000 || (root.LabExams?.isActive() && /paste|drop/i.test(change.origin||'')))change.cancel();
+          if(length>20000 || (root.LabExams?.isActive() && (/drop/i.test(change.origin||'') || (/paste/i.test(change.origin||'') && !root.LabExams.shortPaste(change.text.join('\n'))))))change.cancel();
         });
         requestAnimationFrame(()=>{if(current())cm.refresh();});
       }

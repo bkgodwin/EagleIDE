@@ -316,7 +316,7 @@
       });
       root.EagleEditorAppearance?.apply(cm);
       cm.on('change', codeEdited);
-      if(options.examContext)cm.on('beforeChange',(_cm,change)=>{if(/paste|drop/i.test(change.origin||''))change.cancel();});
+      if(options.examContext)cm.on('beforeChange',(_cm,change)=>{if(/drop/i.test(change.origin||'') || (/paste/i.test(change.origin||'') && !window.LabExams.shortPaste(change.text.join('\n'))))change.cancel();});
     } else {
       textarea.readOnly = !!options.readOnly;
       textarea.oninput = codeEdited;

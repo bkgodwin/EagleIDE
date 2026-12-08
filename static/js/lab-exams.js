@@ -6,11 +6,32 @@
   if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);
   else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
   const clientId = [...bytes].map(value=>value.toString(16).padStart(2,'0')).join(''); // tab marker, never an authentication credential
-  let active = null, gate = null, checking = false, mounted = null, snapshot = null, identity = '', lastPoll = 0;
+  let active = null, gate = null, checking = false, mounted = null, snapshot = null, identity = '', lastPoll = 0, ownsFullscreen = false, viewportTimer;
   const surfaces = new Map();
   const studentToken = () => context().currentTeacher?.is_coteacher ? context().TEACHER_TOKEN : context().USER_TOKEN;
   const student = () => !!studentToken() && (!context().TEACHER_TOKEN || context().currentTeacher?.is_coteacher);
   const headers = () => ({'Content-Type':'application/json', 'X-User-Token':studentToken() || '', 'X-Exam-Client':clientId});
+  const shortPaste = text => typeof text==='string' && [...text].length<=20;
+  const isIPad = () => /iPad/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const fullscreenRequired = () => !isIPad() && /Win/i.test(navigator.userAgentData?.platform || navigator.platform || '') && document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
+  // iPad exposes no multitasking API. Compare the layout viewport with the screen,
+  // not visualViewport (which shrinks for the keyboard and pinch zoom).
+  function splitScreen() {
+    if(!isIPad())return false;
+    // Standard angles are relative to the device's natural orientation, which
+    // need not be portrait. Safari's legacy angle is explicitly portrait-based.
+    const landscape=typeof window.orientation==='number' ? Math.abs(window.orientation)%180===90 : screen.orientation?.type?.startsWith('landscape');
+    const width=landscape ? Math.max(screen.width,screen.height) : screen.orientation?.type?.startsWith('portrait') ? Math.min(screen.width,screen.height) : screen.width;
+    return width>0 && window.innerWidth>0 && window.innerWidth<width*.9;
+  }
+  async function prepareDisplay() {
+    if(splitScreen())throw Error('Expand Safari to the full screen before starting or resuming this exam.');
+    if(fullscreenRequired() && !document.fullscreenElement){
+      try {await document.documentElement.requestFullscreen();ownsFullscreen=true;}
+      catch {throw Error('Open the exam again or click Return to exam to enter fullscreen. Fullscreen is required when supported on Windows.');}
+    }
+  }
+  function releaseDisplay(){if(ownsFullscreen){ownsFullscreen=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}}
   async function api(path, data, teacher=false) {
     const auth = teacher ? window.LabReportContent.headers() : headers();
     const response = await fetch(path, {method:data?'POST':'GET', headers:{...auth,'Content-Type':'application/json'}, ...(data?{body:JSON.stringify(data)}:{}), cache:'no-store', signal:AbortSignal.timeout(12000), keepalive:!!data && JSON.stringify(data).length < 60000});
@@ -43,16 +64,16 @@
     const token=studentToken();
     const previous=active;active={assignmentId:assignment.id,name:assignment.name,status:'starting'};draw();
     let result;
-    try{result=await api(`/api/lab-exams/${assignment.id}/session`,{action:'start',clientId});}
-    catch(error){if(token===studentToken()){active=previous;draw();}throw error;}
+    try{await prepareDisplay();result=await api(`/api/lab-exams/${assignment.id}/session`,{action:'start',clientId});}
+    catch(error){if(token===studentToken()){active=previous;draw();if(!active)releaseDisplay();}throw error;}
     if(token!==studentToken())return false;
     active={assignmentId:assignment.id,name:assignment.name,...result.attempt};
-    draw();return active.status==='active';
+    draw();checkDisplay();return active.status==='active';
   }
   async function pause(reason) {
     if(!active || active.status!=='active')return;
     for(const [root,config] of surfaces)if(root.isConnected)config.beforePause?.();
-    active.status='paused';active.reason={hidden:'Browser tab hidden or app switched',blur:'Browser lost focus',leave:'Student left the exam',pagehide:'Page closed or navigated',offline:'Connection lost'}[reason];
+    active.status='paused';active.reason={hidden:'Browser tab hidden or app switched',blur:'Browser lost focus',leave:'Student left the exam',pagehide:'Page closed or navigated',offline:'Connection lost',split_screen:'Safari window no longer fills the screen (possible split screen)',fullscreen:'Student exited fullscreen'}[reason];
     context().stopLabReportRun?.();
     draw();
     try {await api(`/api/lab-exams/${active.assignmentId}/session`,{action:'pause',reason,clientId,...snapshot?.()});}
@@ -69,7 +90,7 @@
       } else {
         const result=await api('/api/lab-exams/session');
         if(token!==studentToken())return;
-        if(!result.exam){const previous=active;active=null;mounted=null;snapshot=null;if(previous){const state=window.EagleLab?.getState();if(state?.report?.assignmentId===previous.assignmentId){state.report.cancel();state.report=null;}restoreStudyAccess();}}
+        if(!result.exam){const previous=active;finished();if(previous){const state=window.EagleLab?.getState();if(state?.report?.assignmentId===previous.assignmentId){state.report.cancel();state.report=null;}restoreStudyAccess();}}
         // A teacher resume must be explicitly claimed with start; never unlock
         // a paused editor merely because another tab owns an active lease.
         else if(!active || active.assignmentId!==result.exam.assignmentId)active=result.exam;
@@ -94,29 +115,40 @@
     return()=>{if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
   function restoreStudyAccess(){if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
-  function finished() {active=null;mounted=null;snapshot=null;surfaces.clear();draw();}
+  function finished() {active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay();}
   function registerSurface(root,config){
     if(!active||active.status!=='active'||config.assignmentId!==active.assignmentId||!mounted?.isConnected)throw Error('Reopen this diagram from the active exam question.');
     root.classList.add('lab-exam-surface');surfaces.set(root,config);
     return()=>{surfaces.delete(root);root.classList.remove('lab-exam-surface');};
   }
+  function ownsTarget(target){return active?.status==='active' && !!mounted?.isConnected && (mounted.contains(target) || [...surfaces.keys()].some(root=>root.isConnected&&root.contains(target)));}
   function blockInput(event) {
     if(!active)return;
     if(['paste','drop','copy','cut','selectstart'].includes(event.type)) {
       if(['copy','cut','selectstart'].includes(event.type) && event.target.closest?.('.lab-coding,.diagram-source-editor'))return;
+      if(event.type==='paste' && shortPaste(event.clipboardData?.getData('text/plain')))return;
       event.preventDefault();
-    } else if(event.type==='beforeinput' && /insertFrom(Paste|Drop)|insertReplacementText/.test(event.inputType || ''))event.preventDefault();
+    } else if(event.type==='beforeinput') {
+      // Replacement text is autocorrect, spellcheck or a keyboard suggestion,
+      // not clipboard input. Cancelling it can erase the original iPad word.
+      const type=event.inputType || '';
+      if(/insertFromDrop/.test(type) || (/insertFromPaste/.test(type) && !shortPaste(event.dataTransfer?.getData('text/plain') ?? event.data) && (event.dataTransfer || event.data!=null)))event.preventDefault();
+    }
   }
+  function checkDisplay(){if(active?.status==='active'){if(splitScreen())pause('split_screen');else if(fullscreenRequired()&&!document.fullscreenElement)pause('fullscreen');}}
   ['paste','drop','copy','cut','selectstart','beforeinput'].forEach(type=>document.addEventListener(type,blockInput,true));
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause('hidden');});
   window.addEventListener('blur',()=>pause('blur'));
   window.addEventListener('pagehide',()=>pause('pagehide'));
   window.addEventListener('offline',()=>pause('offline'));
+  window.addEventListener('resize',()=>{clearTimeout(viewportTimer);viewportTimer=setTimeout(checkDisplay,400);});
+  window.addEventListener('orientationchange',()=>{clearTimeout(viewportTimer);viewportTimer=setTimeout(checkDisplay,600);});
+  document.addEventListener('fullscreenchange',checkDisplay);
   window.visualViewport?.addEventListener('resize',fit);window.visualViewport?.addEventListener('scroll',fit);
   document.addEventListener('click',event=>{
     if(!active || !mounted?.isConnected || active.status!=='active')return;
     const control=event.target.closest?.('button,a,select,[role=tab]');
-    if(control && !mounted.contains(control) && ![...surfaces.keys()].some(root=>root.isConnected&&root.contains(control)) && !control.closest('.eagle-completion-popup')){event.preventDefault();event.stopImmediatePropagation();pause('leave');}
+    if(control && !ownsTarget(control) && !control.closest('.eagle-completion-popup')){event.preventDefault();event.stopImmediatePropagation();pause('leave');}
   },true);
   window.addEventListener('eagle-context-updated',()=>{
     const next=studentToken()||'';
@@ -126,5 +158,5 @@
   setTimeout(poll,0);
 
   const teacherReview = assignment => window.EagleFeatures.openExamDashboard(assignment);
-  window.LabExams={begin,pause,mount,finished,registerSurface,teacherReview,headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
+  window.LabExams={begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
 })();

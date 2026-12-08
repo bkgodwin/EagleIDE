@@ -17,9 +17,12 @@ Answer keys remain on the server and are removed from student responses.
 Enable **Exam mode** before releasing the report. An exam starts closed even
 when the assignment is released. Open its **Exam dashboard** from the teacher's
 assignment card, assignment workspace header, or teacher report preview. The
-full-screen monitor includes live class counts, a status distribution, roster
-search and filtering, saved question progress, access controls, and a separate
-attempt review view. Roster polling contains metadata rather than entire answer
+monitor stays beneath the site's working navbar and shares The Lab's theme.
+A compact student grid shows live status, saved question progress, active time,
+attempt count and highest score. Paused students needing approval sort first;
+status counters filter the grid, with name search and alphabetical sorting also
+available. Individual access and retests live in each card's menu. Attempt review
+has its own tab. Roster polling contains metadata rather than entire answer
 and question snapshots; review loads the selected attempt on demand. The class
 owner can:
 
@@ -75,8 +78,35 @@ assignments directory; do not commit it.
 The signed-in student cannot use other study APIs, personal files, notebooks,
 other reports, or ordinary code execution while an active or paused exam is
 pending. The exam code runner receives no personal filesystem root. The exam
-interface blocks paste/drop into answers and code, and text selection/copy
-outside the inline IDE. Printing and resource navigation are unavailable.
+interface permits autocorrect, spelling replacements, keyboard suggestions and
+composition. Clipboard text up to 20 Unicode characters is allowed in written
+responses and coding editors, including diagram code; longer pastes and drops
+are blocked. These exam limits apply to the mounted report and registered
+diagram editor even if the class's ordinary IDE clipboard setting is stricter;
+the ordinary IDE retains its class policy. Text selection/copy outside the
+inline IDE remains blocked.
+Printing and resource navigation are unavailable.
+
+On Windows, starting or resuming an exam requests browser fullscreen when the
+Fullscreen API is available. It needs a student click; if the browser rejects
+the request, reopen the exam or use Return to exam. No attempt starts before
+the request succeeds. Leaving fullscreen pauses the attempt and records the
+reason for the teacher. Submission or teacher closure exits fullscreen if the
+exam entered it; pre-existing fullscreen is preserved. Browsers that disable
+or do not implement the API retain the existing focus and visibility checks.
+A website cannot prevent Escape, switching apps, or OS-level window controls.
+See [Fullscreen API](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API).
+
+iPad Safari has no public API that reliably identifies Split View, Slide Over
+or other window arrangements. A best-effort check rejects entry and pauses an
+active exam when the layout viewport is less than 90% of the reported screen
+width, accounting for portrait and landscape. The teacher sees a possible
+split-screen reason. Expanding Safari is required before resuming, along with
+teacher approval. The check ignores visual viewport changes from the on-screen
+keyboard and pinch zoom, and waits for rotation/resize to settle. It cannot
+detect overlays that leave Safari full-width, other devices, or OS/browser
+configurations that conceal the actual screen size. Physical iPad testing is
+required for the school's device/OS settings.
 
 Windows Edge, Windows Chrome and iPad Safari support the visibility/focus events
 used here. Hiding the tab, losing window focus, leaving the exam, a page exit or
@@ -112,5 +142,5 @@ node tests/lab_exam_monitor_browser_checks.mjs
 ```
 
 WebKit automation verifies engine behavior and responsive layout; physical iPad
-Safari app switching, on-screen keyboards and OS suspension need deployment
+Safari autocorrect, Split View/Stage Manager, app switching, on-screen keyboards and OS suspension need deployment
 testing on actual devices.

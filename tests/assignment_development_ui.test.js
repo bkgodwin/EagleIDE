@@ -19,7 +19,7 @@ function setup(legacyCrypto=false) {
   const api=window.AssignmentDevelopment;
   api.configure({request:async(url,options)=>{calls.push({url,options});return handler(url,options);},student:()=>student,
     headers:()=>({'X-User-Token':token}),classes:()=>classes,file:()=>file,content:()=>content});
-  return {api,events,intervals,saved,calls,status,
+  return {api,events,intervals,saved,calls,status,window,
     open(value='',version=0){content=value;file={path:'Project.py',development:{assignmentId:'a'.repeat(32),recording:true,version,content:value}};api.opened();},
     edit(value){content=value;changes.change();},sample(){intervals.find(t=>t.ms===1000).fn();},
     file:()=>file,
@@ -108,6 +108,16 @@ test('clipboard controls cover keyboard, native events, fallback input, and teac
   s.account('other@example.com');s.classes([{settings:{editor_clipboard:'outstanding'}}]);
   assert.equal(s.api.blocked(),true,'wait for authoritative policy');
   await s.api.refreshPolicy();assert.equal(s.api.blocked(),false);
+});
+
+test('registered exam surfaces use exam clipboard limits while the main IDE keeps class restrictions',async()=>{
+  const s=setup();await s.settled();s.classes([{settings:{editor_clipboard:'block'}}]);
+  const exam={closest:()=>true},ide={closest:()=>true};
+  s.window.LabExams={ownsTarget:target=>target===exam};
+  for(const target of [exam,ide]){
+    let prevented=false;s.events.paste({target,preventDefault(){prevented=true;},stopImmediatePropagation(){}});
+    assert.equal(prevented,target===ide);
+  }
 });
 
 test('HTTP classroom browsers can record without secure-context randomUUID',async()=>{

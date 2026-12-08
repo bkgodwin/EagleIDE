@@ -291,7 +291,7 @@ def register(app, eagle):
                             except ValueError:
                                 # Invalid/over-quota work must not suppress a pause.
                                 pass
-                        reasons = {'hidden': 'Browser tab hidden or app switched', 'blur': 'Browser lost focus', 'leave': 'Student left the exam', 'pagehide': 'Page closed or navigated', 'offline': 'Connection lost'}
+                        reasons = {'hidden': 'Browser tab hidden or app switched', 'blur': 'Browser lost focus', 'leave': 'Student left the exam', 'pagehide': 'Page closed or navigated', 'offline': 'Connection lost', 'split_screen': 'Safari window no longer fills the screen (possible split screen)', 'fullscreen': 'Student exited fullscreen'}
                         pause(attempt, reasons.get(data.get('reason'), 'Exam left focus'))
                         stop_runs(email)
                     elif attempt['status'] == 'active':
