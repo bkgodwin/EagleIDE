@@ -10,7 +10,7 @@ const fixture=spawn(process.env.EAGLE_LAB_PYTHON||'python',['tests/lesson_plan_b
 let fixtureErrors='';fixture.stderr.on('data',v=>fixtureErrors+=v);
 const base=await new Promise((resolve,reject)=>{let text='';const timer=setTimeout(()=>reject(Error('Fixture timed out '+fixtureErrors.slice(-2000))),30000);fixture.on('error',reject);fixture.on('exit',code=>reject(Error('Fixture exited '+code+' '+fixtureErrors.slice(-2000))));fixture.stdout.on('data',v=>{text+=v;for(const line of text.split(/\r?\n/))try{const result=JSON.parse(line);if(result.url){clearTimeout(timer);resolve(result.url);}}catch{}});});
 const touch=process.env.EAGLE_LAB_TEST_ENGINE==='webkit';
-let browser;
+let browser,currentPage;
 const errors=[];
 const th={'X-Teacher-Token':'agenda-teacher'},sh={'X-User-Token':'agenda-student'};
 try{
@@ -21,12 +21,19 @@ try{
   const created=await tc.request.post(base+'/api/assignments/create',{headers:th,data:{name:'Programming exam',task:'Keep this tab focused while completing the exam.',classId:'agenda-class',assignmentType:'lab_report',examMode:true,quiz:{questions}}});
   assert.equal(created.status(),200,await created.text());const a=(await created.json()).assignment;
   await control(a.id,'open');
-  const sc=await browser.newContext({viewport:touch?{width:820,height:1180}:{width:1440,height:1000},...(touch?{hasTouch:true,isMobile:true}:{})});
-  await sc.addInitScript(()=>sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({userToken:'agenda-student',currentUser:{email:'student@example.test',name:'Jamie Lee',role:'student'}})));
+  const sc=await browser.newContext({viewport:touch?{width:820,height:1180}:{width:1440,height:1000},...(touch?{screen:{width:820,height:1180},hasTouch:true,isMobile:true,userAgent:'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'}:{})});
+  await sc.addInitScript(touch=>{
+    sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({userToken:'agenda-student',currentUser:{email:'student@example.test',name:'Jamie Lee',role:'student'}}));
+    // Desktop WebKit resizes its virtual screen along with the window. Keep the
+    // simulated iPad's physical display fixed while testing Split View resizing.
+    if(touch){Object.defineProperty(screen,'width',{get:()=>820});Object.defineProperty(screen,'height',{get:()=>1180});}
+  },touch);
   const page=await sc.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  currentPage=page;
   await page.goto(base,{waitUntil:'networkidle'});await page.bringToFront();await page.locator('#eagleLabViewBtn').click();
   await page.locator(`[data-lab-report="${a.id}"]`).first().click();
   const report=page.locator('.lab-exam-document');await report.waitFor();
+  if(!touch)assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true,'Windows starts the exam in fullscreen');
   await page.waitForFunction(()=>!!document.querySelector('.lab-coding .CodeMirror')?.CodeMirror);
   assert.equal(await report.locator('.lab-coding .CodeMirror').evaluate(el=>el.dataset.editorMode),'dark');
   assert.ok(await report.locator('.lab-coding .CodeMirror').evaluate(el=>el.getBoundingClientRect().height)>=300);
@@ -34,9 +41,9 @@ try{
   const quiz=await sc.request.get(`${base}/api/lab-reports/${a.id}/report`,{headers:{...sh,'X-Exam-Client':await page.evaluate(()=>LabExams.clientId())}});
   assert.doesNotMatch(await quiz.text(),/correctAnswer/);
   // Type through the actual CodeMirror input, run and answer the runner's stdin.
-  await report.locator('.CodeMirror').click();await page.keyboard.press('ControlOrMeta+A');await page.keyboard.type('pri',{delay:80});await page.locator('.eagle-completion-popup:not(.hidden)').waitFor();
+  await report.locator('.CodeMirror').click();await page.keyboard.press(touch?'Meta+A':'ControlOrMeta+A');await page.keyboard.type('pri',{delay:80});await page.locator('.eagle-completion-popup:not(.hidden)').waitFor();
   assert.equal(await page.locator('.eagle-completion-popup:not(.hidden)').evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+10,r.top+10));}),true,'Autocomplete appears above the exam document');
-  await page.keyboard.press('Escape');await page.keyboard.press('ControlOrMeta+A');await page.keyboard.insertText('name = input("Name: ")\nprint("Hello", name)');
+  await page.keyboard.press('Escape');await page.keyboard.press(touch?'Meta+A':'ControlOrMeta+A');await page.keyboard.insertText('name = input("Name: ")\nprint("Hello", name)');
   await report.locator('[data-code-run]').click();
   const stdin=report.locator('.lab-coding-shell input');await stdin.waitFor();await page.waitForFunction(()=>!document.querySelector('.lab-coding-shell input').disabled);
   await stdin.fill('Jamie');await report.locator('[data-code-send]').click();
@@ -44,6 +51,18 @@ try{
   await report.locator('.lab-coding-shell pre').filter({hasText:'[Finished]'}).waitFor();
   await report.locator('[data-report-question=choices][value="0"]').check();await report.locator('[data-report-question=choices][value="1"]').check();
   await report.locator('[data-report-question=notes]').fill('The input becomes the name in the greeting.');
+  const correction=await report.locator('[data-report-question=notes]').evaluate(el=>el.dispatchEvent(new InputEvent('beforeinput',{bubbles:true,cancelable:true,inputType:'insertReplacementText',data:'greeting'})));
+  assert.equal(correction,true,'Autocorrect must not be cancelled');
+  const shortPaste=await report.locator('[data-report-question=notes]').evaluate(el=>{const event=new Event('paste',{bubbles:true,cancelable:true});Object.defineProperty(event,'clipboardData',{value:{getData:()=> 'a'.repeat(20)}});return el.dispatchEvent(event);});
+  assert.equal(shortPaste,true);
+  const longPaste=await report.locator('[data-report-question=notes]').evaluate(el=>{const event=new Event('paste',{bubbles:true,cancelable:true});Object.defineProperty(event,'clipboardData',{value:{getData:()=> 'a'.repeat(21)}});return el.dispatchEvent(event);});
+  assert.equal(longPaste,false);
+  await report.locator('.lab-coding .CodeMirror').evaluate(el=>{
+    const cm=el.CodeMirror,original=cm.getValue();cm.setCursor(cm.posFromIndex(original.length));cm.replaceSelection('short paste',null,'paste');
+    if(cm.getValue()!==original+'short paste')throw Error('Short code paste was blocked');
+    cm.replaceSelection('a'.repeat(21),null,'paste');if(cm.getValue()!==original+'short paste')throw Error('Long code paste was allowed');
+    cm.setValue(original);
+  });
   const pasteAllowed=await report.locator('[data-report-question=notes]').evaluate(el=>el.dispatchEvent(new Event('paste',{bubbles:true,cancelable:true})));
   assert.equal(pasteAllowed,false);
   await page.evaluate(()=>{document.body.classList.add('light-mode');EagleEditorAppearance.applyAll();});
@@ -51,17 +70,20 @@ try{
   if(process.env.EAGLE_LAB_SCREENSHOT_DIR){mkdirSync(process.env.EAGLE_LAB_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:join(process.env.EAGLE_LAB_SCREENSHOT_DIR,touch?'exam-ipad.png':'exam-desktop.png')});}
   await report.locator('.lab-report-page').evaluate(el=>el.scrollTop=0);
   if(process.env.EAGLE_LAB_SCREENSHOT_DIR)await page.screenshot({path:join(process.env.EAGLE_LAB_SCREENSHOT_DIR,touch?'exam-ipad-editor.png':'exam-desktop-editor.png')});
-  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  if(touch)await page.setViewportSize({width:540,height:1180});
+  else await page.evaluate(()=>document.exitFullscreen());
   await page.locator('.lab-exam-gate:not([hidden])').waitFor();
   let state=await tc.request.get(`${base}/api/lab-exams/${a.id}/teacher`,{headers:th}).then(r=>r.json());
   assert.equal(state.students[0].attempts[0].status,'paused');
-  assert.match(state.students[0].attempts[0].reason,/focus/);
+  assert.match(state.students[0].attempts[0].reason,touch?/split screen/:/fullscreen/);
+  if(touch)await page.setViewportSize({width:820,height:1180});
   await control(a.id,'resume',{email:'student@example.test'});
   await page.locator('.lab-exam-gate button').click();
   await page.locator('.lab-exam-document:not(.lab-exam-paused)').waitFor();
   assert.match(await page.locator('[data-report-question=notes]').inputValue(),/greeting/);
   await page.locator('.lab-exam-document [data-report-submit]').first().click();
   await page.waitForFunction(()=>!LabExams.isActive());
+  if(!touch)assert.equal(await page.evaluate(()=>!!document.fullscreenElement),false,'Submit restores the normal browser display');
   await page.locator(`[data-lab-report="${a.id}"] .lab-exam-card-score`).first().filter({hasText:'awaiting teacher grading'}).waitFor();
   const teacher=await tc.newPage();await teacher.addInitScript(()=>sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({teacherToken:'agenda-teacher',currentTeacher:{email:'teacher@example.test',role:'teacher'}})));
   await teacher.goto(base,{waitUntil:'networkidle'});await teacher.locator('#eagleLabViewBtn').click();await teacher.waitForFunction(()=>!!window.LabReportEditor);
@@ -82,7 +104,7 @@ try{
   await teacher.locator('[data-review-content] .quiz-manual-score[data-question-id=notes]').fill('2');await teacher.locator('[data-review-content] .quiz-manual-score[data-question-id=notes]').press('Tab');
   await teacher.locator('[data-review-content] .quiz-score-save-status[data-question-id=notes]').filter({hasText:'Saved'}).waitFor();
   await control(a.id,'retest',{email:'student@example.test'});
-  await page.bringToFront();await page.evaluate(()=>EagleLab.show({tab:'reports'}));await page.evaluate(a=>EagleLab.openReportById(a.id,a),a);
+  await page.bringToFront();await page.evaluate(()=>EagleLab.show({tab:'reports'}));await page.locator(`[data-lab-report="${a.id}"]`).first().click();
   await page.locator('.lab-exam-document').waitFor();
   assert.equal(await page.locator('.lab-exam-document .CodeMirror').evaluate(el=>el.CodeMirror.getValue()),'# Begin here\n');
   assert.equal(await page.locator('[data-report-question=notes]').inputValue(),'');
@@ -101,4 +123,7 @@ try{
   assert.equal((await sc.request.get(base+'/health')).status(),200);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({ok:true,engine:touch?'webkit':'chromium',browser:process.env.EAGLE_LAB_BROWSER||'bundled',checks:'coding stdin/output, dark theme, multiselect, paste, API isolation, pause/resume, manual grades, retest, reload and close'}));
+}catch(error){
+  console.error(JSON.stringify({errors,state:await currentPage?.evaluate(()=>({paused:window.LabExams?.isPaused(),message:document.querySelector('.lab-exam-gate p')?.textContent,shell:document.querySelector('.lab-coding-shell')?.textContent,screen:[screen.width,screen.height],viewport:[innerWidth,innerHeight],orientation:window.orientation,type:screen.orientation?.type})).catch(()=>null)}));
+  throw error;
 }finally{await browser?.close();fixture.kill();}

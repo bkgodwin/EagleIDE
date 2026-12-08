@@ -11,7 +11,7 @@ let stderr='';fixture.stderr.on('data',v=>stderr+=v);
 const base=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(Error('Fixture timeout '+stderr.slice(-2000))),30000);fixture.on('error',reject);fixture.on('exit',code=>reject(Error('Fixture exited '+code+' '+stderr.slice(-2000))));fixture.stdout.on('data',v=>{output+=v;for(const line of output.split(/\r?\n/))try{const row=JSON.parse(line);if(row.url){clearTimeout(timer);resolve(row.url);}}catch{}});});
 const touch=process.env.EAGLE_LAB_TEST_ENGINE==='webkit',errors=[],shots=process.env.EAGLE_LAB_SCREENSHOT_DIR;
 const th={'X-Teacher-Token':'agenda-teacher'},sh={'X-User-Token':'agenda-student'};
-let browser;
+let browser,currentTeacher;
 async function shot(page,name){if(shots){mkdirSync(shots,{recursive:true});await page.screenshot({path:join(shots,`${name}-${touch?'ipad':'desktop'}.png`)});}}
 try{
   browser=await (touch?webkit:chromium).launch({headless:true,...(!touch&&process.env.EAGLE_LAB_BROWSER?{executablePath:process.env.EAGLE_LAB_BROWSER}:{})});
@@ -27,6 +27,7 @@ try{
     await page.goto(base,{waitUntil:'networkidle'});return{page,context};
   }
   const {page:teacher,context:tc}=await account(true);
+  currentTeacher=teacher;
   const questions=[{id:'drawing',type:'diagram_response',question:'Draw and label a process. You may use the Python code viewer.',diagram:{version:1,nodes:[],wires:[]},points:6},{id:'notes',type:'written',question:'Explain the diagram.',points:4}];
   const created=await tc.request.post(base+'/api/assignments/create',{headers:th,data:{classId:'agenda-class',name:'Diagram security exam',task:'Work inside this exam.',assignmentType:'lab_report',examMode:true,quiz:{questions}}});
   assert.equal(created.status(),200,await created.text());const a=(await created.json()).assignment;
@@ -37,8 +38,11 @@ try{
   assert.equal(await teacher.evaluate(()=>!!window.EagleLab),false,'Dashboard works before The Lab is loaded');
   await card.click();
   const monitor=teacher.locator('.lab-exam-dashboard');await monitor.waitFor();
+  assert.equal(await teacher.locator('#topbarPrimary').isVisible(),true,'The site navbar stays visible in the teacher monitor');
+  assert.equal(await teacher.locator('#topbarPrimary').evaluate(el=>el.inert||!!el.closest('[inert]')),false);
+  assert.equal(await monitor.getAttribute('aria-modal'),null,'Monitor is a page rather than a fullscreen modal');
   await monitor.locator('[data-exam-action=open]:not([disabled])').waitFor();
-  assert.equal(await monitor.evaluate(el=>{const b=el.querySelector('h1').getBoundingClientRect();return el.contains(document.elementFromPoint(b.left+5,b.top+5));}),true,'Dashboard covers the teacher app');
+  assert.equal(await monitor.evaluate(el=>{const b=el.querySelector('h1').getBoundingClientRect();return el.contains(document.elementFromPoint(b.left+5,b.top+5));}),true,'Monitor page is interactive below the site navbar');
   await monitor.locator('[data-exam-action=open]').click();
   await monitor.locator('[data-class-state]').filter({hasText:'Open to class'}).waitFor();
   await shot(teacher,'exam-monitor');
@@ -140,7 +144,42 @@ try{
   await shot(student,'exam-from-console');
   const closeActive=await tc.request.post(`${base}/api/lab-exams/${a.id}/teacher`,{headers:th,data:{action:'close'}});assert.equal(closeActive.status(),200);
   await student.waitForFunction(()=>!LabExams.isActive());await report.waitFor({state:'detached'});
+  // Render a synthetic 30-student class without changing server account data.
+  const summary=await tc.request.get(`${base}/api/lab-exams/${a.id}/teacher?summary=1`,{headers:th}).then(r=>r.json());
+  const classGrid={...summary,students:Array.from({length:30},(_,i)=>({...summary.students[0],email:`grid-${i}@example.test`,name:`Student ${String(i+1).padStart(2,'0')}`,access:'inherit',attempts:i%4===3?[]:[{...summary.students[0].attempts[0],status:['paused','active','submitted'][i%4],reason:i%4===0?'Student exited fullscreen':'',questionCount:2,answeredCount:1,gradingPending:false,resumeAllowed:false}]}))};
+  await teacher.route(`**/api/lab-exams/${a.id}/teacher?summary=1`,route=>route.fulfill({json:classGrid}));
+  await teacher.bringToFront();await monitor.locator('[data-refresh]').click();await teacher.waitForFunction(()=>document.querySelectorAll('.exam-monitor-student-card').length===30);
+  assert.equal(await monitor.locator('.exam-monitor-student-card').first().getAttribute('class'),'exam-monitor-student-card is-paused','Paused students needing approval sort first');
+  if(!touch)assert.equal(await monitor.locator('.exam-monitor-student-card').last().evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight),true,'30 students fit the desktop screen');
+  await shot(teacher,'exam-monitor-class-grid');
+  await monitor.locator('.exam-monitor-student-card [data-student-review]').first().focus();
+  await teacher.evaluate(()=>{window.__focusBeforeRefresh=document.activeElement;document.querySelector('.lab-exam-dashboard [data-refresh]').click();});
+  await teacher.waitForFunction(()=>document.activeElement!==window.__focusBeforeRefresh&&document.activeElement?.matches('[data-student-review]'));
+  await monitor.locator('[data-status-filter=paused]').click();assert.equal(await monitor.locator('.exam-monitor-student-card').count(),8);
+  await monitor.locator('[data-status-filter=all]').click();await monitor.locator('[data-search]').fill('Student 12');assert.equal(await monitor.locator('.exam-monitor-student-card').count(),1);await monitor.locator('[data-search]').fill('');
+  for(const light of [false,true]){
+    await teacher.evaluate(light=>document.body.classList.toggle('light-mode',light),light);
+    await teacher.setViewportSize({width:390,height:844});
+    assert.equal(await monitor.evaluate(el=>el.scrollWidth<=el.clientWidth),true,'Narrow monitor has no horizontal overflow');
+    await shot(teacher,`exam-monitor-grid-${light?'light':'dark'}-narrow`);
+  }
+  await teacher.locator('#eagleLabViewBtn').click();await monitor.waitFor({state:'detached'});assert.equal(await teacher.locator('#teacherDashboardModal').isVisible(),false,'Site navigation leaves the monitor and old teacher modal');
+  await teacher.locator('[data-lab-tab=infra]').click();await teacher.locator('#networkHubTools').waitFor();
+  assert.equal(await teacher.locator('.lab-tabs').isVisible(),true,'Infra Sim landing retains Lab section navigation');
+  await teacher.locator('[data-lab-tab=manual]').click();await teacher.locator('#labManualMount').waitFor();
+  await teacher.locator('[data-lab-tab=infra]').click();await teacher.locator('#wifiSampleSite').click();await teacher.locator('#wifiWorkspace').waitFor();
+  assert.equal(await teacher.locator('.lab-tabs').isVisible(),false,'An open Infra Sim project keeps its full workspace');
+  await teacher.getByRole('button',{name:'Back to Infra Sim',exact:true}).click();
+  assert.equal(await teacher.locator('.lab-tabs').isVisible(),true,'Lab section navigation returns with the Infra Sim library');
+  await teacher.locator('[data-lab-tab=reports]').click();await teacher.locator(`[data-lab-report="${a.id}"]`).first().click();
+  const teacherPreview=await teacher.locator('.lab-report-overlay [data-exam-dashboard]').evaluateHandle(el=>el.closest('.lab-report-overlay'));
+  await teacher.locator('.lab-report-overlay [data-exam-dashboard]').click();await monitor.waitFor();
+  assert.equal(await monitor.evaluate(el=>!!el.closest('[inert]')),false,'Teacher preview opens an interactive monitor');
+  await teacher.locator('#ideViewBtn').click();await monitor.waitFor({state:'detached'});
+  assert.equal(await teacher.locator('.app-shell').evaluate(el=>el.inert),false,'Site navigation restores the active app after closing a teacher preview');
+  assert.equal(await teacherPreview.evaluate(el=>el.isConnected),false,'Navigating away also closes the previous teacher practice report');
+  await teacherPreview.dispose();
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({ok:true,engine:touch?'webkit':'chromium',checks:'real teacher dashboard/card buttons, composer visibility and payload, exam-only student view, isolated diagram execution, focus pause/resume, grading, blank retest, pause and exit, class close, HTTP randomUUID fallback'}));
-}catch(error){console.error(stderr.slice(-5000));throw error;}
+}catch(error){console.error(stderr.slice(-3000));console.error(JSON.stringify({errors,infra:await currentTeacher?.locator('#networkLoading').textContent().catch(()=>null)}));throw error;}
 finally{await browser?.close();fixture.kill();}

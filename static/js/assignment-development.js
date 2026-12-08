@@ -188,6 +188,8 @@
     return !!target?.closest?.('#editor, .CodeMirror, .student-notebook-code-block, .student-notebook-code-input');
   }
   function preventClipboard(event) {
+    // The active exam owns clipboard limits on its explicitly registered surfaces.
+    if(window.LabExams?.ownsTarget?.(event.target))return;
     const selection = document.getSelection?.();
     if (!blocked() || !(isCodeTarget(event.target) || isCodeTarget(selection?.anchorNode?.parentElement))) return;
     event.preventDefault(); event.stopImmediatePropagation();

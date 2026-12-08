@@ -77,8 +77,8 @@ body.wiki-mode.light-mode { background:#edf3f8; }
 body.guest-workspace #eagleLabView .lab-coursework,body.guest-workspace #eagleLabView .lab-report-placeholder { display:none; }
 body.guest-workspace #workspaceSwitchBtn,body.guest-workspace #fileBrowserTabPane,body.guest-workspace #saveDraftBtn { display:none !important; }
 body.guest-workspace #modeSelectorWrap { display:inline-flex !important; }
-body.eagle-lab-mode.lab-infra-fullscreen .lab-tabs { display:none; }
-body.eagle-lab-mode.lab-infra-fullscreen .lab-subnav { min-height:48px; padding-block:4px; }
+body.eagle-lab-mode.lab-infra-fullscreen:has(#wifiWorkspace:not([hidden])) .lab-tabs { display:none; }
+body.eagle-lab-mode.lab-infra-fullscreen:has(#wifiWorkspace:not([hidden])) .lab-subnav { min-height:48px; padding-block:4px; }
 body.eagle-lab-mode.lab-infra-fullscreen #labPageScroll { overflow:hidden; display:flex; }
 body.eagle-lab-mode.lab-infra-fullscreen #labPanelInfra { display:flex; flex-direction:column; max-width:none; height:100%; min-height:0; padding:0; margin:0; }
 body.eagle-lab-mode.lab-infra-fullscreen #labPanelInfra .infra-library { flex:1; min-height:0; overflow:auto; padding:20px 24px; }

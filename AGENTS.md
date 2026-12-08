@@ -281,8 +281,12 @@ with authoritative HTTP/runner checks and a 35-second heartbeat lease. See
 The independent lazy `labExamDashboard` bundle loads `lab-exam-dashboard.js`
 and the shared read-only report renderer without requiring The Lab to be open.
 Assignment cards and workspace headers call `EagleFeatures.openExamDashboard`.
-Keep the full-screen dashboard above its teacher parent, retain pending grading
-edits across roster polls, and load answer snapshots only for the selected
+Mount the teacher monitor in `.app-shell` under the real, interactive site
+navbar; `exam-monitor-mode` suspends the previous page/dialog and restores it
+on close. Site navigation leaves the monitor and old modal. Use The Lab's theme
+tokens and a compact student grid, with paused students first, status filters,
+search and name sorting. Retain pending grading edits across roster polls and
+navigation, preserve keyboard focus, and load answer snapshots only for the selected
 attempt (`teacher?summary=1` is the metadata polling route). Exam maker options
 hide file controls, deadlines, class-hour submission rules and automatic attempt
 limits; the server rejects standard assignments with exam mode and normalizes
@@ -294,7 +298,20 @@ the `lab_report` source with the bound question and no personal filesystem root.
 Personal copies, exports, external links and IDE handoff stay unavailable there.
 The additional `tests/lab_exam_monitor_browser_checks.mjs` exercises actual card
 and workspace buttons, composer visibility/payloads, exam-only presentation,
-diagram editing/execution, teacher diagram review, grading, retests and exit.
+diagram editing/execution, teacher diagram review, grading, retests, a synthetic
+30-student grid, site navigation and Infra Sim library/project subnav behavior.
+`lab_exam_security.test.js` checks autocorrect/composition versus clipboard
+events, the 20-character paste allowance, iPad viewport/rotation/keyboard
+boundaries and Windows fullscreen entry/exit. Fullscreen needs user activation
+and remains escapable; iPad multitasking detection is advisory, comparing the
+layout width with screen width, never keyboard-sensitive visualViewport width.
+`LabExams.ownsTarget` lets the exam's clipboard guard govern only its mounted
+report and registered diagram; ordinary IDE class clipboard restrictions still
+apply elsewhere. Do not exempt an arbitrary `.CodeMirror` or CSS class.
+The Infra Sim library retains `.lab-tabs`; `site-shell.css` hides them only
+while `#wifiWorkspace` is open to preserve the editor's working space.
+Infra Sim object IDs use `getRandomValues` when HTTP school origins lack
+secure-context `randomUUID`; these IDs are not authorization capabilities.
 
 ### Backend
 

@@ -6,7 +6,13 @@
   const currentAuthKey = () => {const c=context();return c.ADMIN_TOKEN||c.WIKI_MANAGER_TOKEN||c.TEACHER_TOKEN||c.USER_TOKEN||'';};
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const api = (...args) => window.EagleLab.api(...args);
-  const makeId = prefix => prefix + '-' + crypto.randomUUID();
+  const makeId = prefix => {
+    if(crypto.randomUUID)return prefix+'-'+crypto.randomUUID();
+    // School HTTP origins still expose getRandomValues, but not randomUUID.
+    const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+    const hex=[...bytes].map(value=>value.toString(16).padStart(2,'0')).join('');
+    return prefix+'-'+[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+  };
   const state = {};
   let bootstrap, pending, bootstrapKey, libraryAction=0, view=0;
   const currentScope=()=>currentAuthKey()+'|'+(window.EagleLab.classId()||'');
