@@ -85,6 +85,12 @@
       <button type="button" class="btn secondary" id="externalToolRetry" title="Restart this application">Reload</button>
       <button type="button" class="btn secondary" id="externalToolClose" title="Close application and return home">Close</button>
     </div>
+          <div id="classSelectorWrap" class="guest-hidden site-active-class">
+            <div class="class-selector-row">
+              <label class="control-label" for="classSelector">Class</label>
+              <select id="classSelector" class="select"></select>
+            </div>
+          </div>
     <div class="topbar-primary-center">
 
       <div class="ide-topbar-tools ide-only" id="ideTopbarTools" aria-label="IDE tools">
@@ -99,12 +105,7 @@
               <option value="css">CSS</option>
             </select>
           </div>
-          <div id="classSelectorWrap" class="guest-hidden">
-            <div class="class-selector-row">
-              <label class="control-label" for="classSelector">Class</label>
-              <select id="classSelector" class="select"></select>
-            </div>
-          </div>
+
         </div>
         <details class="ide-tools-menu" id="ideToolsMenu">
           <summary class="btn secondary" title="IDE display settings and teaching tools">Tools <span aria-hidden="true">▾</span></summary>
@@ -1112,6 +1113,7 @@
 
       <!-- Main Content Area -->
       <main class="teacher-dash-main">
+        <label class="dashboard-active-class" hidden>Active class<select id="teacherActiveClassSelect" aria-label="Active class"></select></label>
 
         <!-- Classes View -->
         <div class="teacher-dash-view" id="dash-classes">
@@ -1443,6 +1445,7 @@
         </div>
       </aside>
       <main class="teacher-dash-main">
+        <label class="dashboard-active-class" hidden>Active class<select id="studentActiveClassSelect" aria-label="Active class"></select></label>
         <div class="teacher-dash-view active" id="student-dash-classes">
           <div class="teacher-dash-view-hdr">
             <div>
@@ -2405,7 +2408,8 @@
   <script src="/static/js/workspace-history.js?v=20261109-history"></script>
   <script src="/static/js/teacher-assignments.js?v=20261118-report-workflow"></script>
   <script src="/static/js/editor-edit-menu.js?v=2"></script>
-  <script src="/static/js/app-core.js?v=20261206-electrical-refinement"></script>
+  <script src="/static/js/active-class.js"></script>
+<script src="/static/js/app-core.js?v=20261206-electrical-refinement"></script>
   <script src="/static/js/lab-exams.js"></script>
   <script src="/static/js/eagle-lab-access.js?v=20261103-lab-polish"></script>
   <script src="/static/js/step-mode.js?v=20261011-files-5"></script>

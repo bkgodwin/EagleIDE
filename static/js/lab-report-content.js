@@ -63,7 +63,7 @@
   function responseImage(id) {
     return /^[a-f0-9]{32}$/.test(id || '') ? `<figure class="lab-report-image" data-response-image="${id}"><span role="status">Image loading…</span><img alt="Student uploaded image" hidden decoding="async"></figure>` : '';
   }
-  function sections(questions, {answers={}, preview=false, previewId="preview", readOnly=false, scores=null}={}) {
+  function sections(questions, {answers={}, preview=false, previewId="preview", readOnly=false, scores=null, studentReview=false}={}) {
     const labels = {written:'Written response', fill_blank:'Short answer', procedure:'Checklist', image_upload:'Image response',diagram_response:'Diagram response',coding_response:'Coding response · manually graded',multiple_choice:'Multiple choice'};
     return questions.map((question, index) => {
       if (question.type === 'text_box') {
@@ -101,7 +101,7 @@
         control = `<textarea aria-labelledby="${label}" maxlength="20000" placeholder="Record your observations…" ${field}>\n${esc(answer)}</textarea>`;
       }
       const score = scores && Object.hasOwn(scores, question.id) ? scores[question.id] : null;
-      const grading = scores ? `<div class="lab-report-score"><label>Score for section ${index+1}<input type="number" class="quiz-manual-score" data-question-id="${esc(question.id)}" data-max="${Number(question.points)||0}" value="${esc(['written','written_code','coding_response','image_upload','diagram_response'].includes(question.type)&&score?.manualScore===null?'':score?.manualScore ?? score?.pointsEarned ?? '')}" min="0" max="${Number(question.points)||0}" step="any"></label><span> / ${Number(question.points)||0} points</span><span class="quiz-score-save-status" data-question-id="${esc(question.id)}" role="status"></span></div>` : '';
+      const grading = scores && studentReview ? `<div class="lab-report-score lab-report-released-score" data-question-score="${esc(question.id)}">Score: <strong>${esc(score?.pointsEarned ?? 0)} / ${Number(question.points)||0}</strong></div>` : scores ? `<div class="lab-report-score"><label>Score for section ${index+1}<input type="number" class="quiz-manual-score" data-question-id="${esc(question.id)}" data-max="${Number(question.points)||0}" value="${esc(['written','written_code','coding_response','image_upload','diagram_response'].includes(question.type)&&score?.manualScore===null?'':score?.manualScore ?? score?.pointsEarned ?? '')}" min="0" max="${Number(question.points)||0}" step="any"></label><span> / ${Number(question.points)||0} points</span><span class="quiz-score-save-status" data-question-id="${esc(question.id)}" role="status"></span></div>` : '';
       return `<section class="lab-report-question" data-report-section="${esc(question.id)}">
         <div class="lab-report-question-meta"><span>Section ${index+1} · ${labels[question.type] || labels.written}</span><span>${Number(question.points) || 0} points</span></div>
         <div class="lab-report-prompt" id="${label}">${render(question.question)}</div>${control}${grading}

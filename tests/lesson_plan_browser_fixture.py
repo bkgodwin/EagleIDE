@@ -17,6 +17,7 @@ def main():
     parser.add_argument('--mock-ai', action='store_true', help='Use a local fake Ollama HTTP endpoint for AI browser checks')
     parser.add_argument('--lab', action='store_true', help='Seed isolated Eagle Lab rules and a report; mock status probes')
     parser.add_argument('--public-access', action='store_true')
+    parser.add_argument('--multi-class', action='store_true', help='Enroll the synthetic student in both teacher classes')
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(repo))
@@ -61,6 +62,12 @@ def main():
             {'id':'other-class','name':'Unrelated private class','teacher_email':'other@example.test','students':[],'settings':{}}]})
         eagle._teacher_tokens['agenda-teacher'] = teacher
         eagle._student_tokens['agenda-student'] = student
+        if args.multi_class:
+            student['class_ids'] = ['agenda-class', 'agenda-section']
+            eagle._save_users({'users': users})
+            classrooms = eagle._load_classes()
+            classrooms['classes'][1]['students'].append(student['email'])
+            eagle._save_classes(classrooms)
         eagle._admin_tokens.add('agenda-admin')
         if args.mock_ai:
             manager = {'email': 'ai-manager@example.test', 'name': 'AI Fixture Manager', 'role': 'wiki_manager', 'enabled': True}

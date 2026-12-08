@@ -147,7 +147,7 @@
     const select = $('lessonPlanTeacherClass');
     if (!select) return;
     const classes = teacherClasses();
-    const preferred = state.teacherClassId || context().currentTeacherClassId;
+    const preferred = context().currentTeacherClassId || state.teacherClassId;
     state.teacherClassId = classes.some((item) => item.id === preferred) ? preferred : (classes[0]?.id || '');
     select.textContent = '';
     classes.forEach((item) => {
@@ -903,7 +903,7 @@
       if(!await ctx.saveCurrentFile?.()) throw new Error('Save your current file before opening an agenda example.');
       const data=await fetchJson(`/api/classes/${encodeURIComponent(classId)}/lesson-plans/${week}/files/${encodeURIComponent(button.dataset.assetId)}/open`,{method:'POST',headers:authHeaders('account')});
       if(scope!==JSON.stringify(authHeaders('account')) || context().currentStudentClassId!==selectedClass || window.WikiReader?.getState?.().selectedClassId!==wikiClass) return;
-      if(ctx.USER_TOKEN) ctx.selectAgendaClass?.(classId);
+      if(ctx.USER_TOKEN) await ctx.selectAgendaClass?.(classId);
       if(window.WikiReader?.showIDE(true)===false) return;
       await ctx.openWorkspacePath?.(data.path);
     } catch(error) {alert(error.message || 'Could not open the agenda resource.');}
@@ -985,7 +985,7 @@
         $('lessonPlanEditorGrid').textContent=''; $('lessonPlanDayTabs').textContent=''; $('lessonPlanNotes').value=''; $('lessonPlanFeaturedList').textContent='';
         closePicker(); closeExternalLinkModal(); document.querySelectorAll('.agenda-resource-modal').forEach(modal=>modal.remove());
       }
-      syncTeacherClasses(); loadHomePlan();
+      const previousClass=state.teacherClassId;syncTeacherClasses();if(previousClass!==state.teacherClassId&&$('dash-lesson-plans')?.classList.contains('active'))loadTeacherPlan();loadHomePlan();
     });
     $('teacherAttachAgendaBtn').hidden=!authScope;
     document.addEventListener('click',openAgendaResource);
@@ -1009,5 +1009,5 @@
   }
 
   attach();
-  window.LessonPlans = { loadHomePlan, loadStudentPlan: loadHomePlan, loadTeacherPlan, hasUnsavedChanges:()=>!!(state.dirty || state.drafts.size) };
+  window.LessonPlans = { prepareClassChange:retainDraft, loadHomePlan, loadStudentPlan: loadHomePlan, loadTeacherPlan, hasUnsavedChanges:()=>!!(state.dirty || state.drafts.size) };
 })();

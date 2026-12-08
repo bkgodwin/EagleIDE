@@ -3392,6 +3392,31 @@ def update_account_profile():
     return jsonify(ok=True, user=_user_info_from_record(record))
 
 
+@app.post('/api/auth/active-class')
+def save_active_class():
+    actor = _require_user(request) or _require_teacher(request, allow_coteacher=True)
+    if not actor:
+        return jsonify(ok=False, error='Student or teacher login required'), 401
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != {'classId'} or not isinstance(data['classId'], str) or not 0 < len(data['classId']) <= 120:
+        return jsonify(ok=False, error='A class selection is required'), 400
+    try:
+        # Membership changes and this preference use the same lock order.
+        with _users_lock, _classes_lock:
+            users = _load_users()
+            record = next((u for u in users['users'] if u.get('email') == actor['email']), None)
+            if not record:
+                return jsonify(ok=False, error='Account not found'), 404
+            allowed = _class_dashboard_access(actor['email'], data['classId']) if actor.get('role') == 'teacher' else _user_in_class(record, data['classId'])
+            if not allowed:
+                return jsonify(ok=False, error='This class is unavailable to your account'), 403
+            record['active_class_id'] = data['classId']
+            _save_users(users)
+        return jsonify(ok=True, activeClassId=data['classId'])
+    except (OSError, ValueError):
+        return jsonify(ok=False, error='Could not remember the selected class'), 503
+
+
 EDITOR_COLOR_SCHEMES = {"auto", "eagle-dark", "eagle-light", "ocean-dark", "paper-light",
                         "accessible-dark", "accessible-light", "mono-dark", "mono-light",
                         "legacy-dark", "legacy-light", "midnight-dark", "forest-dark", "graphite-dark", "alpine-dark",
@@ -5030,6 +5055,7 @@ def get_current_class():
         return jsonify(ok=True, classData=None, classList=[])
     user_obj = _find_user(user.get("email", "")) or user
     response = _student_class_response(user_obj)
+    response['activeClassId'] = user_obj.get('active_class_id') if any(c.get('id') == user_obj.get('active_class_id') for c in response['classList']) else None
     user["class_id"] = (response.get("classData") or {}).get("id")
     user["class_ids"] = [cls.get("id") for cls in response.get("classList", []) if cls.get("id")]
     return jsonify(ok=True, **response)
@@ -5451,7 +5477,8 @@ def teacher_list_classes():
             "canManageClass": not _is_coteacher(teacher_email, c),
             "students": sorted(students, key=_student_sort_key)
         })
-    return jsonify(ok=True, classes=result)
+    preferred = users_by_email.get(teacher_email, {}).get('active_class_id')
+    return jsonify(ok=True, classes=result, activeClassId=preferred if any(c['id'] == preferred for c in result) else None)
 
 
 @app.post("/api/teacher/classes/create")
@@ -10546,6 +10573,12 @@ def _student_assignment_payload(assignment: dict, student_email: str, *, include
             "quizQuestionCount": quiz_total,
         }
     payload["studentSubmissionSummary"] = summary
+    if lab_exams.enabled(assignment) and summary:
+        # All exam scores stay private until the teacher explicitly releases an
+        # attempt. Answer review is served only by the authenticated review route.
+        released = next((a for a in lab_exams.record(assignment, student_email).get('attempts', []) if a['id'] == submission.get('examAttemptId') and a.get('scoresReleasedAt')), None)
+        for key in ('quizScore', 'totalScore', 'codeScore', 'teacherFeedback', 'aiFeedback'):
+            summary[key] = (released.get('score') if released and key in {'quizScore', 'totalScore'} else None)
     if include_submission and submission:
         code = str(submission.get("code") or "")
         stored_path = _assignment_submission_path(assignment, submission.get("submissionPath") or "")
@@ -13021,6 +13054,16 @@ def get_student_scores():
         target_class_id = assignment.get("targetClassId")
         if not target_class_id or target_class_id not in class_ids:
             continue
+        if lab_exams.enabled(assignment):
+            summary = lab_exams.student_summary(assignment, email)
+            if summary['bestScore'] is not None:
+                best = next(a for a in lab_exams.record(assignment, email).get('attempts', []) if a['id'] == summary['reviewAttemptId'])
+                student_scores.append({'assignmentId': assignment['id'], 'assignmentName': assignment.get('name', ''),
+                                       'maxScore': summary['totalPoints'], 'maxTotal': summary['totalPoints'], 'codeScore': None,
+                                       'quizScore': summary['bestScore'], 'totalScore': summary['bestScore'],
+                                       'submittedAt': best.get('submittedAt') or best.get('endedAt'),
+                                       'active': assignment_workflow.student_state(sys.modules[__name__], assignment, email)['active']})
+            continue
         submissions = assignment.get("submissions", [])
         for sub in submissions:
             if sub.get("email", "").lower() != email:
@@ -13293,7 +13336,7 @@ def _submit_quiz_locked():
         return jsonify(
             ok=True,
             message="Quiz submitted successfully",
-            quizScore=quiz_score,
+            quizScore=None if lab_exams.enabled(assignment) else quiz_score,
             submissionCount=(current_count + 1),
             remainingSubmissions=remaining,
             maxSubmissions=max_submissions,
@@ -13320,6 +13363,14 @@ def get_student_quiz_report(assignment_reference: str):
     submission = next((s for s in (assignment.get("submissions") or []) if (s.get("email") or "").lower() == student_email), None)
     if not submission:
         return jsonify(ok=False, error="No submission report found yet"), 404
+
+    if lab_exams.enabled(assignment):
+        summary = lab_exams.student_summary(assignment, student_email)
+        if not summary['reviewAvailable']:
+            return jsonify(ok=False, error='Your teacher has not released these results'), 403
+        return jsonify(ok=True, report={'assignmentId': assignment['id'], 'assignmentName': assignment.get('name'),
+                       'quizScore': summary['bestScore'], 'totalScore': summary['bestScore'], 'quizMax': summary['totalPoints'],
+                       'maxTotal': summary['totalPoints'], 'assignmentPercent': _score_percent(summary['bestScore'], summary['totalPoints']), 'skillScores': {}})
 
     assignment_max_total = _assignment_total_max_score(assignment)
     quiz_max = int(((assignment.get("quiz") or {}).get("totalPoints")) or 0)
@@ -13482,6 +13533,8 @@ def grade_written_response():
             target["pointsEarned"] = score
         current["quizScore"] = sum(r.get("pointsEarned", 0) or 0 for r in current.get("quizResponses", []))
         current["totalScore"] = (current.get("codeScore") or 0) + current["quizScore"]
+        if lab_exams.enabled(latest):
+            lab_exams.sync_grade(latest, current)
         if _save_assignment(latest):
             return jsonify(ok=True, aiScore=score)
     return jsonify(ok=False, error="Failed to save score"), 500
@@ -13689,6 +13742,17 @@ def student_class_mastery():
          if (row.get("email") or "").lower() == student_email),
         None,
     )
+    # Teacher reports include private grading work. Student mastery may include
+    # only released exam scores, even through the cached teacher report path.
+    if student_row:
+        for assignment in _list_assignments():
+            if assignment.get('targetClassId') == class_id and lab_exams.enabled(assignment):
+                score = lab_exams.student_summary(assignment, student_email)['bestScore']
+                student_row['assignmentScores'][assignment.get('name', '')] = {'totalScore': score, 'percent': _score_percent(score, _assignment_total_max_score(assignment))}
+        for tag in report.get('skillTags') or []:
+            values = [student_row['assignmentScores'].get(a['name'], {}).get('percent') for a in report.get('assignments', []) if tag in a.get('skillTags', [])]
+            values = [v for v in values if v is not None]
+            student_row['skillScores'][tag] = round(sum(values)/len(values), 2) if values else None
     skill_rows = []
     for tag in report.get("skillTags") or []:
         score = (student_row.get("skillScores") or {}).get(tag) if student_row else None

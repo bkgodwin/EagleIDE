@@ -1019,3 +1019,8 @@
     background: var(--lab-panel);
   }
 }
+
+.lab-home-report-list .lab-report-card-entry { --lab-card-size:clamp(180px,18vw,196px); flex:0 0 var(--lab-card-size); width:var(--lab-card-size); min-width:0; display:flex; flex-direction:column; gap:5px; }
+.lab-home-report-list .lab-report-card-entry>.eagle-lab-report-card { flex:none; width:100%; }
+.lab-report-menu-action { width:100%; font-size:11px; margin:0; }
+.lab-report-released-score { color:var(--lab-text); padding:12px; background:var(--lab-panel-2); }

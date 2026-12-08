@@ -112,6 +112,8 @@ try{
   await page.locator('.lab-exam-gate p').filter({hasText:'Paused'}).waitFor();
   await control(a.id,'close');
   await page.waitForFunction(()=>!LabExams.isActive());
+  await page.waitForFunction(()=>document.querySelector('#classSelector').options.length>0);
+  assert.equal(await page.evaluate(()=>EagleIDE.getContext().currentStudentClassId),'agenda-class','Class controls recover after a paused exam reload and teacher closure');
   // Ordinary coding reports retain their original draft/submission workflow.
   const jsCreate=await tc.request.post(base+'/api/assignments/create',{headers:th,data:{name:'JavaScript report',task:'Try JavaScript',classId:'agenda-class',assignmentType:'lab_report',allowSubmissionAnyTime:true,quiz:{questions:[{id:'js',type:'coding_response',question:'Print a result',codeLanguage:'javascript',starterCode:'console.log("JavaScript report works");',points:2}]}}});
   assert.equal(jsCreate.status(),200,await jsCreate.text());const jsReport=(await jsCreate.json()).assignment;

@@ -91,3 +91,5 @@ body.light-mode .lab-exam-dashboard { color-scheme:light; }
 }
 @media print { .lab-exam-dashboard { display:none!important; } }
 .diagram-exam-review { z-index:150010!important; }
+
+.exam-monitor-session-actions { flex-wrap:wrap; justify-content:flex-end; }
