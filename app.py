@@ -10769,6 +10769,8 @@ def _create_assignment_locked():
         "assignmentType": assignment_type,
         "examMode": assignment_type == "lab_report" and data.get("examMode") is True,
         "examOpen": False,
+        "examRandomizeQuestions": data.get('examRandomizeQuestions', True) is True,
+        "examRandomizeChoices": data.get('examRandomizeChoices', True) is True,
         "maxScore": max_score,
         "allowFileSubmission": False if assignment_type == "lab_report" else bool(data.get("allowFileSubmission", True)),
         "allowGroupSubmission": assignment_type != "lab_report" and data.get("allowGroupSubmission") is True,
@@ -10856,6 +10858,11 @@ def _update_assignment_locked():
         if mode != bool(assignment.get("examMode")) and (assignment.get("releasedAt") or assignment.get("submissions") or assignment.get("examStudents")):
             return jsonify(ok=False, error="Copy this report to change exam mode after release"), 409
         assignment["examMode"] = assignment.get("assignmentType") == "lab_report" and mode
+    for option in ('examRandomizeQuestions', 'examRandomizeChoices'):
+        if option in data:
+            if type(data[option]) is not bool:
+                return jsonify(ok=False, error='Randomization settings must be true or false'), 400
+            assignment[option] = data[option]
     if lab_exams.enabled(assignment) and "quiz" in data and data["quiz"] != assignment.get("quiz") and assignment.get("examStudents"):
         return jsonify(ok=False, error="Copy the exam to change questions after attempts have started"), 409
     if lab_exams.enabled(assignment) and assignment.get("examStudents") and data.get("classId", assignment.get("targetClassId")) != assignment.get("targetClassId"):
@@ -11035,6 +11042,8 @@ def _copy_assignment_to_class_locked():
         "allowMultiFileSubmission": bool(source.get("allowMultiFileSubmission", False)),
         "allowGroupSubmission": bool(source.get("allowGroupSubmission", False)),
         "examMode": lab_exams.enabled(source),
+        "examRandomizeQuestions": source.get('examRandomizeQuestions', True),
+        "examRandomizeChoices": source.get('examRandomizeChoices', True),
         "examOpen": False,
         "allowSubmissionAnyTime": bool(source.get("allowSubmissionAnyTime", False)),
         "maxFileSubmissions": source.get("maxFileSubmissions", 0),
@@ -13194,6 +13203,11 @@ def _submit_quiz_locked():
         exam_error = lab_exams.access_error(assignment, student_email, request.headers.get("X-Exam-Client", ""))
         if exam_error:
             return jsonify(ok=False, error=exam_error), 403
+        quiz = lab_exams.current(assignment, student_email)['quiz']
+        try:
+            quiz_responses = lab_exams.mapped_responses(lab_exams.current(assignment, student_email), quiz_responses)
+        except ValueError as exc:
+            return jsonify(ok=False, error=str(exc)), 400
     quiz_score = 0
     questions = {q.get("id"): q for q in quiz.get("questions", []) if q.get("type") not in {"text_box", "image", "video", "diagram"}}
     if not isinstance(quiz_responses, list) or len(quiz_responses) > len(questions):
@@ -13220,8 +13234,10 @@ def _submit_quiz_locked():
                 return jsonify(ok=False, error="Invalid procedure checklist"), 400
         elif question.get("type") == "diagram_response":
             try:
+                if lab_exams.enabled(assignment) and not answer:
+                    answer = {'version': 1, 'nodes': [], 'wires': []}
                 answer = lab_diagrams.validate(answer)
-                if not answer["nodes"] and not answer["wires"]:
+                if not lab_exams.enabled(assignment) and not answer["nodes"] and not answer["wires"]:
                     raise ValueError("Complete the diagram response before submitting")
             except ValueError as exc:
                 return jsonify(ok=False, error=str(exc)), 400
@@ -13235,8 +13251,13 @@ def _submit_quiz_locked():
             app.extensions["lab_report_response_images"].validate(assignment, student_email, clean_responses)
         except ValueError as exc:
             return jsonify(ok=False, error=str(exc)), 400
-    if lab_exams.enabled(assignment) and len(clean_responses) != len(questions):
-        return jsonify(ok=False, error="Every exam question requires a response"), 400
+    if lab_exams.enabled(assignment):
+        for identity, question in questions.items():
+            if identity in seen:
+                continue
+            kind = question.get('type')
+            answer = ([] if question.get('multiSelect') else None) if kind in {'multiple_choice', 'multiple_choice_code'} else [False]*len(question.get('steps', [])) if kind == 'procedure' else {'version': 1, 'nodes': [], 'wires': []} if kind == 'diagram_response' else ''
+            clean_responses.append({'questionId': identity, 'questionType': kind, 'answer': answer})
     quiz_responses = clean_responses
     for response in quiz_responses:
         question = questions[response["questionId"]]

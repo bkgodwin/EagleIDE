@@ -9,15 +9,18 @@ import copy
 import json
 import math
 import re
+import secrets
+import threading
 import time
 import uuid
 
-from flask import jsonify, request
+from flask import jsonify, request, Response
 
 LEASE_SECONDS = 35
 MANUAL_TYPES = {"written", "written_code", "coding_response", "image_upload", "diagram_response"}
 DISPLAY_TYPES = {"text_box", "image", "video", "diagram"}
 _catalog_cache = {}
+_pdf_export_slot = threading.BoundedSemaphore(1)
 
 
 def enabled(assignment):
@@ -31,6 +34,8 @@ def normalize_options(assignment):
                           allowMultiFileSubmission=False, allowGroupSubmission=False,
                           maxFileSubmissions=0, allowSubmissionAnyTime=True, submissionAccess='any')
         assignment['quizSettings'] = {**(assignment.get('quizSettings') or {}), 'maxSubmissions': 0}
+        assignment.setdefault('examRandomizeQuestions', True)
+        assignment.setdefault('examRandomizeChoices', True)
     return assignment
 
 
@@ -55,6 +60,65 @@ def answered(question, answer):
 
 def record(assignment, email):
     return (assignment.get("examStudents") or {}).get(email.lower(), {})
+
+
+def randomize_attempt(attempt, assignment):
+    """Keep authored display/instruction boundaries; shuffle responses within them."""
+    rng = secrets.SystemRandom()
+    questions = attempt['quiz']['questions']
+    if assignment.get('examRandomizeQuestions', True):
+        start = 0
+        for end in range(len(questions) + 1):
+            if end == len(questions) or questions[end].get('type') in DISPLAY_TYPES:
+                run = questions[start:end]; rng.shuffle(run); questions[start:end] = run
+                start = end + 1
+    orders = {}
+    if assignment.get('examRandomizeChoices', True):
+        for question in questions:
+            if question.get('type') in {'multiple_choice', 'multiple_choice_code'}:
+                order = list(range(len(question.get('options', [])))); rng.shuffle(order)
+                orders[question['id']] = order
+    attempt['choiceOrder'] = orders
+
+
+def projected_quiz(attempt, *, keys=False):
+    quiz = copy.deepcopy(attempt['quiz'])
+    for question in quiz.get('questions', []):
+        order = attempt.get('choiceOrder', {}).get(question['id'])
+        if order:
+            question['options'] = [question['options'][i] for i in order]
+            if type(question.get('correctAnswer')) is int:
+                question['correctAnswer'] = order.index(question['correctAnswer'])
+            if isinstance(question.get('correctAnswers'), list):
+                question['correctAnswers'] = sorted(order.index(i) for i in question['correctAnswers'])
+        if not keys:
+            for key in ('correctAnswer', 'correctAnswers', 'acceptedAnswers'):
+                question.pop(key, None)
+    return quiz
+
+
+def mapped_responses(attempt, responses, *, display=False):
+    if not isinstance(responses, list):
+        raise ValueError('Invalid question responses')
+    result = copy.deepcopy(responses)
+    for response in result:
+        if not isinstance(response, dict):
+            continue
+        order = attempt.get('choiceOrder', {}).get(response.get('questionId'))
+        answer = response.get('answer')
+        if not order or answer is None:
+            continue
+        def mapped(value):
+            if type(value) is not int or not 0 <= value < len(order):
+                raise ValueError('Invalid answer option')
+            return order.index(value) if display else order[value]
+        response['answer'] = [mapped(i) for i in answer] if isinstance(answer, list) else mapped(answer)
+    return result
+
+
+def pause_events(attempt):
+    non_pauses = {'Teacher approved resume', 'Student resumed with teacher approval', 'Returned for changes by teacher'}
+    return [e for e in attempt.get('events', []) if e.get('reason') not in non_pauses]
 
 
 def current(assignment, email):
@@ -269,8 +333,11 @@ def register(app, eagle):
                         now = time.time()
                         attempt = {'id': uuid.uuid4().hex, 'clientId': client, 'status': 'active', 'startedAt': now, 'heartbeatAt': now, 'activeSince': now, 'durationSeconds': 0, 'events': [], 'quiz': copy.deepcopy(source['quiz'] if source else assignment['quiz'])}
                         if source:
+                            attempt['choiceOrder'] = copy.deepcopy(source.get('choiceOrder', {}))
                             attempt['returnedFromAttemptId'] = source['id']
                             attempt['events'].append({'reason': 'Returned for changes by teacher', 'at': now})
+                        else:
+                            randomize_attempt(attempt, assignment)
                         state['attempts'].append(attempt)
                         state['retest'] = False
                         state.pop('reopenFrom', None)
@@ -291,7 +358,7 @@ def register(app, eagle):
                         if attempt['status'] == 'active' and isinstance(data.get('responses'), list) and type(data.get('revision')) is int:
                             from lab_reports import _clean_responses
                             try:
-                                responses = _clean_responses(assignment, data['responses'])
+                                responses = _clean_responses(assignment, mapped_responses(attempt, data['responses']))
                                 app.extensions['lab_report_response_images'].validate(assignment, email, responses)
                                 drafts = app.extensions['lab_report_drafts']
                                 try:
@@ -337,13 +404,13 @@ def register(app, eagle):
             raise PermissionError('Class owner access required')
         return assignment
 
-    def teacher_students(assignment, cls):
+    def teacher_students(assignment, cls, metadata=False):
         enrolled = cls.get('students', [])
         roster = list(dict.fromkeys([*enrolled, *(assignment.get('examStudents') or {})]))
         rows = []
         for email in roster:
             state = copy.deepcopy(record(assignment, email))
-            if request.args.get('summary') == '1':
+            if metadata or request.args.get('summary') == '1':
                 summaries = []
                 for attempt in state.get('attempts', []):
                     questions = [q for q in attempt['quiz']['questions'] if q.get('type') not in DISPLAY_TYPES]
@@ -355,11 +422,98 @@ def register(app, eagle):
                     summary = {key: attempt.get(key) for key in ('id', 'status', 'reason', 'startedAt', 'submittedAt', 'endedAt', 'heartbeatAt', 'elapsedSeconds', 'durationSeconds', 'score', 'gradingPending', 'gradingRevision', 'resumeAllowed', 'scoresReleasedAt', 'returnedFromAttemptId')}
                     if attempt['status'] == 'active':
                         summary['durationSeconds'] = round((attempt.get('durationSeconds') or 0) + max(0, min(time.time(), attempt['heartbeatAt'] + LEASE_SECONDS) - attempt['activeSince']), 2)
-                    summary.update(questionCount=len(questions), answeredCount=sum(progress), progress=progress, pauseCount=len([e for e in attempt.get('events', []) if e.get('reason') not in {'Teacher approved resume', 'Student resumed with teacher approval'}]))
+                    summary.update(totalPoints=attempt['quiz'].get('totalPoints', 0), questionCount=len(questions), answeredCount=sum(progress), progress=progress, pauseCount=len(pause_events(attempt)))
                     summaries.append(summary)
                 state['attempts'] = summaries
             rows.append({'email': email, 'name': (eagle._find_user(email) or {}).get('name', email), 'enrolled': email in enrolled, **state})
         return rows
+
+    def report_data(assignment, cls, students=None, options=None):
+        from lab_exam_reports import build
+        options = options or {}
+        students = students if students is not None else teacher_students(assignment, cls, True)
+        seed = options.get('presentation_seed', request.args.get('presentation_seed', ''))
+        if not isinstance(seed, str) or (seed and not re.fullmatch(r'[a-f0-9]{32}', seed)):
+            raise ValueError('Invalid presentation session')
+        roster = {s['email'] for s in students}
+        members = options.get('studentEmails')
+        selections = options.get('attemptSelection', {})
+        if members is not None and (not isinstance(members, list) or len(members)>10000 or any(not isinstance(e,str) or e not in roster for e in members)):
+            raise ValueError('Invalid student group')
+        if not isinstance(selections, dict) or len(selections)>10000 or any(e not in roster or not isinstance(a,str) or len(a)>128 for e,a in selections.items()):
+            raise ValueError('Invalid attempt selection')
+        if not isinstance(options.get('status','all'),str) or options.get('status','all') not in {'all','submitted','closed','active','paused','not_started'}:
+            raise ValueError('Invalid status filter')
+        if not isinstance(options.get('scopeLabel',''),str) or len(options.get('scopeLabel',''))>240 or not isinstance(options.get('search',''),str) or len(options.get('search',''))>254:
+            raise ValueError('Invalid student filter')
+        if 'includeHistory' in options and type(options['includeHistory']) is not bool:
+            raise ValueError('Invalid history option')
+        return build(assignment, students, cls.get('name', ''), seed, options)
+
+    def report_options():
+        options = request.get_json(silent=True) if request.method == 'POST' else dict(request.args)
+        if not isinstance(options, dict):
+            raise ValueError('Choose a student group')
+        return options
+
+    @app.post('/api/lab-exams/<assignment_id>/analytics')
+    def teacher_analytics(assignment_id):
+        try:
+            with eagle._assignment_lock:
+                assignment = teacher_assignment(assignment_id)
+                cls = eagle._find_class_by_id(assignment['targetClassId']) or {}
+                report = report_data(assignment, cls, options=report_options())
+            report.pop('rows', None)
+            return jsonify(ok=True, analytics=report)
+        except PermissionError as exc:
+            return jsonify(ok=False, error=str(exc)), 403
+        except ValueError as exc:
+            return jsonify(ok=False, error=str(exc)), 400
+        except OSError:
+            return jsonify(ok=False, error='Exam statistics are temporarily unavailable'), 503
+
+    @app.get('/api/lab-exams/<assignment_id>/pause-log')
+    def teacher_pause_log(assignment_id):
+        try:
+            with eagle._assignment_lock:
+                assignment = teacher_assignment(assignment_id)
+                attempts = record(assignment, str(request.args.get('student_email') or '').lower()).get('attempts', [])
+                events = [{'attempt': index, 'at': e.get('at'), 'reason': e.get('reason', '')} for index, a in enumerate(attempts, 1) for e in pause_events(a)]
+                return jsonify(ok=True, events=events[-2000:], total=len(events), truncated=max(0, len(events)-2000))
+        except PermissionError as exc:
+            return jsonify(ok=False, error=str(exc)), 403
+        except (OSError, ValueError):
+            return jsonify(ok=False, error='Pause log is temporarily unavailable'), 503
+
+    @app.route('/api/lab-exams/<assignment_id>/export.<format>', methods=['GET', 'POST'])
+    def teacher_export(assignment_id, format):
+        try:
+            if format not in {'csv', 'pdf'}:
+                return jsonify(ok=False, error='Choose CSV or PDF'), 400
+            with eagle._assignment_lock:
+                assignment = teacher_assignment(assignment_id)
+                cls = eagle._find_class_by_id(assignment['targetClassId']) or {}
+                report = report_data(assignment, cls, options=report_options())
+            from lab_exam_reports import csv_bytes, pdf_bytes
+            if format == 'pdf':
+                if not _pdf_export_slot.acquire(blocking=False):
+                    return jsonify(ok=False, error='Another PDF is exporting. Please retry shortly.'), 503
+                try:
+                    result = pdf_bytes(report)
+                finally:
+                    _pdf_export_slot.release()
+            else:
+                result = csv_bytes(report)
+            response = Response(result, mimetype='application/pdf' if format == 'pdf' else 'text/csv')
+            response.headers['Content-Disposition'] = f'attachment; filename="exam-{assignment_id[:12]}{"-anonymous" if report["anonymous"] else ""}.{format}"'
+            response.headers['X-Content-Type-Options'] = 'nosniff'
+            return response
+        except PermissionError as exc:
+            return jsonify(ok=False, error=str(exc)), 403
+        except ValueError as exc:
+            return jsonify(ok=False, error=str(exc)), 400
+        except OSError:
+            return jsonify(ok=False, error='Could not export exam results'), 503
 
     @app.get('/api/lab-exams/<assignment_id>/attempts/<attempt_id>')
     def teacher_attempt(assignment_id, attempt_id):
@@ -373,6 +527,10 @@ def register(app, eagle):
                 result = copy.deepcopy(attempt)
                 if attempt['status'] in {'active', 'paused'}:
                     result['responses'] = app.extensions['lab_report_drafts'].get(assignment_id, email)['responses']
+                result['quiz'] = projected_quiz(attempt, keys=True)
+                result['responses'] = mapped_responses(attempt, result.get('responses', []), display=True)
+                result.pop('choiceOrder', None)
+                result['pauseEvents'] = pause_events(attempt)
                 return jsonify(ok=True, attempt=result)
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
@@ -402,11 +560,11 @@ def register(app, eagle):
                 attempt = next((a for a in attempts if a['id'] == reference), None) if reference else max(reversed(attempts), key=lambda a: a.get('score', 0), default=None)
                 if not attempt:
                     return jsonify(ok=False, error='Your teacher has not released these results'), 403
-                quiz = copy.deepcopy(attempt['quiz'])
+                quiz = projected_quiz(attempt)
                 for question in quiz.get('questions', []):
                     for key in ('correctAnswer', 'correctAnswers', 'acceptedAnswers'):
                         question.pop(key, None)
-                responses = [{key: r.get(key) for key in ('questionId', 'questionType', 'answer', 'pointsEarned')} for r in attempt.get('responses', [])]
+                responses = [{key: r.get(key) for key in ('questionId', 'questionType', 'answer', 'pointsEarned')} for r in mapped_responses(attempt, attempt.get('responses', []), display=True)]
                 return jsonify(ok=True, quiz=quiz, name=assignment.get('name'), task=assignment.get('task'), readOnly=True, examMode=False,
                                examReview=True, savedResponses=responses, score=attempt.get('score'), totalPoints=quiz.get('totalPoints', 0), attemptId=attempt['id'],
                                attempts=[{'id': a['id'], 'score': a.get('score'), 'submittedAt': a.get('submittedAt') or a.get('endedAt')} for a in attempts])
@@ -490,7 +648,10 @@ def register(app, eagle):
                             stop_runs(member)
                     elif action in {'lock', 'close_student'}:
                         stop_runs(email)
-                return jsonify(ok=True, open=bool(assignment.get('examOpen')), questionCount=sum(q.get('type') not in DISPLAY_TYPES for q in (assignment.get('quiz') or {}).get('questions', [])), students=teacher_students(assignment, cls))
+                students = teacher_students(assignment, cls)
+                analytics = report_data(assignment, cls, students)
+                analytics.pop('rows', None)
+                return jsonify(ok=True, open=bool(assignment.get('examOpen')), questionCount=sum(q.get('type') not in DISPLAY_TYPES for q in (assignment.get('quiz') or {}).get('questions', [])), students=students, analytics=analytics)
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
         except ValueError as exc:

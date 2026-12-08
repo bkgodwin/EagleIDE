@@ -9322,7 +9322,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       });
       renderQuizQuestions();
       window.TeacherAssignments?.enhanceComposer(modal);
-      const examRules=document.createElement('p');examRules.dataset.examRules='';examRules.className='assignment-exam-rules';examRules.textContent='Manage exam availability, pauses, individual access, and retests in the Exam dashboard. Automatic deadlines, class submission windows, file options, and submission limits do not apply.';modal.querySelector('#composer-pane-rules')?.append(examRules);syncSubmissionOptions();
+      const examRules=document.createElement('div');examRules.dataset.examRules='';examRules.className='assignment-exam-rules';examRules.innerHTML=`<p>Manage exam access, pauses and retests in the Exam dashboard.</p><label><input type="checkbox" data-randomize-questions ${existingAssignment?.examRandomizeQuestions!==false?'checked':''}> Randomize question order within sections</label><label><input type="checkbox" data-randomize-choices ${existingAssignment?.examRandomizeChoices!==false?'checked':''}> Randomize multiple-choice response order</label><small>Orders are saved per attempt; instructions stay in place. Disable response shuffling for ordered choices such as “all of the above.”</small>`;modal.querySelector('#composer-pane-rules')?.append(examRules);syncSubmissionOptions();
       const enhanceLabComposer=async()=>{if(modal.querySelector('#modalAssignmentType').value!=='lab_report')return;await window.EagleFeatures?.load?.('eagleLab');if(modal.isConnected){window.LabReportEditor?.attachComposer(modal,()=>quizQuestions,existingAssignment?.id);renderQuizQuestions();}};
       modal.querySelector('#modalAssignmentType').addEventListener('change',enhanceLabComposer);
       enhanceLabComposer();
@@ -9363,6 +9363,8 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           task,
           assignmentType,
           examMode: exam,
+          examRandomizeQuestions: !!modal.querySelector('[data-randomize-questions]')?.checked,
+          examRandomizeChoices: !!modal.querySelector('[data-randomize-choices]')?.checked,
           dueAt:exam?'':dueAt,
           maxScore:assignmentType==='lab_report'?0:maxScore,
           allowFileSubmission:assignmentType==='lab_report'?false:allowFileSubmission,

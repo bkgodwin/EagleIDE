@@ -31,7 +31,7 @@
       catch {throw Error('Open the exam again or click Return to exam to enter fullscreen. Fullscreen is required when supported on Windows.');}
     }
   }
-  function releaseDisplay(){if(ownsFullscreen){ownsFullscreen=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}}
+  function releaseDisplay(force=false){if(ownsFullscreen || (force && /Win/i.test(navigator.userAgentData?.platform || navigator.platform || ''))){ownsFullscreen=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}}
   async function api(path, data, teacher=false) {
     const auth = teacher ? window.LabReportContent.headers() : headers();
     const response = await fetch(path, {method:data?'POST':'GET', headers:{...auth,'Content-Type':'application/json'}, ...(data?{body:JSON.stringify(data)}:{}), cache:'no-store', signal:AbortSignal.timeout(12000), keepalive:!!data && JSON.stringify(data).length < 60000});
@@ -76,6 +76,7 @@
     active.status='paused';active.reason={hidden:'Browser tab hidden or app switched',blur:'Browser lost focus',leave:'Student left the exam',pagehide:'Page closed or navigated',offline:'Connection lost',split_screen:'Safari window no longer fills the screen (possible split screen)',fullscreen:'Student exited fullscreen'}[reason];
     context().stopLabReportRun?.();
     draw();
+    releaseDisplay(true);
     try {await api(`/api/lab-exams/${active.assignmentId}/session`,{action:'pause',reason,clientId,...snapshot?.()});}
     catch { /* Local view stays paused; the server lease also expires. */ }
   }
@@ -115,7 +116,7 @@
     return()=>{if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
   async function restoreStudyAccess(){await context().refreshClassSelection?.();if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
-  function finished() {active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay();}
+  function finished() {const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}
   function registerSurface(root,config){
     if(!active||active.status!=='active'||config.assignmentId!==active.assignmentId||!mounted?.isConnected)throw Error('Reopen this diagram from the active exam question.');
     root.classList.add('lab-exam-surface');surfaces.set(root,config);

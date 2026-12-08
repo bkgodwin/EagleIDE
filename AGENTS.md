@@ -311,7 +311,8 @@ remain independent and do not change the active class. `active_class.test.js`
 and `active_class_exam_browser_checks.mjs` cover persistence, synchronization,
 responsive pages, unsubmit, release and read-only results with synthetic data.
 
-The independent lazy `labExamDashboard` bundle loads `lab-exam-dashboard.js`
+The independent lazy `labExamDashboard` bundle loads `lab-exam-chart.js`,
+`lab-exam-dashboard.js`
 and the shared read-only report renderer without requiring The Lab to be open.
 Assignment cards and workspace headers call `EagleFeatures.openExamDashboard`.
 Mount the teacher monitor in `.app-shell` under the real, interactive site
@@ -341,6 +342,25 @@ layout width with screen width, never keyboard-sensitive visualViewport width.
 `LabExams.ownsTarget` lets the exam's clipboard guard govern only its mounted
 report and registered diagram; ordinary IDE class clipboard restrictions still
 apply elsewhere. Do not exempt an arbitrary `.CodeMirror` or CSS class.
+`lab_exam_reports.py` owns score-only statistics and CSV / portrait vector PDF
+exports. Teacher-only POST `analytics` and POST/GET `export.csv|pdf` validate the
+exact filtered roster and selected attempt IDs; dashboard polling remains
+metadata-only. Student status filters use the latest attempt, while scores use
+the highest fully graded completed attempt by default, or a card's selected
+attempt. Ungraded selections do not count as zero. Anonymous FNV-1a aliases
+match JS/Python across filtering; never render names in presentation tooltips,
+logs or downloads. CSV/PDF default to selected attempts, optionally all history
+for only the filtered group. Bound rows/size/concurrent PDF jobs and render PDF
+pages when changing the report layout. `test_lab_exam_reports.py` checks known
+statistics/filters/aliases/CSV safety/PDF structure;
+`lab_exam_analytics_browser_checks.mjs` checks incomplete submission, fullscreen
+pause exit, pause logs, compact/manual-only grading and student arrows, filtered
+statistics/attempt selection/exports and anonymous responsive presentation.
+`lab_exams.randomize_attempt`, `projected_quiz` and `mapped_responses` retain
+canonical private MC indices with per-attempt display mappings. Returned work
+keeps its order; retests shuffle anew. Shuffle question runs only within fixed
+display/instruction boundaries. Draft/submit/pause writes and draft/review reads
+must map indices consistently; never expose answer keys or choiceOrder.
 The Infra Sim library retains `.lab-tabs`; `site-shell.css` hides them only
 while `#wifiWorkspace` is open to preserve the editor's working space.
 Infra Sim object IDs use `getRandomValues` when HTTP school origins lack
