@@ -294,6 +294,18 @@ mastery remain fully graded only. `testReleasedAt` separately authorizes detaile
 review/media; `scoresReleasedAt` alone must never unlock dedicated questions.
 Grade changes revoke both flags. Legacy report-exam releases stay compatible.
 
+`/api/exams/save` validates 1–50 owned class IDs before preparing any writes via
+the existing create/update validators (`prepare_only`). Each class gets an
+independent assignment ID, schedule card and dashboard. Editing one copy never
+silently edits another; retain the anchor class. A per-draft `examBatchId` lets
+storage-failure retries reuse already-saved copies without resetting their
+attempts or open/release controls. JSON files do not form one atomic transaction;
+partial storage failures explicitly retain the draft for retry. Archive class
+context is resolved server-side from the authoring/target class, included in its
+cache fingerprint, and stored as `archiveClasses` beside deduplicated content.
+Never trust client class names or retain archive metadata when reusing questions.
+Legacy unknown context stays unknown; GET class filters stay owner-scoped.
+
 Student makeup requests have one retained request ID/status. Owner approvals
 must match that pending ID, reject active attempts, and grant one fresh attempt
 with normal timing/accommodations/security. Never send another student's state.
@@ -342,10 +354,13 @@ CodeMirror's `labReportDark` option fixes the default dark palette without
 changing account preferences. Static reference/copy blocks and Markdown fences
 use `LabReportContent.codeBlock` with bounded highlight.js rendering, escaped
 fallback, and the same dark palette in `features/exam-questions.css`. Never parse
-question formatting inside a code fence. The exam toolbar's Autocomplete toggle
+question formatting inside a code fence. Each coding editor's Autocomplete toggle
 is a local, account-scoped preference; `lab-report-coding.js` updates its existing
 completion engine on change and disables it while paused. It must not alter
-security, timing or ordinary report autocomplete. Browser signals and clipboard guards are advisory,
+security, timing or ordinary report autocomplete. Starter reset confirms, uses
+the original selected starter rather than a saved draft, and respects account,
+pause, read-only and run state. Keep shell stdin selectors scoped to `form input`
+so an editor checkbox can never become program input. Browser signals and clipboard guards are advisory,
 with authoritative HTTP/runner checks and a 35-second heartbeat lease. See
 `docs/LAB_REPORT_EXAMS.md` for limits and operation. Tests:
 `tests/test_lab_exams.py`, `tests/lab_report_coding.test.js`, and the synthetic
@@ -1024,6 +1039,18 @@ unchanged tasks and overlapping fill-in answers. Written/coding remixes require
 different bounded original/alternate expected answers in teacher-only
 `remixAnswers`, displayed as text outside the saved question. These model claims
 still need teacher review; never execute generated code to validate them.
+Remix schemas request bounded literal `taskChanges`, applied only to task/code
+fields with unique exact before matches. Revisions retain the original task.
+Normal generation does not receive remix instructions. Each focus has explicit
+format-specific guidance; generation requests teacher-only `answerGuide`, never
+persisted inside questions. Explicit validation-feedback retries require a click.
+`exam-bulk-builder.js` uses `/api/exams/questions/ai/bulk` for 1–10 unsaved response
+proposals, independently checked for format and duplicate tasks. Accept/decline
+is per card; only acceptance enters the ordinary pool/archive path. Bulk requests
+retain teacher/class auth, dispatcher limits and no-store responses. The internal
+`exam-question-bulk` kind alone permits up to 14,000 output tokens; do not relax
+the 4,096-token cap for other features. No auto-repair calls or paid generations
+in regression tests. Invalid or truncated proposals are never accepted.
 Build/revision/remix can request thinking through the dispatcher's optional
 `thinking` flag. Admin `ai_thinking` settings centrally control default, grading,
 notebook, explain and chat; exam authoring uses the teacher's flag independently.

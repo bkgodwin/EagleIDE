@@ -152,18 +152,28 @@ def archive(eagle, assignment):
     if assignment.get('assignmentType') != 'exam' or not owner:
         return
     path = archive_path(eagle, owner)
-    fingerprint = hashlib.sha256(json.dumps(assignment['quiz']['questions'], sort_keys=True).encode()).hexdigest()
+    class_id=assignment.get('targetClassId') or assignment.get('classId') or ''
+    cls=eagle._find_class_by_id(class_id) or {}
+    class_info={'id':class_id,'name':str(cls.get('name') or assignment.get('targetClassName') or 'Unknown class')[:180]} if class_id else None
+    fingerprint = hashlib.sha256(json.dumps([assignment['quiz']['questions'],class_info], sort_keys=True).encode()).hexdigest()
     cache_key = (str(path.resolve()), fingerprint)
     if cache_key in _archived and path.exists():
         return
     entries = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     changed = False
     for q in assignment['quiz']['questions']:
-        question = {k: copy.deepcopy(v) for k, v in q.items() if k not in {'id', 'required', 'archiveId'}}
+        question = {k: copy.deepcopy(v) for k, v in q.items() if k not in {'id', 'required', 'archiveId', 'archiveClasses'}}
         key = hashlib.sha256(json.dumps(question, sort_keys=True).encode()).hexdigest()
         if key not in entries:
             entries[key] = question
             changed = True
+        if class_info:
+            classes=entries[key].setdefault('archiveClasses',[])
+            prior=next((c for c in classes if c['id']==class_id),None)
+            if prior!=class_info:
+                if prior:classes.remove(prior)
+                classes.append(class_info)
+                changed=True
     if changed:
         if len(entries) > 3000 or len(json.dumps(entries).encode('utf-8')) > 32 * 1024 * 1024:
             raise ValueError('Your question archive is full (3,000 entries / 32 MB). Existing questions are retained.')
@@ -175,6 +185,54 @@ def archive(eagle, assignment):
 
 
 def register(app, eagle):
+    @app.post('/api/exams/save')
+    def save_classes():
+        """Validate every selected class before saving independent class exams."""
+        actor=eagle._assignment_actor(request)
+        if not actor or actor.get('role')!='teacher' or actor.get('is_coteacher'):
+            return jsonify(ok=False,error='Class owner required'),403
+        data=request.get_json(silent=True)
+        if not isinstance(data,dict):return jsonify(ok=False,error='Exam settings required'),400
+        class_ids=data.get('classIds')
+        batch_id=data.get('batchId','')
+        if not isinstance(class_ids,list) or not 1<=len(class_ids)<=50 or any(not isinstance(c,str) or not c or len(c)>100 for c in class_ids) or len(set(class_ids))!=len(class_ids):
+            return jsonify(ok=False,error='Select 1–50 distinct classes'),400
+        if not isinstance(batch_id,str) or not re.fullmatch('[a-f0-9]{32}',batch_id):return jsonify(ok=False,error='A valid draft batch ID is required'),400
+        try:
+            validate(data,eagle)
+            if not isinstance(data.get('task',''),str) or len(data.get('task',''))>20000:raise ValueError('Student instructions must fit within 20,000 characters')
+        except (ValueError,TypeError) as exc:return jsonify(ok=False,error=str(exc)),400
+        with eagle._assignment_lock:
+            for class_id in class_ids:
+                cls=eagle._find_class_by_id(class_id)
+                if not cls or str(cls.get('teacher_email','')).lower()!=actor['email'].lower():return jsonify(ok=False,error='You must own every selected class'),403
+            anchor=None
+            if data.get('assignmentId'):
+                anchor=eagle._load_assignment(data['assignmentId'])
+                if not anchor or not eagle._assignment_access(actor,anchor):return jsonify(ok=False,error='Exam not found or unavailable'),404
+                if anchor.get('assignmentType') not in {'exam','lab_report'} or not anchor.get('examMode'):return jsonify(ok=False,error='Select an exam'),400
+                if anchor.get('targetClassId') not in class_ids:return jsonify(ok=False,error='Keep this exam’s current class selected. Other copies are edited separately.'),409
+            existing={a['targetClassId']:a for a in eagle._list_assignments() if a.get('examBatchId')==batch_id and a.get('createdByEmail','').lower()==actor['email'].lower()}
+            prepared=[]
+            for class_id in class_ids:
+                prior=anchor if anchor and class_id==anchor['targetClassId'] else existing.get(class_id)
+                payload={**data,'classId':class_id,'assignmentType':'exam','examMode':True}
+                if prior:
+                    payload['assignmentId']=prior['id']
+                    result=eagle._update_assignment_locked(payload,prepare_only=True)
+                else:
+                    payload.pop('assignmentId',None)
+                    result=eagle._create_assignment_locked(payload,prepare_only=True)
+                if not isinstance(result,dict):return result
+                if not prior:result['examBatchId']=batch_id
+                prepared.append(result)
+            saved=[]
+            for assignment in prepared:
+                if not eagle._save_assignment(assignment):
+                    return jsonify(ok=False,error='Could not save every class exam. Your draft is retained; retrying safely reuses any copies already saved.',saved=saved),503
+                saved.append({'id':assignment['id'],'classId':assignment['targetClassId']})
+            return jsonify(ok=True,assignments=saved)
+
     @app.route('/api/exams/questions', methods=['GET', 'POST'])
     def questions():
         actor = eagle._assignment_actor(request)
@@ -187,7 +245,7 @@ def register(app, eagle):
                 if not isinstance(data, dict) or not eagle._class_dashboard_access(actor['email'], data.get('classId')):
                     return jsonify(ok=False, error='Class access required'), 403
                 try:
-                    draft = {**data, 'assignmentType': 'exam', 'createdByEmail': actor['email'], 'examDate': '2000-01-01', 'examQuestionCount': 0, 'examTimeLimitMinutes': 0}
+                    draft = {**data, 'targetClassId':data['classId'], 'assignmentType': 'exam', 'createdByEmail': actor['email'], 'examDate': '2000-01-01', 'examQuestionCount': 0, 'examTimeLimitMinutes': 0}
                     validate(draft, eagle)
                     archive(eagle, draft)
                 except (ValueError, TypeError) as exc:
@@ -196,7 +254,10 @@ def register(app, eagle):
                     return jsonify(ok=False, error='Could not save the question archive'), 503
             path = archive_path(eagle, actor['email'])
             entries = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
-            matches = [{'archiveId': key, **value} for key, value in reversed(list(entries.items())) if query in json.dumps(value).casefold()]
-            response = jsonify(ok=True, questions=matches[:100], total=len(matches))
+            selected=str(request.args.get('classId',''))[:100]
+            classes={c['id']:c for entry in entries.values() for c in entry.get('archiveClasses',[])}
+            matches = [{'archiveId': key, **value} for key, value in reversed(list(entries.items())) if query in json.dumps(value).casefold() and
+                       (not selected or selected=='unclassified' and not value.get('archiveClasses') or selected in [c['id'] for c in value.get('archiveClasses',[])])]
+            response = jsonify(ok=True, questions=matches[:100], total=len(matches),classes=sorted(classes.values(),key=lambda c:c['name'].casefold()))
             response.headers['Cache-Control'] = 'private, no-store'
             return response

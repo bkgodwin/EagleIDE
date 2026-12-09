@@ -76,6 +76,12 @@ select one focus: Concept, Vocabulary, explain, create, synthesize, troubleshoot
 analyze, apply, compare, predict, trace, evaluate, justify, test, or optimize.
 Clicking the selected focus again clears it. Synthesize means combining ideas in
 one self-contained question, while retaining the chosen response format.
+Focus help explains how it fits the selected format. For example, explain/justify
+multiple choice selects a reason; coding still requires a program; fill-in asks
+for one objectively matchable short answer. New-generation, revision and remix
+instructions are separated. The prompt asks for all needed scenario data, explicit
+assumptions/units, checked answer keys and plausible distractors, with a concise
+teacher-only answer guide kept outside the saved student question.
 
 The **Difficulty / rigor** slider shows a concrete description at every level.
 Its selected level and full calibration are sent to the model. Difficulty means
@@ -105,10 +111,14 @@ can increase latency and billed tokens. Model/server support determines whether
 thinking can actually be disabled. The output budget grows from 1,600 tokens
 (2,200 with code) to at most 4,096 with thinking; advertised reasoning-budget
 support caps OpenRouter thinking at 1,024 tokens within that total.
+Bulk builds scale their bounded output budget with count/code, up to 14,000 tokens
+and a 32,768-token context ceiling. Only the internal exam-batch request kind
+can exceed the shared 4,096-token output ceiling; other features keep that limit.
 
 Question authoring requests only fields used by the selected format, constrains
 language/response-length values, and avoids repeating native schemas in the
-OpenRouter prompt. It sends only the latest proposal for revisions. The response
+OpenRouter prompt. Revisions send the latest proposal; remix revisions also keep
+the original task so literal edits always target the original. The response
 handler tolerates JSON fences, surrounding prose, a single-question wrapper,
 trailing commas, literal code newlines, known language names and explicit answer
 letters/text/indexes. It does not invent a missing answer, accept duplicate choices,
@@ -131,6 +141,9 @@ on the next request or closing the dialog. Responses are private/no-store; raw
 diagnostics are not saved in the exam/archive or a diagnostic log. Provider HTTP
 bodies, credentials and separate reasoning fields are never included. A previous
 valid proposal remains reviewable after a failed revision.
+**Try again using validation feedback** starts a new, explicitly requested
+generation with the previous validation reason. It does not automatically retry
+or charge for a repair request.
 
 Existing response questions have **Remix with AI**. It has one optional request
 box, uses the existing question as context, and preserves its format, weight and
@@ -142,6 +155,12 @@ must include different original and alternate expected answers, shown as
 teacher-only guidance outside the saved question. This guidance is not a proof
 of correctness; teachers still check the question and answer before accepting.
 Manual-response remixes use a 2,800-token output budget with thinking off.
+The model supplies 1–6 literal `taskChanges` (field, unique before passage, changed
+after passage) plus recomputed answer fields. The server applies these to the
+original task, checks size/format and answer differences, and returns a normal
+reviewable question. It never runs code, applies executable patches, or changes
+an exam automatically. This avoids relying on the model to recopy a whole
+question while remembering to modify its task.
 Accepting adds an alternate to its version pool. The ordinary
 12-version limit and immutable-attempt rules still apply. Diagram instruction/
 response, image instruction/response, and video upload formats are authored
@@ -149,8 +168,19 @@ manually. Written, multiple choice, coding response, fill-in, checklists and tex
 instructions support AI authoring. The selected admin provider serves both build
 and remix, including Ollama.
 
+The builder's **Build questions in bulk with AI** proposes 1–10 response questions
+from the exam topics, optional custom instructions, format, focus and rigor.
+Existing question summaries help avoid repeating tasks. One bounded generation
+returns numbered proposals; each is independently validated, with invalid or
+duplicate items disabled for acceptance. A teacher accepts or declines each card.
+Only accepted questions enter the exam draft/archive, at the teacher's default
+weight. Closing or declining never saves a proposal. Factual correctness and
+appropriate difficulty still require teacher review; automated checks do not
+prove a model's subject knowledge. Browser checks use mocked provider outputs.
+
 Implementation: `openrouter_ai.py`, `exam_question_ai.py`,
-`static/js/openrouter-admin.js`, and `static/js/exam-question-ai.js`. Regression
+`static/js/openrouter-admin.js`, `static/js/exam-question-ai.js`, and
+`static/js/exam-bulk-builder.js`. Regression
 coverage includes `tests/test_openrouter_ai.py`, `tests/test_exam_question_ai.py` and the existing AI, notebook,
 assignment, authentication and exam suites. `tests/openrouter_browser_checks.mjs`
 uses the temporary agenda fixture's explicit `--mock-ai --mock-openrouter` flags

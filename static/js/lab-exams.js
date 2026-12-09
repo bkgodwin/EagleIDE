@@ -132,16 +132,6 @@
   }
   function mount(root, getSnapshot) {
     mounted=root;snapshot=getSnapshot;root.classList.add('lab-exam-document');draw();
-    let syncCompletion;
-    if(root.querySelector('.lab-coding:not(.lab-reference-code)')){
-      const label=document.createElement('label');label.className='exam-autocomplete-toggle';
-      label.innerHTML='<input type="checkbox" data-exam-autocomplete><span>Autocomplete</span>';
-      label.title='Show code suggestions while typing. This preference is saved for your account on this device.';
-      const input=label.querySelector('input');syncCompletion=()=>{input.checked=autocompleteEnabled();};syncCompletion();
-      input.onchange=()=>setAutocompleteEnabled(input.checked);
-      root.querySelector('.lab-report-window-tools')?.prepend(label);
-      window.addEventListener('eagle-exam-autocomplete-changed',syncCompletion);
-    }
     root.querySelectorAll('[data-report-print],[data-report-nav-toggle],[data-float-minimize],[data-float-restore],.lab-report-navigation').forEach(b=>b.remove());
     root.querySelectorAll('[data-report-close] span').forEach(label=>label.textContent='Pause and exit');
     root.querySelectorAll('[data-report-submit] span').forEach(label=>label.textContent='Submit exam');
@@ -162,7 +152,7 @@
         target.append(button);
       });
     }
-    return()=>{if(syncCompletion)window.removeEventListener('eagle-exam-autocomplete-changed',syncCompletion);clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
+    return()=>{clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
   async function restoreStudyAccess(){await context().refreshClassSelection?.();if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
   function finished() {if(active?.preview){const id=active.assignmentId;fetch(`/api/exams/preview/${id}`,{method:'DELETE',headers:headers(),cache:'no-store'}).catch(()=>{});window.LabExams.onPreviewClosed?.();}clearInterval(timerInterval);window.speechSynthesis?.cancel();const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}

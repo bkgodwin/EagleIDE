@@ -5,6 +5,15 @@ assignment dashboard. Exams remain in that assignment library, with the same
 folders, copying and management tools. They use their own builder and
 `assignmentType: exam`; The Lab lists ordinary lab reports only.
 
+Use **Assign to classes** checkboxes to select one or more owned classes. Saving
+creates an independent exam for each class on the same Exam Date, with its own
+dashboard, access controls, roster, attempts, scores and review releases. Each
+dashboard names its class. Later edits affect only the copy being edited; keep
+its current class selected and optionally add new class copies. Other existing
+copies are edited separately. All selected classes are checked before writes.
+If a storage failure leaves some copies saved, retry from the retained draft;
+the retry reuses those IDs instead of creating duplicates.
+
 The builder shows exam settings, the current question pool, and a format menu or
 searchable personal question archive. Select a format before opening its editor.
 The editor includes a live student preview, point weight, and the relevant
@@ -33,6 +42,14 @@ offer **Remix with AI** for supported formats. Proposals require teacher review
 and acceptance; they use the administrator-selected OpenRouter or Ollama provider.
 See [AI providers and exam questions](AI_PROVIDERS.md).
 
+**Build questions in bulk with AI** uses the exam topics, optional custom
+instructions, format, focus and difficulty slider to propose 1–10 questions.
+Review the numbered cards and teacher-only answer guidance, then accept or
+decline each proposal. Acceptance adds that question at the exam's default point
+value to the draft and archive. Invalid or duplicate batch items cannot be
+accepted. Generation and decline alone never save questions. Study materials
+are excluded from AI requests.
+
 Saved questions automatically enter the private archive, including question
 versions, even before the exam itself is saved. Reusing a question makes an
 independent copy. An author's media can be reused across classes they currently
@@ -41,6 +58,13 @@ retains questions after an exam is deleted. Limits are 200 pool items per exam,
 12 versions per response question, 2 MB of authored question data per exam, and
 3,000 archive entries / 32 MB per teacher. Archive capacity rejects new entries
 without discarding existing questions.
+
+Archive cards show **Made for** class labels and can be filtered by class.
+The **Question authoring class** selects the active context among the checked
+classes while building. Saved class copies also associate their questions with
+their target classes. Identical content remains one archive item with those
+class labels. Older entries without recorded context appear under **Class not
+recorded**; the system does not guess their original class.
 
 **Questions per attempt** counts response questions, including starred mandatory
 questions. Zero means all response questions. For 30 response questions, a count
@@ -115,11 +139,15 @@ The server verifies the exact authored source and selected version before
 admission, including queued runs. Runs retain the existing isolated sandbox,
 resource limits, shared execution admission and lack of personal file access.
 
-Exams with a coding response show an **Autocomplete** checkbox in the exam
-toolbar. Students can turn IDE suggestions off or on without pausing the exam
+Each coding response shows an **Autocomplete** checkbox next to its editor.
+Students can turn IDE suggestions off or on without pausing the exam
 or changing its security controls. It defaults on and remembers the choice for
 that account on that browser/device. Ordinary coding reports keep their normal
 autocomplete behavior. Teachers can test the toggle in exam previews too.
+When a question provides starter code, **Reset code** asks for confirmation
+before replacing that answer with its original selected starter. Cancel keeps
+the draft intact. Reset is disabled while paused, read-only or running code;
+it cannot reset a timer, attempt or other answers.
 
 Read aloud uses the operating system's Web Speech synthesis API from a speaker
 button beside each question and answer option. It is supported by current Safari

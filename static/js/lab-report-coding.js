@@ -12,10 +12,13 @@
       const reference=!!field.dataset.referenceQuestion;
       const context=()=>root.EagleIDE?.getContext?.()||{}, original=JSON.stringify(root.LabReportContent.headers(true));
       let cm,completion,ownRun=false,waiting=false,closed=false,text='',frame=0,stream;
-      const output=box.querySelector('pre'),stdin=box.querySelector('input'),run=box.querySelector('[data-code-run]'),stop=box.querySelector('[data-code-stop]');
+      const output=box.querySelector('pre'),stdin=box.querySelector('form input'),run=box.querySelector('[data-code-run]'),stop=box.querySelector('[data-code-stop]');
+      const toggle=box.querySelector('[data-exam-autocomplete]'),toggleLabel=box.querySelector('[data-code-completion-control]'),reset=box.querySelector('[data-code-reset]'),starter=reset?.dataset?.codeStarter||'';
       const current=()=>!closed&&original===JSON.stringify(root.LabReportContent.headers(true));
-      function controls(){const c=context(),blocked=field.disabled||root.LabExams?.isPaused();cm?.setOption('readOnly',!!blocked||reference);completion?.setEnabled(!blocked&&(!root.LabExams?.isActive()||root.LabExams.autocompleteEnabled()));run.disabled=blocked||!!c.isProgramRunning;stop.disabled=!ownRun;stdin.disabled=blocked||!ownRun||!waiting;box.querySelector('[data-code-send]').disabled=stdin.disabled;}
+      function controls(){const c=context(),blocked=!current()||field.disabled||root.LabExams?.isPaused(),exam=!!root.LabExams?.isActive(),enabled=!exam||root.LabExams.autocompleteEnabled();cm?.setOption('readOnly',!!blocked||reference);completion?.setEnabled(!blocked&&enabled);if(toggle){toggle.checked=enabled;toggle.disabled=!!blocked;}if(toggleLabel)toggleLabel.hidden=!exam;if(reset)reset.disabled=!!blocked||!!c.isProgramRunning;run.disabled=blocked||!!c.isProgramRunning;stop.disabled=!ownRun;stdin.disabled=blocked||!ownRun||!waiting;box.querySelector('[data-code-send]').disabled=stdin.disabled;}
       function changed(){if(!current())return;field.value=cm?cm.getValue():field.value;field.dispatchEvent(new Event('input',{bubbles:true}));}
+      if(toggle)toggle.onchange=()=>{if(current()&&!field.disabled&&!root.LabExams?.isPaused())root.LabExams?.setAutocompleteEnabled(toggle.checked);else controls();};
+      if(reset)reset.onclick=()=>{if(!current()||field.disabled||root.LabExams?.isPaused()||context().isProgramRunning||!root.confirm('Reset this answer to the original starter code? Your current code will be replaced.'))return;if(!current()||field.disabled||root.LabExams?.isPaused()||context().isProgramRunning)return;if(cm){cm.setValue(starter);cm.focus();}else{field.value=starter;changed();field.focus();}};
       if(root.CodeMirror){
         cm=root.CodeMirror.fromTextArea(field,{mode:box.dataset.language,theme:'eagle',labReportDark:true,lineNumbers:true,indentUnit:4,tabSize:4,indentWithTabs:true,readOnly:field.disabled,dragDrop:false,viewportMargin:20,electricChars:false,extraKeys:{Tab:editor=>editor.replaceSelection('\t'),Enter:editor=>root.EagleEditorBehavior?.enter(editor),'Ctrl-Enter':()=>run.click(),'Cmd-Enter':()=>run.click()}});
         root.EagleEditorAppearance?.apply(cm);
