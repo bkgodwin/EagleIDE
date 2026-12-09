@@ -79,7 +79,7 @@ def main():
                 def close(self):pass
             model_names=('default','grading','notebook','explain','chat','questions')
             models=[{'id':'fixture/'+name,'name':'Fixture '+name,'context_length':65536,
-                     'supported_parameters':['structured_outputs','response_format'],
+                     'supported_parameters':['structured_outputs','response_format','reasoning'],
                      'architecture':{'output_modalities':['text']},'pricing':{'prompt':'0.000001','completion':'0.000002'}} for name in model_names]
             original_get,original_post=eagle.requests.get,eagle.requests.post
             def router_get(url,**kwargs):
@@ -91,9 +91,10 @@ def main():
             def router_post(url,**kwargs):
                 if not url.startswith(openrouter_ai.BASE):return original_post(url,**kwargs)
                 body=kwargs['json'];prompt=body['messages'][-1]['content'];text='OpenRouter browser fixture response.'
-                if 'classroom exam author' in prompt:
+                if 'Author ONE concise' in prompt:
                     context=json.loads(prompt.split('\n',1)[1]);kind=context['format']
                     if context.get('revisionFeedback')=='simulate provider failure':return RouterResponse({'error':{'message':'Private provider body'}},402)
+                    if context.get('revisionFeedback')=='simulate invalid question':return RouterResponse({'choices':[{'message':{'content':'<img src=x onerror="window.rawExecuted=true"> Synthetic invalid final output'},'finish_reason':'stop'}]})
                     text=json.dumps({'question':'Revised: What is the result?' if context.get('revisionFeedback') else 'Alternate: What is the result?' if context.get('sourceQuestion') else 'What is the result?',
                         'points':5,'options':['42','24'],'correctAnswer':0,'correctAnswers':[], 'multiSelect':False,
                         'acceptedAnswers':['42'],'steps':['Check the result.'],

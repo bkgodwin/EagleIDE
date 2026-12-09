@@ -6651,6 +6651,7 @@ def call_ollama_generate(
     request_metadata: Optional[Dict[str, Any]] = None,
     wait_for_capacity: bool = False,
     feature: str = "default",
+    thinking: Optional[bool] = None,
 ) -> Dict[str, Any]:
     prompt = str(prompt or "")
     if not prompt:
@@ -6689,6 +6690,9 @@ def call_ollama_generate(
         payload["format"] = "json"
     if temperature is not None:
         payload["options"]["temperature"] = max(0.0, min(2.0, float(temperature)))
+    if thinking is not None:
+        if type(thinking) is not bool:return {"ok":False,"status":400,"error":"Thinking must be enabled or disabled"}
+        payload['think']=thinking
     if num_ctx is not None:
         payload["options"]["num_ctx"] = _bounded_int(num_ctx, 8192, 2048, 65536)
     request_bytes = len(json.dumps(payload, allow_nan=False).encode("utf-8")) if max_request_bytes is not None else 0
@@ -6711,6 +6715,7 @@ def call_ollama_generate(
             request_bytes = len(json.dumps(payload, allow_nan=False).encode("utf-8"))
     credential_fingerprint = openrouter_ai.fingerprint(cfg) if provider == 'openrouter' else ''
     unwrap_json_result = False
+    thinking_note = ''
     if provider == 'openrouter':
         url = openrouter_ai.BASE + '/chat/completions'
         options = payload['options']
@@ -6718,6 +6723,9 @@ def call_ollama_generate(
         payload = {'model':model,'messages':messages,'max_tokens':options['num_predict'],'stream':False,
                    'provider':{'allow_fallbacks':False}}
         if temperature is not None:payload['temperature']=options['temperature']
+        if thinking is not None:
+            reasoning,thinking_note=openrouter_ai.reasoning_for(model,thinking)
+            if reasoning is not None:payload['reasoning']=reasoning
         if response_schema is not None or json_response:
             effective_schema = response_schema
             if response_schema is not None and response_schema.get('type') == 'array':
@@ -6726,13 +6734,12 @@ def call_ollama_generate(
                 effective_schema = {'type':'object','properties':{'result':response_schema},'required':['result'],'additionalProperties':False}
                 unwrap_json_result = True
             instruction = 'Return only valid JSON. '
-            if effective_schema is not None:instruction += 'Match this JSON schema exactly: '+json.dumps(effective_schema,ensure_ascii=False)
+            supported = (openrouter_ai.model_metadata(model) or {}).get('supported_parameters',[])
+            if effective_schema is not None:
+                instruction += 'Match the supplied response schema.' if feature=='exam_questions' and 'structured_outputs' in supported else 'Match this JSON schema exactly: '+json.dumps(effective_schema,ensure_ascii=False,separators=(',',':'))
             messages.insert(0,{'role':'system','content':instruction})
             # Text-only models receive the schema in the prompt and remain
             # subject to the feature's validators. Prefer native schema output.
-            with openrouter_ai._catalog_lock:
-                catalogs = list(openrouter_ai._catalogs.values())
-            supported = next((m.get('supported_parameters',[]) for _, models in catalogs for m in models if m['id']==model), [])
             if 'structured_outputs' in supported and response_schema is not None:
                 payload['response_format']={'type':'json_schema','json_schema':{'name':'eagleide_response','strict':True,'schema':effective_schema}}
                 payload['provider']['require_parameters']=True
@@ -6816,6 +6823,7 @@ def call_ollama_generate(
     if num_ctx is not None or max_input_tokens is not None:
         result["input_tokens"] = input_tokens
         result["context_tokens"] = payload.get("options", {}).get("num_ctx", num_ctx)
+    if thinking_note:result['thinking_note']=thinking_note
     return result
 
 
