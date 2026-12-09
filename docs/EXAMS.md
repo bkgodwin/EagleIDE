@@ -12,6 +12,11 @@ response controls. Multiple-choice answer rows let you select correct answers
 directly. Written responses offer short or long response areas. Existing report
 formats, image/video instructions, coding responses and diagrams remain available.
 
+The selected question editor also offers **Build with AI**, and response cards
+offer **Remix with AI** for supported formats. Proposals require teacher review
+and acceptance; they use the administrator-selected OpenRouter or Ollama provider.
+See [AI providers and exam questions](AI_PROVIDERS.md).
+
 Saved questions automatically enter the private archive, including question
 versions, even before the exam itself is saved. Reusing a question makes an
 independent copy. An author's media can be reused across classes they currently

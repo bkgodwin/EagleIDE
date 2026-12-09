@@ -4169,7 +4169,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         if (!response.ok || !result?.ok) throw new Error(result?.error || 'AI test failed.');
         if (status) {
           status.className = 'success';
-          status.textContent = result.message || 'Ollama and the selected model are ready.';
+          status.textContent = result.message || 'The selected AI provider and model are ready.';
         }
       } catch (error) {
         if (status) {
@@ -7904,6 +7904,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     function startExplainCooldown(seconds){
       const btn = document.getElementById('aiExplainBtn');
       const cd = document.getElementById('aiCooldown');
+      if(!(Number(seconds)>0)){explainCooldownUntil=0;clearInterval(explainTimer);explainTimer=null;cd.textContent='';btn.disabled=false;return;}
       const now = Math.floor(Date.now()/1000);
       explainCooldownUntil = now + Math.max(1, seconds|0);
       btn.disabled = true;
@@ -7998,6 +7999,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     function startAssistantCooldown(seconds) {
       const badge = document.getElementById('assistantCooldown');
       const sendBtn = document.getElementById('assistantSend');
+      if(!(Number(seconds)>0)){assistantCooldownUntil=0;clearInterval(assistantTimer);assistantTimer=null;badge.textContent='';sendBtn.disabled=false;return;}
       assistantCooldownUntil = Math.floor(Date.now() / 1000) + Math.max(1, seconds | 0);
       sendBtn.disabled = true;
       if (assistantTimer) clearInterval(assistantTimer);
@@ -10483,7 +10485,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         const queue = result.queue || {};
         const jobs = result.jobs || [];
         summary.textContent = queue.pausedForSeconds
-          ? `Ollama cooldown: ${queue.pausedForSeconds}s · ${queue.running || 0} running · ${queue.queued || 0} waiting`
+          ? `AI provider cooldown: ${queue.pausedForSeconds}s · ${queue.running || 0} running · ${queue.queued || 0} waiting`
           : `${queue.running || 0} running of ${queue.capacity || 0} slots · ${queue.queued || 0} waiting across all AI features`;
         list.innerHTML = jobs.length ? jobs.map(job => `
           <article class="assignment-ai-queue-item">

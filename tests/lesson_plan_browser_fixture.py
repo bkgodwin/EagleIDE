@@ -15,6 +15,7 @@ from cryptography.fernet import Fernet
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mock-ai', action='store_true', help='Use a local fake Ollama HTTP endpoint for AI browser checks')
+    parser.add_argument('--mock-openrouter', action='store_true', help='Stub OpenRouter transport with synthetic models/proposals; never send external AI requests')
     parser.add_argument('--lab', action='store_true', help='Seed isolated Eagle Lab rules and a report; mock status probes')
     parser.add_argument('--public-access', action='store_true')
     parser.add_argument('--multi-class', action='store_true', help='Enroll the synthetic student in both teacher classes')
@@ -69,6 +70,38 @@ def main():
             classrooms['classes'][1]['students'].append(student['email'])
             eagle._save_classes(classrooms)
         eagle._admin_tokens.add('agenda-admin')
+        if args.mock_openrouter:
+            import openrouter_ai
+            class RouterResponse:
+                headers={}
+                def __init__(self,data,status=200):self.data=data;self.status_code=status
+                def iter_content(self,chunk_size=16384):yield json.dumps(self.data).encode()
+                def close(self):pass
+            model_names=('default','grading','notebook','explain','chat','questions')
+            models=[{'id':'fixture/'+name,'name':'Fixture '+name,'context_length':65536,
+                     'supported_parameters':['structured_outputs','response_format'],
+                     'architecture':{'output_modalities':['text']},'pricing':{'prompt':'0.000001','completion':'0.000002'}} for name in model_names]
+            original_get,original_post=eagle.requests.get,eagle.requests.post
+            def router_get(url,**kwargs):
+                if url.startswith(openrouter_ai.BASE):
+                    if not kwargs.get('headers',{}).get('Authorization','').startswith('Bearer fixture-'):
+                        return RouterResponse({'error':{'message':'Synthetic invalid key'}},401)
+                    return RouterResponse({'data':models} if url.endswith('/models/user') else {'data':{'is_free_tier':False}})
+                return original_get(url,**kwargs)
+            def router_post(url,**kwargs):
+                if not url.startswith(openrouter_ai.BASE):return original_post(url,**kwargs)
+                body=kwargs['json'];prompt=body['messages'][-1]['content'];text='OpenRouter browser fixture response.'
+                if 'classroom exam author' in prompt:
+                    context=json.loads(prompt.split('\n',1)[1]);kind=context['format']
+                    if context.get('revisionFeedback')=='simulate provider failure':return RouterResponse({'error':{'message':'Private provider body'}},402)
+                    text=json.dumps({'question':'Revised: What is the result?' if context.get('revisionFeedback') else 'Alternate: What is the result?' if context.get('sourceQuestion') else 'What is the result?',
+                        'points':5,'options':['42','24'],'correctAnswer':0,'correctAnswers':[], 'multiSelect':False,
+                        'acceptedAnswers':['42'],'steps':['Check the result.'],
+                        'codeSnippet':'print(6 * 7)' if context.get('includeCode') and kind!='coding_response' else '',
+                        'starterCode':'print(6 * 7)' if context.get('includeCode') and kind=='coding_response' else '',
+                        'codeLanguage':'python','responseLength':'long'})
+                return RouterResponse({'choices':[{'message':{'content':text},'finish_reason':'stop'}]})
+            eagle.requests.get,eagle.requests.post=router_get,router_post
         if args.mock_ai:
             manager = {'email': 'ai-manager@example.test', 'name': 'AI Fixture Manager', 'role': 'wiki_manager', 'enabled': True}
             coteacher = {**student, 'email': 'ai-coteacher@example.test', 'name': 'AI Fixture CoTeacher'}
