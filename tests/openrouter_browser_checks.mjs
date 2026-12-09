@@ -29,7 +29,7 @@ try{
   await admin.setViewportSize({width:640,height:1000});assert.equal(await settings.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1),true);await shot(admin,'openrouter-settings-narrow');
   const {page:teacher,context:tc}=await account('teacher');currentPage=teacher;
   await teacher.evaluate(()=>EagleIDE.getContext().openLessonPlanDashboard());await teacher.locator('#teacherDashboardModal [data-view=dash-assignments]').click();await teacher.locator('#newExamBtn').click();
-  const builder=teacher.locator('.exam-builder');await builder.locator('[data-format=multiple_choice]').click();
+  const builder=teacher.locator('.exam-builder');await builder.locator('[data-name]').fill('Subject question studio');await builder.locator('[data-topics]').fill('Python foundations');await builder.locator('[data-format=multiple_choice]').click();
   const editor=teacher.locator('.exam-question-editor');await editor.locator('[name=points]').fill('17');await editor.locator('[data-build-with-ai]').click();
   const ai=teacher.locator('.exam-ai-dialog');await ai.locator('[data-ai-description]').fill('A Python code tracing question.');await ai.locator('[data-ai-code]').check();await ai.locator('[data-ai-focus=analyze]').click();await ai.locator('[data-ai-rigor]').fill('7');
   await ai.locator('[data-ai-rigor]').fill('1');await ai.locator('[data-ai-rigor-guide]').filter({hasText:'no inference'}).waitFor();await ai.locator('[data-ai-rigor]').fill('10');await ai.locator('[data-ai-rigor-guide]').filter({hasText:'failure cases'}).waitFor();await ai.locator('[data-ai-rigor]').fill('7');

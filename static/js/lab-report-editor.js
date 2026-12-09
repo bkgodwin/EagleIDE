@@ -163,7 +163,7 @@
     refresh();
   }
 
-  function open({questions, onChange, counter, index=-1, classId='', assignmentId='', exam=false}) {
+  function open({questions, onChange, counter, index=-1, classId='', assignmentId='', exam=false, examContext={}}) {
     const existing = questions[index] || {type:'written', question:'', points:10, steps:[], acceptedAnswers:[]};
     const images = new Map();
     let nextImage = 1;
@@ -226,7 +226,7 @@
       }
       if(window.ExamQuestionAI?.supported(type.value)){
         const ai=document.createElement('button');ai.type='button';ai.className='btn secondary';ai.dataset.buildWithAi='';ai.textContent='Build with AI';modal.querySelector('.workspace-modal-header').append(ai);
-        ai.onclick=()=>window.ExamQuestionAI.open({type:type.value,classId,onAccept:proposal=>{
+        ai.onclick=()=>window.ExamQuestionAI.open({...examContext,examDefaultPoints:Number(points.value),type:type.value,classId,onAccept:proposal=>{
           if(!modal.isConnected)return;
           question.value=proposal.question;
           form.elements.codeLanguage.value=proposal.codeLanguage||'python';form.elements.referenceLanguage.value=proposal.codeLanguage||'python';

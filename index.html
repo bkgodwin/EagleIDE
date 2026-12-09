@@ -1055,6 +1055,7 @@
                 <div class="student-assignment-tabs" role="tablist" aria-label="Assignments">
                   <button type="button" class="btn secondary active" role="tab" aria-selected="true" aria-controls="studentAssignmentList" data-student-assignment-tab="current">Current assignments</button>
                   <button type="button" class="btn secondary" role="tab" aria-selected="false" aria-controls="studentAssignmentList" data-student-assignment-tab="past">Past assignments</button>
+                  <button type="button" class="btn secondary" role="tab" aria-selected="false" aria-controls="studentAssignmentList" data-student-assignment-tab="exams">Exams</button>
                 </div>
                 <div id="studentAssignmentList" role="tabpanel" aria-label="Current assignments"></div>
               </div>
@@ -1437,6 +1438,7 @@
           <button class="teacher-dash-navbtn" data-view="student-dash-past">
             <span class="navbtn-icon">📚</span><span>Past Assignments</span>
           </button>
+          <button class="teacher-dash-navbtn" data-view="student-dash-exams"><span class="navbtn-icon">▤</span><span>Exams</span></button>
           <button class="teacher-dash-navbtn" data-view="student-dash-account">
             <span class="navbtn-icon">🔐</span><span>Account</span>
           </button>
@@ -1493,6 +1495,7 @@
             <div id="studentPastAssignmentsPane" class="student-past-assignments"></div>
           </div>
         </div>
+        <div class="teacher-dash-view" id="student-dash-exams"><div class="teacher-dash-view-hdr"><div><h2 class="teacher-dash-view-title">Exams</h2><p class="student-classes-subtitle">Scores, study materials, and makeup or retest requests. Your teacher controls test review.</p></div><button class="btn secondary" type="button" id="studentExamsRefresh">Refresh</button></div><div class="teacher-dash-scroll"><div id="studentExamsPane"></div></div></div>
         <div class="teacher-dash-view" id="student-dash-account">
           <div class="teacher-dash-view-hdr">
             <div>
@@ -2216,7 +2219,7 @@
           <section class="admin-settings-pane" data-admin-settings-pane="ai">
             <div class="admin-settings-pane-heading"><span class="admin-management-kicker">AI integrations</span><h4>AI Features</h4><p>Connect OpenRouter and choose a model for each application, or retain the local Ollama service.</p></div>
             <label class="admin-setting-toggle"><input type="checkbox" id="aiEnabledModal"><span><strong>Enable general AI features</strong><small>Controls explanations, assistance, challenge grading, and mastery feedback.</small></span></label>
-            <label class="admin-setting-toggle"><input type="checkbox" id="aiNotebookFeedbackEnabledModal"><span><strong>Enable notebook prompt AI feedback</strong><small>Generates code feedback and topic notes for notebook practice, even when general or class AI is disabled. Requires the selected AI provider to be available.</small></span></label>
+            <fieldset class="ai-thinking-settings"><legend>AI thinking · extra reasoning</legend><p>Applies to Ollama and OpenRouter where supported. Teachers control exam-question thinking in the exam builder.</p><label class="admin-setting-toggle"><input type="checkbox" data-ai-thinking-feature="default"><span>Other AI features / default</span></label><label class="admin-setting-toggle"><input type="checkbox" data-ai-thinking-feature="grading"><span>Assignment grading and rubric generation</span></label><label class="admin-setting-toggle"><input type="checkbox" data-ai-thinking-feature="notebook"><span>Notebook feedback</span></label><label class="admin-setting-toggle"><input type="checkbox" data-ai-thinking-feature="explain"><span>Code explanations</span></label><label class="admin-setting-toggle"><input type="checkbox" data-ai-thinking-feature="chat"><span>AI assistant</span></label></fieldset><label class="admin-setting-toggle"><input type="checkbox" id="aiNotebookFeedbackEnabledModal"><span><strong>Enable notebook prompt AI feedback</strong><small>Generates code feedback and topic notes for notebook practice, even when general or class AI is disabled. Requires the selected AI provider to be available.</small></span></label>
             <section id="openRouterSettings" class="openrouter-settings" aria-label="OpenRouter connection">
               <header><div><h4>OpenRouter</h4><p data-router-connection></p></div><label>AI provider<select data-router-provider><option value="ollama">Local Ollama</option><option value="openrouter">OpenRouter</option></select></label></header>
               <label>OpenRouter API key<input type="password" data-router-key autocomplete="off" spellcheck="false" maxlength="512" placeholder="Paste a key to connect or replace the saved key"></label>
@@ -2422,6 +2425,7 @@
   <script src="/static/js/active-class.js"></script>
 <script src="/static/js/app-core.js?v=20261206-electrical-refinement"></script>
   <script src="/static/js/lab-exams.js"></script>
+  <script src="/static/js/exam-ui.js"></script>
   <script src="/static/js/exam-builder.js"></script>
   <script src="/static/js/openrouter-admin.js"></script>
   <script src="/static/js/exam-question-ai.js"></script>

@@ -16,8 +16,23 @@ MAX_VERSIONS = 12
 _archived = {}
 
 
+def authoring_settings(data):
+    name, topics = data.get('name', ''), data.get('examTopics', '')
+    if not isinstance(name, str) or not name.strip() or len(name) > 180:
+        raise ValueError('Enter an exam name before creating questions')
+    if not isinstance(topics, str) or not topics.strip() or len(topics) > 4000:
+        raise ValueError('Enter exam topics (up to 4,000 characters) before creating questions')
+    points = data.get('examDefaultPoints', 1)
+    if type(points) is not int or not 1 <= points <= 10000:
+        raise ValueError('Default points must be a whole number from 1 to 10,000')
+    materials = data.get('examStudyMaterials', [])
+    if not isinstance(materials, list) or len(materials) > 500 or any(not isinstance(item, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,100}', item) for item in materials):
+        raise ValueError('Select at most 500 wiki study pages or folders')
+
+
 def validate(data, eagle):
     """Validate the complete authored pool, including every private variant."""
+    authoring_settings(data)
     if not isinstance(data.get('quiz'), dict):
         raise ValueError('An exam needs a question pool')
     questions = data['quiz'].get('questions', [])

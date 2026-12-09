@@ -153,6 +153,16 @@ paid API request. These checks do not certify a live account's model quality or
 provider availability.
 
 API references:
+
+Admin AI settings also contain separate **thinking** switches for grading/rubrics,
+notebook feedback, explanations, chat and other/default features. They default
+off and apply in the shared dispatcher for either provider. Exam question AI
+keeps its teacher-controlled thinking switch. The model must support the requested
+control; mandatory-reasoning models may use their lowest supported effort when
+off. Separate reasoning traces are never returned to students or teachers. The
+exam name and required topics constrain any subject's questions; the teacher's
+default point value is applied on the server. Study page selections are excluded
+from AI context.
 [key details](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key),
 [filtered models](https://openrouter.ai/docs/api/api-reference/models/list-models-filtered-by-user-provider-preferences-privacy-settings-and-guardrails),
 [structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs),

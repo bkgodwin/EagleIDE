@@ -97,7 +97,7 @@ test('admin settings save independent notebook and general AI choices', async ()
   for (const notebookEnabled of [false,true]) {
     let handler,saved;
     const fields=new Map();
-    const document={getElementById(id){if (!fields.has(id)) fields.set(id,{value:'30',checked:false,addEventListener(type,fn){handler=fn;}});return fields.get(id);}};
+    const document={querySelectorAll(){return [{dataset:{aiThinkingFeature:'grading'},checked:true}];},getElementById(id){if (!fields.has(id)) fields.set(id,{value:'30',checked:false,addEventListener(type,fn){handler=fn;}});return fields.get(id);}};
     document.getElementById('aiEnabledModal').checked=!notebookEnabled;
     document.getElementById('aiNotebookFeedbackEnabledModal').checked=notebookEnabled;
     const context={document,ADMIN_TOKEN:'admin',currentConfig:{},collectPythonModuleAccess(){return {};},
@@ -105,6 +105,7 @@ test('admin settings save independent notebook and general AI choices', async ()
     vm.runInNewContext(core.slice(start,end),context);
     await handler();
     assert.equal(saved.ai_notebook_feedback_enabled,notebookEnabled);assert.equal(saved.ai_explainer_enabled,!notebookEnabled);
+    assert.equal(saved.ai_thinking.grading,true);
     assert.equal(fields.get('adminSettingsStatus').textContent,'Settings saved.');
   }
 });

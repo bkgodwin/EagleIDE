@@ -103,6 +103,9 @@ def register(app, eagle, base_dir):
 
     def report_access(assignment_id):
         assignment = eagle._load_assignment(assignment_id)
+        if not assignment:
+            import exam_preview
+            assignment = exam_preview.resolve(eagle, assignment_id)
         if not assignment or assignment.get("assignmentType") not in {"lab_report", "exam"}:
             return None, None, None, (jsonify(ok=False, error="Lab report not found"), 404)
         teacher = eagle._require_teacher(request, allow_coteacher=True)
@@ -126,6 +129,10 @@ def register(app, eagle, base_dir):
             preview = request.args.get("preview") == "1"
             if preview and teacher:
                 account = "teacher:" + teacher["email"].strip().lower()
+                if '_previewAttempt' in assignment:
+                    import exam_preview
+                    if exam_preview.check(assignment, request.headers.get('X-Exam-Client', ''))['status'] != 'active':
+                        return jsonify(ok=False, error='Resume the preview before uploading'), 403
             elif student and not preview:
                 account = student["email"]
                 reason = eagle.assignment_workflow.submission_error(eagle, assignment, student)

@@ -16,6 +16,17 @@
   let listenersAttached = false;
   let masteryPollTimer = null;
   let pastAssignments = [];
+  let examSequence = 0;
+
+  async function renderExamsPane() {
+    const pane=document.getElementById('studentExamsPane'),token=ctx().USER_TOKEN,classId=getClassId(),sequence=++examSequence;
+    if(!pane)return;
+    if(!token||!classId){pane.textContent='Select a class to view exams.';return;}
+    pane.textContent='Loading exams…';
+    const current=()=>sequence===examSequence&&token===ctx().USER_TOKEN&&classId===getClassId();
+    try{const response=await fetch('/api/assignments',{headers:{'X-User-Token':token},cache:'no-store',signal:AbortSignal.timeout(15000)});const data=await response.json();if(!current())return;if(!response.ok||!data.ok)throw Error(data.error||'Could not load exams.');const exams=data.assignments.filter(a=>a.examMode&&a.targetClassId===classId).sort((a,b)=>String(b.examDate||'').localeCompare(String(a.examDate||'')));pane.innerHTML=exams.length?exams.map(window.ExamUI.card).join(''):'No exams for this class.';}
+    catch(e){if(current())pane.textContent=e.message;}
+  }
 
   function ctx() {
     return window.EagleIDE?.getContext?.() || {};
@@ -378,6 +389,7 @@
     document.getElementById('studentDashboardBtn')?.addEventListener('click', openDashboard);
     document.getElementById('studentDashCloseBtn')?.addEventListener('click', closeDashboard);
     document.getElementById('studentDashMobileCloseBtn')?.addEventListener('click', closeDashboard);
+    document.getElementById('studentExamsRefresh')?.addEventListener('click', renderExamsPane);
     document.getElementById('studentPasswordForm')?.addEventListener('submit', changePassword);
     document.querySelectorAll('#studentDashboardModal .teacher-dash-navbtn').forEach(button => {
       button.addEventListener('click', () => {
@@ -388,6 +400,7 @@
         if (viewId === 'student-dash-classes') renderClassesPane();
         if (viewId === 'student-dash-mastery') renderMasteryPane().catch(() => {});
         if (viewId === 'student-dash-past') renderPastAssignmentsPane().catch(() => {});
+        if (viewId === 'student-dash-exams') renderExamsPane();
       });
     });
     document.getElementById('joinClassCodeInput')?.addEventListener('keydown', event => {
@@ -405,6 +418,7 @@
     const show = isStudent();
     if (btn) btn.style.display = show ? '' : 'none';
     if (!show) {
+      examSequence++;document.getElementById('studentExamsPane')?.replaceChildren();
       closeDashboard();
       stopMasteryPolling();
       return;
@@ -412,6 +426,7 @@
     startMasteryPolling();
     renderClassesPane();
     checkAchievements({ silent: true }).catch(() => {});
+    if(document.getElementById('student-dash-exams')?.classList.contains('active'))renderExamsPane();
   }
 
   window.StudentDashboard = {
@@ -419,6 +434,7 @@
     close: closeDashboard,
     refreshMastery: renderMasteryPane,
     refreshClasses: renderClassesPane,
+    refreshExams: () => {if(document.getElementById('student-dash-exams')?.classList.contains('active'))renderExamsPane();},
     checkAchievements,
     onAuthChanged,
     onClassChanged() {
@@ -426,6 +442,7 @@
       renderClassesPane();
       renderMasteryPane().catch(() => {});
       renderPastAssignmentsPane().catch(() => {});
+      renderExamsPane();
     },
   };
 

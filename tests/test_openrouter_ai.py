@@ -51,7 +51,7 @@ class OpenRouterTests(unittest.TestCase):
     def completion(self,text='Provider reply'):
         return Response({'choices':[{'message':{'content':text},'finish_reason':'stop'}]})
     def proposal(self,**data):
-        return self.client.post('/api/exams/questions/ai',headers=self.teacher_headers,json={'classId':self.class_one,'type':'multiple_choice','description':'A Python tracing question','includeCode':True,'rigor':5,'focus':'analyze',**data})
+        return self.client.post('/api/exams/questions/ai',headers=self.teacher_headers,json={'name':'Subject exam','examTopics':'Python','classId':self.class_one,'type':'multiple_choice','description':'A Python tracing question','includeCode':True,'rigor':5,'focus':'analyze',**data})
     def question(self):
         return {'question':'What is printed?','points':5,'options':['42','24'],'correctAnswer':0,'correctAnswers':[],
                 'multiSelect':False,'codeSnippet':'print(6*7)','starterCode':'','codeLanguage':'python','responseLength':'long',

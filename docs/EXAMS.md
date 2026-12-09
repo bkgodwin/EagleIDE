@@ -12,6 +12,17 @@ response controls. Multiple-choice answer rows let you select correct answers
 directly. Written responses offer short or long response areas. Existing report
 formats, image/video instructions, coding responses and diagrams remain available.
 
+Enter an **Exam name** and **Exam topics** before adding questions manually,
+reusing the archive or asking AI. Topics can be broad ("Python") or specific
+("Python encapsulation"), with multiple topics on separate lines or comma-separated.
+AI proposals and revisions receive this subject scope. **Default question points**
+starts at 1 and supplies new question weights; AI never recommends a weight.
+Existing questions and remixes retain the teacher's chosen weights.
+
+**Study materials** lists published wiki pages and folders. Select pages or a
+folder covering its pages. Students expand **What to study** on their agenda and
+Exams cards. This reference list is never sent to the question AI.
+
 The selected question editor also offers **Build with AI**, and response cards
 offer **Remix with AI** for supported formats. Proposals require teacher review
 and acceptance; they use the administrator-selected OpenRouter or Ollama provider.
@@ -39,10 +50,15 @@ neighboring instruction item. Retests draw again; random draws may overlap.
 Point values weight the selected attempt. Students see a percentage rounded to
 one decimal and a ten-point letter grade: A at 90, B at 80, C at 70, D at 60,
 otherwise F. Different draws may have different raw totals. Highest-score
-selection compares percentages. Manual questions show **In progress** until
+selection compares percentages. Submitted attempts show a provisional percentage
+marked **Pending teacher grading** until manual questions are graded. Final scores
+appear on the schedule, the IDE assignments **Exams** tab and the student dashboard
+**Exams** menu. Manual questions are graded
 graded in the **Exam dashboard**, which retains every immutable attempt and
 its selected versions. Fully graded percentage summaries appear immediately;
-teachers still explicitly release detailed, read-only answer reviews. Those
+**Release graded scores** and **Release test for review** are separate teacher
+controls. Scores alone never reveal questions or answers. **Hide test review**
+revokes review access. Grade edits require another release. Those
 reviews contain only the student's own questions and responses, without keys or
 raw earned-point breakdowns.
 
@@ -54,6 +70,24 @@ access in the Exam dashboard, or grants individual access. A completed attempt
 requires an explicit retest or return-for-changes before another attempt is
 available. Opening/closing access and grading refresh agenda cards through the
 existing authorized classroom socket event.
+
+Students can **Request makeup / retest** even before their first attempt. The
+request appears on that student's card in the teacher Exam dashboard, with pending
+requests first. When the student is signed in and ready, approve the request to
+grant one fresh attempt, even while class access is closed. Normal randomization,
+time limits, accommodations and security apply. Declining grants no extra access.
+Repeated or stale approval clicks cannot grant additional attempts.
+
+**Preview / test exam** is available in the builder (including unsaved changes)
+and the Exam dashboard. It selects random questions, versions and choices and uses
+the student's exam interface, isolated code runner, timer, clipboard restrictions,
+focus pauses and device/fullscreen checks. A security event shows a preview alert
+with **Resume preview / test security** and **End preview**. Submit to see the
+provisional or final auto-score, for rehearsal or class discussion. Previews never
+create student submissions or affect grades. Previews are private to the current
+teacher/tab, replace that teacher's earlier preview, expire after 12 hours and
+are lost on a server restart. Close or end a preview to return to its builder or
+dashboard. Browser restrictions retain the limitations described below.
 
 Set **Time limit** in whole minutes, up to 480; zero is untimed. The server records
 an absolute deadline when the student starts. Pauses, page suspension, reloads

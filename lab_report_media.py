@@ -97,6 +97,9 @@ def register(app, eagle, *, base_dir: Path):
         path = owner_dir(email) / (image_id + '.jpg') if email else None
         if not path or not path.is_file():
             assignment = eagle._load_assignment(str(request.args.get('assignment_id') or ''))
+            if not assignment:
+                import exam_preview
+                assignment = exam_preview.resolve(eagle, str(request.args.get('assignment_id') or ''))
             if not assignment or assignment.get('assignmentType') not in {'lab_report', 'exam'}:
                 return jsonify(ok=False, error='Image not found'), 404
             class_id = assignment.get('targetClassId')

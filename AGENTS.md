@@ -283,6 +283,38 @@ Exam dashboard; legacy grading routes reject new exams. Students see fully grade
 percentage/letter summaries immediately; detailed answer review still requires
 explicit release. Compare highest attempts by percent, never raw points.
 
+Dedicated exam authoring requires `name` and `examTopics` before manual, archive
+or AI question creation. `examDefaultPoints` starts at 1; model output cannot
+choose weights. Only name/topics/weight enter AI authoring context, never
+`examStudyMaterials`. Those bounded public wiki page/folder IDs are resolved on
+disclosure through `exam-ui.js`. The same score/study/makeup cards appear in the
+agenda, IDE assignments Exams tab, and student dashboard Exams menu. Dedicated
+`latestScore` includes provisional credit with a pending label; `bestScore` and
+mastery remain fully graded only. `testReleasedAt` separately authorizes detailed
+review/media; `scoresReleasedAt` alone must never unlock dedicated questions.
+Grade changes revoke both flags. Legacy report-exam releases stay compatible.
+
+Student makeup requests have one retained request ID/status. Owner approvals
+must match that pending ID, reject active attempts, and grant one fresh attempt
+with normal timing/accommodations/security. Never send another student's state.
+The API guard recognizes promoted student tokens in either user/teacher headers
+and permits auth health/logout so connection recovery stays possible in an exam.
+
+`exam_preview.py` keeps at most 32 isolated, teacher-owned rehearsals (one per
+teacher; 12-hour expiry), selected immutable quizzes and bounded responses in
+memory. Previews accept unsaved builder pools or saved exam IDs and never save
+assignments, student attempts, archive entries or grades. HTTP/Socket.IO authority
+rechecks current teacher/class, tab, status, lease, absolute deadline and exact
+selected reference code. They use the regular renderer, restricted runner,
+security gate and clipboard/focus/fullscreen controls, with self-resume and exit
+only for preview sessions. Cleanup removes only generated preview response images.
+The admission catalog caches per-file signatures and pending identities, never
+questions/answers; changed files invalidate immediately without reparsing every
+other assignment on each heartbeat. `tests/test_exam_workflows.py` covers these
+boundaries; `exam_builder_browser_checks.mjs` exercises authoring, both preview
+launches, security resume, study links, makeup approval, independent review and
+student scores with synthetic data.
+
 `examTimeLimitMinutes` sets an absolute server `deadlineAt` on start. Expiry closes
 the last saved work, stops runs and rejects late writes, including after focus
 pauses/disconnection. Roster accommodations add private `examTimeMultiplier` and
@@ -981,7 +1013,9 @@ generated code, and treat descriptions/source/proposals as untrusted data.
 Use per-format schemas and selected-level cognitive-demand guidance (1–10);
 focus controls never change the question format. Remix retains source difficulty.
 Build/revision/remix can request thinking through the dispatcher's optional
-`thinking` flag. Other integrations keep their existing model defaults. Honor
+`thinking` flag. Admin `ai_thinking` settings centrally control default, grading,
+notebook, explain and chat; exam authoring uses the teacher's flag independently.
+Validate the feature map as booleans. Honor
 OpenRouter advertised reasoning support/mandatory effort and Ollama `think`;
 never return separate reasoning traces. `tests/test_exam_question_ai.py` covers
 format recovery, all focus/rigor selections, thinking, auth and diagnostic bounds.
