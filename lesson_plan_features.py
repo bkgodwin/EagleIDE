@@ -306,6 +306,13 @@ def register(
                 summary.update(eagle.assignment_workflow.student_state(eagle, assignment, student['email']))
                 if summary.get('accommodationNote') == 'Make-up / retest deadline':
                     summary['accommodationNote'] = 'Deadline adjusted by your teacher'
+            import lab_exams, exam_builder
+            if lab_exams.enabled(assignment):
+                summary.update(assignmentType='exam', examDate=assignment.get('examDate', ''), examMode=True)
+                if student:
+                    summary['exam'] = {**lab_exams.student_summary(assignment, student['email']), **exam_builder.timing(eagle, assignment, student['email'])}
+                else:
+                    summary['exam'] = {'open': bool(assignment.get('examOpen')), 'timeLimitSeconds': assignment.get('examTimeLimitMinutes', 0)*60}
             result[summary['id']] = summary
         return result
 
@@ -323,7 +330,10 @@ def register(
         source_class = plan_source_class(cls)
         source_class_id = str(source_class.get("id") or "")
         plan = store.get_plan(source_class_id, selected)
-        if plan is None and include_empty:
+        if student and selected > normalize_week_start():
+            # Upcoming exams expose schedule metadata, never future lesson text.
+            plan = empty_plan(selected)
+        if plan is None and (include_empty or student or include_source):
             plan = empty_plan(selected)
         if through is None:
             nav = store.navigation(source_class_id, selected)
@@ -347,6 +357,7 @@ def register(
                 ),
             }
         assignments = agenda_assignments(source_class if include_source else cls, student, include_source)
+        exam_assignments = agenda_assignments(cls, student, include_source) if source_class_id != str(cls['id']) else assignments
         hydrated = hydrate_plan(plan, source_class_id, assignments, cls['id']) if plan else None
         if hydrated and public and not hydrated.get('notes_public', False):
             hydrated.pop('notes_markdown', None)
@@ -355,7 +366,7 @@ def register(
             zone_info = ZoneInfo(zone)
         except (KeyError, ValueError):
             zone, zone_info = 'UTC', ZoneInfo('UTC')
-        if hydrated and student:
+        if hydrated and (student or include_source):
             by_date = {}
             for item in assignments.values():
                 if item['dueAt']:
@@ -363,13 +374,15 @@ def register(
                     by_date.setdefault(due_date, []).append({**item, 'due_date': due_date})
             for day in hydrated['days'].values():
                 day['due_assignments'] = by_date.get(day['date'], [])
+                day['exams'] = [item for item in exam_assignments.values() if item.get('assignmentType') == 'exam' and item.get('examDate') == day['date']]
+            hydrated['weekend_exams'] = [item for item in exam_assignments.values() if item.get('assignmentType') == 'exam' and item.get('examDate') in [(date.fromisoformat(selected) + timedelta(days=offset)).isoformat() for offset in (5, 6)]]
             hydrated['weekend_due_assignments'] = [item for offset in (5, 6)
                 for item in by_date.get((date.fromisoformat(selected) + timedelta(days=offset)).isoformat(), [])]
         payload = {
             "ok": True,
             "class": class_summary(cls),
             "plan": hydrated,
-            "assignment_choices": list(assignments.values()) if include_source else [],
+            "assignment_choices": [a for a in assignments.values() if a.get('assignmentType') != 'exam'] if include_source else [],
             "asset_class_id": str(cls['id']),
             "time_zone": zone,
             "selected_week": selected,
@@ -631,9 +644,13 @@ def register(
         try:
             current = normalize_week_start()
             selected = normalize_week_start(request.args.get("week"))
-            if selected > current:
+            import lab_exams
+            exam_weeks = [normalize_week_start(a['examDate']) for a in eagle._list_assignments()
+                          if a.get('targetClassId') == class_id and lab_exams.enabled(a) and a.get('examDate') and (a.get('releasedAt') or a.get('active'))] if eagle else []
+            horizon = max([current, *exam_weeks])
+            if selected > horizon:
                 return error("Future lesson plans are not available", 404)
-            return jsonify(**response_payload(cls, selected, include_empty=True, through=current, student=fresh))
+            return jsonify(**response_payload(cls, selected, include_empty=True, through=horizon, student=fresh))
         except LessonPlanDataError as exc:
             return error(str(exc))
 

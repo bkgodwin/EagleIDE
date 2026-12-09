@@ -6,7 +6,7 @@
   if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);
   else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
   const clientId = [...bytes].map(value=>value.toString(16).padStart(2,'0')).join(''); // tab marker, never an authentication credential
-  let active = null, gate = null, checking = false, mounted = null, snapshot = null, identity = '', lastPoll = 0, ownsFullscreen = false, viewportTimer;
+  let active = null, gate = null, checking = false, mounted = null, snapshot = null, identity = '', lastPoll = 0, ownsFullscreen = false, viewportTimer, timerInterval, serverOffset=0;
   const surfaces = new Map();
   const studentToken = () => context().currentTeacher?.is_coteacher ? context().TEACHER_TOKEN : context().USER_TOKEN;
   const student = () => !!studentToken() && (!context().TEACHER_TOKEN || context().currentTeacher?.is_coteacher);
@@ -68,10 +68,12 @@
     catch(error){if(token===studentToken()){active=previous;draw();if(!active)releaseDisplay();}throw error;}
     if(token!==studentToken())return false;
     active={assignmentId:assignment.id,name:assignment.name,...result.attempt};
+    serverOffset=result.serverNow*1000-Date.now();
     draw();checkDisplay();return active.status==='active';
   }
   async function pause(reason) {
     if(!active || active.status!=='active')return;
+    window.speechSynthesis?.cancel();
     for(const [root,config] of surfaces)if(root.isConnected)config.beforePause?.();
     active.status='paused';active.reason={hidden:'Browser tab hidden or app switched',blur:'Browser lost focus',leave:'Student left the exam',pagehide:'Page closed or navigated',offline:'Connection lost',split_screen:'Safari window no longer fills the screen (possible split screen)',fullscreen:'Student exited fullscreen'}[reason];
     context().stopLabReportRun?.();
@@ -88,6 +90,7 @@
         const result=await api(`/api/lab-exams/${active.assignmentId}/session`,{action:'heartbeat',clientId});
         if(token!==studentToken())return;
         active={...active,...result.attempt};
+        if(!['active','paused'].includes(active.status)){const previous=active;finished();const state=window.EagleLab?.getState();if(state?.report?.assignmentId===previous.assignmentId){state.report.cancel();state.report=null;}restoreStudyAccess();return;}
       } else {
         const result=await api('/api/lab-exams/session');
         if(token!==studentToken())return;
@@ -113,10 +116,28 @@
     mounted=root;snapshot=getSnapshot;root.classList.add('lab-exam-document');draw();
     root.querySelectorAll('[data-report-print],[data-report-nav-toggle],[data-float-minimize],[data-float-restore],.lab-report-navigation').forEach(b=>b.remove());
     root.querySelectorAll('[data-report-close] span').forEach(label=>label.textContent='Pause and exit');
-    return()=>{if(mounted===root){mounted=null;snapshot=null;draw();}};
+    root.querySelectorAll('[data-report-submit] span').forEach(label=>label.textContent='Submit exam');
+    root.querySelectorAll('.lab-report-question-meta>span:first-child').forEach(label=>label.textContent=label.textContent.replace(/^Section /,'Question '));
+    if(active?.deadlineAt){
+      const timer=document.createElement('div');timer.className='exam-timer';timer.setAttribute('role','timer');timer.setAttribute('aria-label','Time remaining');
+      root.querySelector('.lab-report-page').prepend(timer);
+      const tick=()=>{if(!active||!root.isConnected)return;const left=Math.max(0,Math.ceil(active.deadlineAt-(Date.now()+serverOffset)/1000));timer.textContent=`Time remaining · ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}${active.timeMultiplier>1?' · time ×'+active.timeMultiplier:''}`;timer.classList.toggle('is-low',left<=60);if(left===0){root.querySelectorAll('[data-report-question],[data-code-run],[data-code-send]').forEach(el=>el.disabled=true);poll();}};
+      clearInterval(timerInterval);timerInterval=setInterval(tick,1000);tick();
+    }
+    if(active?.readAloud){
+      if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){const note=document.createElement('p');note.textContent='Read aloud is unavailable in this browser. Ask your teacher for assistance.';root.querySelector('.lab-report-page').prepend(note);}
+      else root.querySelectorAll('.lab-report-prompt,.lab-report-options label>span').forEach(target=>{
+        const button=document.createElement('button');button.type='button';button.className='exam-speak';button.title='Read aloud';button.setAttribute('aria-label','Read '+(target.matches('.lab-report-prompt')?'question':'answer option')+' aloud');
+        button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5 6 9H3v6h3l5 4zM15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/></svg>';
+        const text=target.textContent;
+        button.onclick=event=>{event.preventDefault();event.stopPropagation();if(active?.status!=='active')return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=document.documentElement.lang||'en-US';const voices=speechSynthesis.getVoices();utterance.voice=voices.find(v=>v.localService&&v.lang.startsWith(utterance.lang.split('-')[0]))||null;utterance.onerror=e=>{if(!['interrupted','canceled'].includes(e.error)){button.title='Read aloud unavailable. Check device speech settings.';button.setAttribute('aria-label',button.title);}};speechSynthesis.speak(utterance);};
+        target.append(button);
+      });
+    }
+    return()=>{clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
   async function restoreStudyAccess(){await context().refreshClassSelection?.();if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
-  function finished() {const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}
+  function finished() {clearInterval(timerInterval);window.speechSynthesis?.cancel();const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}
   function registerSurface(root,config){
     if(!active||active.status!=='active'||config.assignmentId!==active.assignmentId||!mounted?.isConnected)throw Error('Reopen this diagram from the active exam question.');
     root.classList.add('lab-exam-surface');surfaces.set(root,config);

@@ -1,4 +1,11 @@
-# Lab reports and exams
+# Legacy lab reports and exam security
+
+New exams use the dedicated **Create new exam** builder and class agenda. See
+[Exams](EXAMS.md) for authoring, pools/versions, timed attempts, accommodations
+and normalized grades. The report-exam composer described below is retained
+for historical context; its creation checkbox is hidden in the current UI.
+Existing report exams can be assigned a date and moved into the dedicated type
+from the assignment dashboard without losing attempts. The Lab excludes exams.
 
 In the assignment composer, choose **Lab report**. **Coding response** sections
 have a description, Python or JavaScript, optional starter code, and a point

@@ -14,7 +14,7 @@ function setup(platform='iPad',touchPoints=platform==='iPad'?5:0) {
   const screen={width:820,height:1180,orientation:{angle:0,type:'portrait-primary'}};
   vm.runInNewContext(fs.readFileSync(require.resolve('../static/js/lab-exams.js'),'utf8'),{
     window,document,screen,navigator:{platform,userAgent:platform,maxTouchPoints:touchPoints},Uint8Array,Map,Math,Date,AbortSignal,
-    setInterval(){},setTimeout(fn){timers.set(++clock,fn);return clock;},clearTimeout(id){timers.delete(id);},
+    clearInterval(){},setInterval(){},setTimeout(fn){timers.set(++clock,fn);return clock;},clearTimeout(id){timers.delete(id);},
     fetch:async(path,options)=>{const data=options.body&&JSON.parse(options.body);requests.push({path,data});return{ok:true,json:async()=>({ok:true,attempt:{status:'active'}})};}
   });
   timers.clear(); // The account-restoration poll is outside these interaction tests.

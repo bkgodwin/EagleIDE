@@ -47,7 +47,15 @@ def accommodation(value, *, strict=False):
         days = 0
     if strict and not isinstance(value.get("noDueDate", False), bool):
         raise ValueError("No due date must be enabled or disabled")
-    return {"extendedWeekdays": days, "noDueDate": bool(value.get("noDueDate", False))}
+    multiplier = value.get('examTimeMultiplier', 1)
+    if type(multiplier) not in {int, float} or not math.isfinite(multiplier) or not 1 <= multiplier <= 5:
+        if strict:
+            raise ValueError('Exam time multiplier must be between 1 and 5')
+        multiplier = 1
+    if strict and type(value.get('examReadAloud', False)) is not bool:
+        raise ValueError('Read aloud must be enabled or disabled')
+    return {"extendedWeekdays": days, "noDueDate": bool(value.get("noDueDate", False)),
+            'examTimeMultiplier': multiplier, 'examReadAloud': value.get('examReadAloud') is True}
 
 
 def window_settings(value, *, strict=False):
@@ -798,6 +806,8 @@ def override_score(eagle):
             return jsonify(ok=False, error="Assignment not found"), 404
         if not eagle._assignment_access(actor, assignment):
             return jsonify(ok=False, error="Assignment access denied"), 403
+        if assignment.get('assignmentType') == 'exam':
+            return jsonify(ok=False, error='Grade the selected attempt in the Exam dashboard'), 409
         question = next((q for q in (assignment.get("quiz") or {}).get("questions", []) if q.get("id") == data.get("questionId")), None)
         sub = next((s for s in assignment.get("submissions", []) if s.get("email", "").lower() == email), None)
         response = next((r for r in (sub or {}).get("quizResponses", []) if r.get("questionId") == data.get("questionId")), None)

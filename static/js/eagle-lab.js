@@ -243,7 +243,7 @@
       if(reportResult.status==='rejected')throw reportResult.reason;
       const result=reportResult.value;
       const list=Array.isArray(result.assignments) ? result.assignments : [];
-      state.assignments=list.filter(item=>item.assignmentType==='lab_report' && (!state.classId || item.targetClassId===state.classId));
+      state.assignments=list.filter(item=>item.assignmentType==='lab_report' && !item.examMode && (!state.classId || item.targetClassId===state.classId));
       state.reportFolders=folderResult.status==='fulfilled'?folderResult.value:null;
     } catch(error) { if(!current())return;state.assignments=[];state.reportFolders=null;state.reportsError=error.message; }
     renderReports();
@@ -586,7 +586,7 @@
     });
   }
   async function openReportById(assignmentId, assignmentHint=null, options={}){
-    if(!state.workspace&&$('eagleLabReportWorkspace')&&!document.body.classList.contains('eagle-lab-mode'))await show();
+    if(!assignmentHint?.examMode&&!state.workspace&&$('eagleLabReportWorkspace')&&!document.body.classList.contains('eagle-lab-mode'))await show();
     const reportSession=sessionKey();
     const openingWorkspace=state.workspace,openingClass=state.classId;
     const openingTabGeneration=state.tabGeneration;
@@ -631,11 +631,11 @@
       overlay.className='lab-report-overlay'+(fullPage?' lab-report-fullscreen':'')+(embedded?' lab-report-embedded':'');
       overlay.innerHTML=`${fullPage&&!embedded?reportNavigation(assignmentId):''}
         <section class="lab-report-window ${fullPage?'lab-report-document':'has-report-drag'}" role="${fullPage?'region':'dialog'}" tabindex="0" aria-label="${esc(assignment.name)}">
-          <header><div><span class="lab-report-eyebrow">LAB REPORT · ${quizData.examReview?'RELEASED EXAM RESULTS':quizData.examMode?'EXAM MODE':teacherPreview?'TEACHER PRACTICE':'AUTOSAVE'}</span><h2>${esc(assignment.name)}</h2><span class="lab-report-save-state" role="status">${esc(readOnly?quizData.readOnlyReason||(quizData.examReview?quizData.score+' / '+quizData.totalPoints+' points':'Submitted report'):draft.updated_at?'Draft restored':'Ready')}</span></div>
+          <header><div><span class="lab-report-eyebrow">${assignment.examMode?'EXAM':'LAB REPORT'} · ${quizData.examReview?'RELEASED EXAM RESULTS':quizData.examMode?'EXAM MODE':teacherPreview?'TEACHER PRACTICE':'AUTOSAVE'}</span><h2>${esc(assignment.name)}</h2><span class="lab-report-save-state" role="status">${esc(readOnly?quizData.readOnlyReason||(quizData.examReview&&quizData.percent!=null?quizData.percent.toFixed(1)+'% · '+quizData.letterGrade:quizData.examReview?quizData.score+' / '+quizData.totalPoints+' points':'Submitted report'):draft.updated_at?'Draft restored':'Ready')}</span></div>
           <div class="lab-report-window-tools">${fullPage&&!embedded?'<button class="btn secondary lab-report-nav-toggle" data-report-nav-toggle type="button" aria-label="Toggle report sidebar" aria-controls="labReportNavigation">☰ <span>Reports</span></button>':''}${fullPage?reportButtons(fullPage,teacherPreview,readOnly):'<button class="btn secondary" data-report-close type="button" aria-label="Close report">✕</button>'}${fullPage?'':'<button class="btn secondary lab-report-minimize" data-float-minimize type="button" aria-label="Minimize report" title="Minimize report" aria-expanded="true"><span aria-hidden="true">▤</span></button>'}</div></header>
           ${teacherPreview&&assignment.examMode?'<button class="btn run" type="button" data-exam-dashboard>Exam dashboard · access and attempts</button>':''}${fullPage?'<p class="lab-report-top-status" data-report-status-top aria-hidden="true"></p>':''}
           <div class="lab-report-progress"><span data-report-progress-text></span><progress max="100" value="0" aria-label="Report completion"></progress></div>
-          <div class="lab-report-page">${fullPage?'':'<p class="lab-report-hint">Drag to move. On touch screens, use two fingers to scroll.</p>'}<div class="lab-report-description">${prose(assignment.task||'')}</div>${content.sections(questions,{answers,readOnly,scores:quizData.examReview?Object.fromEntries(quizData.savedResponses.map(r=>[r.questionId,r])):null,studentReview:!!quizData.examReview})}</div>
+          <div class="lab-report-page">${fullPage?'':'<p class="lab-report-hint">Drag to move. On touch screens, use two fingers to scroll.</p>'}<div class="lab-report-description">${prose(assignment.task||'')}</div>${content.sections(questions,{answers,readOnly,scores:quizData.examReview&&quizData.percent==null?Object.fromEntries(quizData.savedResponses.map(r=>[r.questionId,r])):null,studentReview:!!quizData.examReview})}</div>
           <div class="lab-report-actions"><p data-report-status role="status"></p><span data-copy-status role="status" aria-live="polite"></span>${reportButtons(fullPage,teacherPreview,readOnly)}</div>
           ${fullPage?'':`<button type="button" class="lab-report-resize" data-float-resize aria-label="Resize report with arrow keys" title="Drag or use arrow keys to resize">◢</button><button type="button" class="lab-report-restore" data-float-restore aria-label="Restore ${esc(assignment.name)}" title="Restore report"><span aria-hidden="true">▤</span></button>`}
         </section>`;
@@ -786,7 +786,7 @@
     }catch(error){alert(error.message||'Could not open the lab report.');}finally{state.reportOpening=false;}
   }
 
-  async function refreshAfterExam(){await window.EagleLabAccess?.refresh?.(null,true);await loadLab();}
+  async function refreshAfterExam(){await window.EagleLabAccess?.refresh?.(null,true);await window.WikiReader?.showHome?.();await window.LessonPlans?.loadHomePlan?.();}
   function applyConfig(config={}){window.EagleLabAccess?.refresh?.(config);}
   async function refreshAvailability(){let config=context().currentConfig;if(!config&&window.EagleIDE?.configReady){await window.EagleIDE.configReady;config=context().currentConfig;}applyConfig(config||{});}
   function attach(){

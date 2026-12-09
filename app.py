@@ -57,6 +57,7 @@ from lesson_plan_features import register as register_lesson_plan_features
 from eagle_lab_features import register as register_eagle_lab_features
 from lab_reports import register as register_lab_reports, MAX_DRAFT_BYTES as MAX_LAB_REPORT_RESPONSE_BYTES
 import lab_exams
+import exam_builder
 import lab_diagrams
 from network_features import register as register_network_features
 from sandbox_containment import landlock_status
@@ -8698,7 +8699,7 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
             active_exam = lab_exams.active_for(sys.modules[__name__], email) if role == "student" else None
             report = _load_assignment(str((report_run or {}).get("assignmentId") or "")) if isinstance(report_run, dict) else None
             if report_run is not None:
-                if not report or report.get("assignmentType") != "lab_report":
+                if not report or report.get("assignmentType") not in {"lab_report", "exam"}:
                     return None, "Lab report not found"
                 if role == "student" and (not _user_in_class(_find_user(email) or {}, report.get("targetClassId")) or not (report.get("releasedAt") or report.get("active"))):
                     return None, "Lab report is not assigned to your class"
@@ -8708,7 +8709,10 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
                     error = lab_exams.access_error(report, email, report_run.get("clientId", ""))
                     if error:
                         return None, error
-                question = next((q for q in (report.get("quiz") or {}).get("questions", []) if q.get("id") == report_run.get("questionId") and q.get("type") in {"coding_response", "diagram_response"}), None)
+                run_quiz = lab_exams.current(report, email)['quiz'] if lab_exams.enabled(report) and role == 'student' else report.get('quiz') or {}
+                question = next((q for q in run_quiz.get('questions', []) if q.get('id') == report_run.get('questionId') and (q.get('type') in {'coding_response', 'diagram_response'} or q.get('shellEnabled'))), None)
+                if question and question.get('type') not in {'coding_response', 'diagram_response'} and str(payload.get('code') or '') != question.get('codeSnippet', ''):
+                    return None, 'Reference code cannot be changed'
                 report_language = "python" if (question or {}).get("type") == "diagram_response" else (question or {}).get("codeLanguage", "python")
                 if not question or payload.get("groupProject") is not None or file_path or str(payload.get("language") or "python") != report_language:
                     return None, "Invalid lab report coding run"
@@ -9995,7 +9999,7 @@ def _assignment_external_grading_error(assignment: dict) -> str:
 def _normalize_assignment_schema(assignment: dict) -> dict:
     normalized = dict(assignment or {})
     assignment_type = str(normalized.get("assignmentType") or "standard").strip().lower()
-    normalized["assignmentType"] = assignment_type if assignment_type in {"standard", "lab_report"} else "standard"
+    normalized["assignmentType"] = assignment_type if assignment_type in {"standard", "lab_report", "exam"} else "standard"
     normalized["studentExtensions"] = assignment_workflow.normalize_extensions(sys.modules[__name__], normalized.get("studentExtensions"))
     normalized["sameDayExtensions"] = assignment_workflow.normalize_extensions(sys.modules[__name__], normalized.get("sameDayExtensions"))
     if normalized.get("submissionAccess") not in ("class", "any"):
@@ -10037,7 +10041,7 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
     quiz = normalized.get("quiz")
     if isinstance(quiz, dict):
         question_types = {"multiple_choice", "written", "multiple_choice_code", "written_code", "fill_blank", "procedure"}
-        if normalized["assignmentType"] == "lab_report":
+        if normalized["assignmentType"] in {"lab_report", "exam"}:
             question_types.update({"text_box", "image", "video", "image_upload", "diagram", "diagram_response", "coding_response"})
         questions = []
         for q in (quiz.get("questions") or []):
@@ -10264,6 +10268,8 @@ def _assignment_quiz_complete(assignment: dict, submission: Optional[dict]) -> t
 
 
 def _assignment_total_max_score(assignment: dict) -> int:
+    if assignment.get('assignmentType') == 'exam':
+        return 100
     max_score = int(assignment.get("maxScore") or 0) if assignment.get("allowFileSubmission", True) else 0
     quiz_total = int(((assignment.get("quiz") or {}).get("totalPoints")) or 0)
     return max(0, max_score + quiz_total)
@@ -10483,6 +10489,7 @@ def _save_assignment(assignment: Dict[str, Any]) -> bool:
         try:
             assignment = _normalize_assignment_schema(assignment)
             assignment["storageVersion"] = 2
+            exam_builder.archive(sys.modules[__name__], assignment)
             _write_json_file_atomic(path, assignment)
             assignment_development.invalidate_policy()
             return True
@@ -10578,7 +10585,7 @@ def _student_assignment_payload(assignment: dict, student_email: str, *, include
         # attempt. Answer review is served only by the authenticated review route.
         released = next((a for a in lab_exams.record(assignment, student_email).get('attempts', []) if a['id'] == submission.get('examAttemptId') and a.get('scoresReleasedAt')), None)
         for key in ('quizScore', 'totalScore', 'codeScore', 'teacherFeedback', 'aiFeedback'):
-            summary[key] = (released.get('score') if released and key in {'quizScore', 'totalScore'} else None)
+            summary[key] = ((exam_builder.percent(released) if assignment.get('assignmentType') == 'exam' else released.get('score')) if released and key in {'quizScore', 'totalScore'} else None)
     if include_submission and submission:
         code = str(submission.get("code") or "")
         stored_path = _assignment_submission_path(assignment, submission.get("submissionPath") or "")
@@ -10688,15 +10695,21 @@ def _create_assignment_locked():
     task = (data.get("task") or "").strip()
     max_score = data.get("maxScore", 100)
     assignment_type = str(data.get("assignmentType") or "standard").strip().lower()
-    if assignment_type not in {"standard", "lab_report"}:
+    if assignment_type not in {"standard", "lab_report", "exam"}:
         return jsonify(ok=False, error="Invalid assignment type"), 400
-    if data.get("examMode") is True and assignment_type != "lab_report":
+    if data.get("examMode") is True and assignment_type not in {"lab_report", "exam"}:
         return jsonify(ok=False, error="Exam mode is available only for lab reports"), 400
-    if assignment_type == "lab_report":
+    if assignment_type in {"lab_report", "exam"}:
         report_error = _lab_report_quiz_error(data.get("quiz")) or (lab_exams.quiz_error(data.get("quiz")) if data.get("examMode") is True else "")
         if report_error:
             return jsonify(ok=False, error=report_error), 400
     
+    if assignment_type == "exam":
+        try:
+            exam_builder.validate(data, sys.modules[__name__])
+        except (ValueError, TypeError) as exc:
+            return jsonify(ok=False, error=str(exc)), 400
+
     if not name:
         return jsonify(ok=False, error="Assignment name required"), 400
     
@@ -10744,7 +10757,7 @@ def _create_assignment_locked():
     rubric_context = _assignment_rubric_context(task, max_score, ai_grading_criteria) if ai_grading_rubric else ""
     try:
         due_at = _normalize_assignment_due_at(data.get("dueAt"))
-        if assignment_type == "lab_report" and data.get("fileControl"):
+        if assignment_type in {"lab_report", "exam"} and data.get("fileControl"):
             raise ValueError("Lab reports cannot use file control")
         file_control = assignment_development.validate_options(data)
         submission_access = data.get("submissionAccess")
@@ -10767,22 +10780,23 @@ def _create_assignment_locked():
         "name": name,
         "task": task,
         "assignmentType": assignment_type,
-        "examMode": assignment_type == "lab_report" and data.get("examMode") is True,
+        "examMode": assignment_type == "exam" or (assignment_type == "lab_report" and data.get("examMode") is True),
+        **{key: data.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0))},
         "examOpen": False,
         "examRandomizeQuestions": data.get('examRandomizeQuestions', True) is True,
         "examRandomizeChoices": data.get('examRandomizeChoices', True) is True,
         "maxScore": max_score,
-        "allowFileSubmission": False if assignment_type == "lab_report" else bool(data.get("allowFileSubmission", True)),
-        "allowGroupSubmission": assignment_type != "lab_report" and data.get("allowGroupSubmission") is True,
-        "allowMultiFileSubmission": False if assignment_type == "lab_report" else bool(data.get("allowMultiFileSubmission", False)),
+        "allowFileSubmission": False if assignment_type in {"lab_report", "exam"} else bool(data.get("allowFileSubmission", True)),
+        "allowGroupSubmission": assignment_type not in {"lab_report", "exam"} and data.get("allowGroupSubmission") is True,
+        "allowMultiFileSubmission": False if assignment_type in {"lab_report", "exam"} else bool(data.get("allowMultiFileSubmission", False)),
         "allowSubmissionAnyTime": bool(data.get("allowSubmissionAnyTime", False)),
         **({"submissionAccess": submission_access} if submission_access is not None else {}),
         "maxFileSubmissions": int(attempts),
         **file_control,
-        "active": False,
+        "active": assignment_type == "exam",
         "dueAt": due_at,
         "dueLockOverride": False,
-        "releasedAt": "",
+        "releasedAt": _current_timestamp() if assignment_type == "exam" else "",
         "shareAiFeedback": bool(data.get("shareAiFeedback", False)),
         "quiz": data.get("quiz") or None,
         "quizSettings": data.get("quizSettings") or {"maxSubmissions": 0},
@@ -10842,37 +10856,49 @@ def _update_assignment_locked():
         assignment.get("task"), assignment.get("maxScore"), assignment.get("aiGradingCriteria")
     )
     # Update fields
+    if "name" in data and (assignment.get('assignmentType') == 'exam' or data.get('assignmentType') == 'exam'):
+        name = data['name']
+        if not isinstance(name, str) or not name.strip() or len(name) > 180:
+            return jsonify(ok=False, error='Exam name must contain 1–180 characters'), 400
+        if any(a['id'] != assignment['id'] and a.get('targetClassId') == assignment.get('targetClassId') and a['name'].casefold() == name.strip().casefold() for a in _list_assignments()):
+            return jsonify(ok=False, error='An assignment with this name already exists'), 409
+        assignment['name'] = name.strip()
     if "assignmentType" in data:
         assignment_type = str(data.get("assignmentType") or "standard").strip().lower()
-        if assignment_type not in {"standard", "lab_report"}:
+        if assignment_type not in {"standard", "lab_report", "exam"}:
             return jsonify(ok=False, error="Invalid assignment type"), 400
-        if assignment_type != assignment.get("assignmentType", "standard") and (assignment.get("releasedAt") or assignment.get("submissions")):
+        if assignment_type != assignment.get("assignmentType", "standard") and (assignment.get("releasedAt") or assignment.get("submissions")) and not (assignment_type == "exam" and lab_exams.enabled(assignment)):
             return jsonify(ok=False, error="Copy this assignment to change its type after release"), 409
-        if assignment_type == "lab_report" and assignment.get("fileControl"):
+        if assignment_type in {"lab_report", "exam"} and assignment.get("fileControl"):
             return jsonify(ok=False, error="File-control assignments cannot become lab reports"), 409
         assignment["assignmentType"] = assignment_type
     if "examMode" in data:
         mode = data["examMode"] is True
-        if mode and assignment.get("assignmentType") != "lab_report":
+        if mode and assignment.get("assignmentType") not in {"lab_report", "exam"}:
             return jsonify(ok=False, error="Exam mode is available only for lab reports"), 400
         if mode != bool(assignment.get("examMode")) and (assignment.get("releasedAt") or assignment.get("submissions") or assignment.get("examStudents")):
             return jsonify(ok=False, error="Copy this report to change exam mode after release"), 409
-        assignment["examMode"] = assignment.get("assignmentType") == "lab_report" and mode
+        assignment["examMode"] = assignment.get("assignmentType") in {"lab_report", "exam"} and mode
     for option in ('examRandomizeQuestions', 'examRandomizeChoices'):
         if option in data:
             if type(data[option]) is not bool:
                 return jsonify(ok=False, error='Randomization settings must be true or false'), 400
             assignment[option] = data[option]
-    if lab_exams.enabled(assignment) and "quiz" in data and data["quiz"] != assignment.get("quiz") and assignment.get("examStudents"):
+    if lab_exams.enabled(assignment) and "quiz" in data and (data["quiz"].get("questions") if isinstance(data["quiz"], dict) else None) != (assignment.get("quiz") or {}).get("questions") and lab_exams.has_attempts(assignment):
         return jsonify(ok=False, error="Copy the exam to change questions after attempts have started"), 409
-    if lab_exams.enabled(assignment) and assignment.get("examStudents") and data.get("classId", assignment.get("targetClassId")) != assignment.get("targetClassId"):
+    if lab_exams.enabled(assignment) and lab_exams.has_attempts(assignment) and data.get("classId", assignment.get("targetClassId")) != assignment.get("targetClassId"):
         return jsonify(ok=False, error="Copy the exam to change its class after attempts have started"), 409
+    for option in ("examDate", "examQuestionCount", "examTimeLimitMinutes"):
+        if option in data:
+            if option != "examDate" and lab_exams.has_attempts(assignment) and data[option] != assignment.get(option, 0):
+                return jsonify(ok=False, error="Copy the exam to change its pool or timing after attempts start"), 409
+            assignment[option] = data[option]
     if "task" in data:
         assignment["task"] = data["task"]
     if "maxScore" in data:
         assignment["maxScore"] = data["maxScore"]
     if "allowFileSubmission" in data:
-        assignment["allowFileSubmission"] = False if assignment.get("assignmentType") == "lab_report" else bool(data.get("allowFileSubmission"))
+        assignment["allowFileSubmission"] = False if assignment.get("assignmentType") in {"lab_report", "exam"} else bool(data.get("allowFileSubmission"))
     for key in ("allowMultiFileSubmission", "allowSubmissionAnyTime", "allowGroupSubmission"):
         if key in data:
             if not isinstance(data[key], bool):
@@ -10917,12 +10943,17 @@ def _update_assignment_locked():
         assignment["quiz"] = data["quiz"]
     if "quizSettings" in data:
         assignment["quizSettings"] = data.get("quizSettings") or {}
-    if assignment.get("assignmentType") == "lab_report":
+    if assignment.get("assignmentType") in {"lab_report", "exam"}:
         report_error = _lab_report_quiz_error(assignment.get("quiz")) or (lab_exams.quiz_error(assignment.get("quiz")) if lab_exams.enabled(assignment) else "")
         if report_error:
             return jsonify(ok=False, error=report_error), 400
         assignment["allowFileSubmission"] = False
         assignment["allowMultiFileSubmission"] = False
+    if assignment.get("assignmentType") == "exam":
+        try:
+            exam_builder.validate(assignment, sys.modules[__name__])
+        except (ValueError, TypeError) as exc:
+            return jsonify(ok=False, error=str(exc)), 400
     if "skillTags" in data:
         assignment["skillTags"] = _normalize_skill_tags(data.get("skillTags") or [])
     if "aiGradingInstructions" in data:
@@ -11045,6 +11076,7 @@ def _copy_assignment_to_class_locked():
         "examRandomizeQuestions": source.get('examRandomizeQuestions', True),
         "examRandomizeChoices": source.get('examRandomizeChoices', True),
         "examOpen": False,
+        **{key: source.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0))},
         "allowSubmissionAnyTime": bool(source.get("allowSubmissionAnyTime", False)),
         "maxFileSubmissions": source.get("maxFileSubmissions", 0),
         "fileControl": False,
@@ -12821,6 +12853,8 @@ def download_assignment_csv(assignment_reference: str):
             score = submission.get("totalScore")
             if score is None:
                 score = submission.get("score")
+        if assignment.get('assignmentType') == 'exam':
+            score = lab_exams.student_summary(assignment, email)['bestScore']
         if score_format == "percent":
             percent = _score_percent(score, max_total)
             rendered_score = "" if percent is None else f"{percent:.1f}%"
@@ -13066,7 +13100,7 @@ def get_student_scores():
         if lab_exams.enabled(assignment):
             summary = lab_exams.student_summary(assignment, email)
             if summary['bestScore'] is not None:
-                best = next(a for a in lab_exams.record(assignment, email).get('attempts', []) if a['id'] == summary['reviewAttemptId'])
+                best = next(a for a in lab_exams.record(assignment, email).get('attempts', []) if a['id'] == (summary.get('bestAttemptId') or summary['reviewAttemptId']))
                 student_scores.append({'assignmentId': assignment['id'], 'assignmentName': assignment.get('name', ''),
                                        'maxScore': summary['totalPoints'], 'maxTotal': summary['totalPoints'], 'codeScore': None,
                                        'quizScore': summary['bestScore'], 'totalScore': summary['bestScore'],
@@ -13113,7 +13147,7 @@ def get_quiz(assignment_reference: str):
         return jsonify(ok=False, error="Assignment not found"), 404
     
     if lab_exams.enabled(assignment):
-        return jsonify(ok=False, error="Open this exam from The Lab"), 403
+        return jsonify(ok=False, error="Open this exam from the class agenda"), 403
     quiz = assignment.get("quiz")
     if not quiz:
         return jsonify(ok=False, error="No quiz for this assignment"), 404
@@ -13244,7 +13278,7 @@ def _submit_quiz_locked():
         elif not isinstance(answer, str) or len(answer) > 20000:
             return jsonify(ok=False, error="Written answers must be text of at most 20,000 characters"), 400
         clean_responses.append({"questionId": identity, "answer": answer, "questionType": question.get("type")})
-    if assignment.get("assignmentType") == "lab_report":
+    if assignment.get("assignmentType") in {"lab_report", "exam"}:
         try:
             if len(json.dumps(clean_responses, ensure_ascii=False).encode("utf-8")) > MAX_LAB_REPORT_RESPONSE_BYTES:
                 raise ValueError("Lab report responses together must fit within 512 KB")
@@ -13344,7 +13378,7 @@ def _submit_quiz_locked():
     if lab_exams.enabled(assignment):
         lab_exams.finish(assignment, student_email, next(sub for sub in submissions if sub.get("email") == student_email))
     if _save_assignment(assignment):
-        if assignment.get("assignmentType") == "lab_report":
+        if assignment.get("assignmentType") in {"lab_report", "exam"}:
             drafts = globals().get("_lab_report_drafts")
             if drafts is not None:
                 drafts.delete(assignment["id"], student_email)
@@ -13457,6 +13491,8 @@ def grade_written_response():
         return jsonify(ok=False, error="Assignment not found"), 404
     if not _assignment_access(actor, assignment):
         return jsonify(ok=False, error="You can only grade your own assignments"), 403
+    if assignment.get('assignmentType') == 'exam':
+        return jsonify(ok=False, error='Grade the selected attempt in the Exam dashboard'), 409
     question = next((q for q in ((assignment.get("quiz") or {}).get("questions") or []) if q.get("id") == question_id), {}) or {}
     submission = next((sub for sub in assignment.get("submissions", []) if sub.get("email", "").lower() == student_email.lower()), None)
     response = next((r for r in (submission or {}).get("quizResponses", []) if r.get("questionId") == question_id), None)
@@ -13661,7 +13697,10 @@ def _build_class_mastery_report_uncached(class_id: str, teacher_email: str) -> O
             sub = next((s for s in (assignment.get("submissions") or []) if (s.get("email") or "").lower() == normalized_email), None)
             percent = None
             total_score = None
-            if sub:
+            if assignment.get('assignmentType') == 'exam':
+                total_score = lab_exams.student_summary(assignment, normalized_email)['bestScore']
+                percent = total_score
+            elif sub:
                 total_score = sub.get("totalScore")
                 if total_score is None and sub.get("score") is not None:
                     total_score = sub.get("score")
@@ -14190,6 +14229,7 @@ _eagle_lab_store = register_eagle_lab_features(
 )
 _lab_report_drafts = register_lab_reports(app, sys.modules[__name__], base_dir=LAB_REPORT_DATA_DIR)
 lab_exams.register(app, sys.modules[__name__])
+exam_builder.register(app, sys.modules[__name__])
 _lab_diagrams = lab_diagrams.register(app, sys.modules[__name__], EAGLE_LAB_DATA_DIR / "diagrams")
 register_classroom_features(app, socketio)
 editor_annotations.register(app, sys.modules[__name__])

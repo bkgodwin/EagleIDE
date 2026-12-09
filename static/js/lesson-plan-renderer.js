@@ -81,7 +81,7 @@
   }
 
   function renderDayContent(host, item = {}, data = {}, options = {}) {
-    host.innerHTML = safeMarkdown(item.markdown) || '<p class="lesson-plan-day-empty">No activities listed.</p>';
+    host.innerHTML = safeMarkdown(item.markdown) || (item.exams?.length?'':'<p class="lesson-plan-day-empty">No activities listed.</p>');
     host.dataset.agendaClass = data.class?.id || '';
     host.dataset.agendaWeek = data.selected_week || data.plan?.week_start || '';
     applyDayColor(host, item.color);
@@ -106,9 +106,23 @@
         button.dataset.assetId = file.id; button.textContent = `↳ ${file.name}`; button.title = 'Copy this example to Home and open it in the IDE'; resources.appendChild(button);
         button.disabled=!!options.preview;
       }
-      if(!options.publicPage) for (const assignment of item.assignments || []) {const tile=assignmentTile(assignment); tile.disabled=!!options.preview; resources.appendChild(tile);}
+      if(!options.publicPage) for (const assignment of item.assignments || []) {if(assignment.assignmentType==='exam')continue;const tile=assignmentTile(assignment); tile.disabled=!!options.preview; resources.appendChild(tile);}
     }
     if (resources.children.length) host.appendChild(resources);
+    if(!options.publicPage) for(const exam of item.exams||[]){
+      const card=document.createElement('article');card.className='agenda-exam-card';
+      const summary=exam.exam||{};
+      const time=summary.timeLimitSeconds?`${Math.round(summary.timeLimitSeconds/60)} minutes`:'Untimed';
+      card.innerHTML=`<span>EXAM</span><h3>${escapeText(exam.name)}</h3><p>${time}</p>${summary.timeMultiplier>1&&summary.timeLimitSeconds?`<p>Your time has been modified: ×${summary.timeMultiplier} (${Math.round((summary.timeMultiplier-1)*100)}% extra time).</p>`:''}<p>${summary.gradingPending?'In progress · awaiting teacher grading':summary.bestScore!=null?`${Number(summary.bestScore).toFixed(1)}% · ${escapeText(summary.letterGrade)}`:summary.status==='paused'?'Paused · teacher approval required':summary.status==='active'?'In progress':summary.open?'Open for attempts':'Your teacher will open this exam.'}</p>`;
+      if(!options.preview&&summary.open&&(summary.mayAttempt||['active','paused'].includes(summary.status))){
+        const start=document.createElement('button');start.type='button';start.className='btn run';start.textContent=['active','paused'].includes(summary.status)?'Return to exam':'Start';
+        start.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true});card.append(start);
+      }
+      if(summary.reviewAvailable&&!options.preview){const review=document.createElement('button');review.type='button';review.className='btn secondary';review.textContent='View released results';review.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true});card.append(review);}
+      const ctx=window.EagleIDE?.getContext?.()||{};
+      if(ctx.TEACHER_TOKEN&&!ctx.currentTeacher?.is_coteacher&&!options.preview){const dashboard=document.createElement('button');dashboard.type='button';dashboard.className='btn secondary';dashboard.textContent='Exam dashboard';dashboard.onclick=()=>window.EagleFeatures.openExamDashboard(exam,dashboard);card.append(dashboard);}
+      host.append(card);
+    }
     if (!options.publicPage && item.due_assignments?.length) {
       const deadlines = document.createElement('div'); deadlines.className = 'lesson-plan-deadlines';
       for (const assignment of item.due_assignments) {
@@ -276,6 +290,7 @@
       grid.appendChild(column);
     });
     frame.appendChild(grid);
+    if(!options.publicPage&&plan.weekend_exams?.length){const weekend=document.createElement('section');weekend.className='lesson-plan-notes';const heading=document.createElement('h3');heading.textContent='Weekend exams';weekend.append(heading);for(const exam of plan.weekend_exams){const day=document.createElement('div');renderDayContent(day,{exams:[exam]},data,options);weekend.append(day);}frame.append(weekend);}
 
     if(!options.publicPage && plan.weekend_due_assignments?.length) {
       const deadlines=document.createElement('footer'); deadlines.className='lesson-plan-notes';
