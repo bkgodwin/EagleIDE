@@ -120,6 +120,17 @@ test('dedicated media keeps instructions and never creates a response or score f
   assert.doesNotMatch(invalid,/<img|https:/);
 });
 
+test('coding reset keeps the authored starter separate from the draft and escapes its attribute',()=>{
+  const sandbox={window:{addEventListener(){}}};vm.runInNewContext(source('lab-report-content.js'),sandbox);
+  const renderer=sandbox.window.LabReportContent,questions=[{id:'code',type:'coding_response',question:'Complete the function.',starterCode:'# "quoted" <tag>\r\npass',points:1}];
+  const html=renderer.sections(questions,{answers:{code:'student draft'}});
+  assert.match(html,/data-code-starter="# &quot;quoted&quot; &lt;tag&gt;&#13;&#10;pass"/);
+  assert.match(html,/>\nstudent draft<\/textarea>/);
+  assert.match(html,/<header>.*data-exam-autocomplete.*data-code-reset.*data-code-run/);
+  assert.doesNotMatch(renderer.sections(questions,{readOnly:true}),/data-code-reset|data-exam-autocomplete/);
+  assert.doesNotMatch(renderer.sections([{...questions[0],starterCode:''}]),/data-code-reset/);
+});
+
 test('student image answers show private previews and grading uses the same questions with a score per response',()=>{
   const sandbox={window:{addEventListener(){}}};vm.runInNewContext(source('lab-report-content.js'),sandbox);
   const renderer=sandbox.window.LabReportContent,questions=[{id:'photo',type:'image_upload',question:'Upload evidence.',points:5}];

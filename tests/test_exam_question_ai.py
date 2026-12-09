@@ -110,10 +110,79 @@ class QuestionReliabilityTests(unittest.TestCase):
         self.assertEqual(response.status_code,200,response.json)
         context=json.loads(payload['prompt'].split('\n',1)[1])
         self.assertNotIn('sourceQuestion',context)
-        self.assertEqual(context['remixConstraints'],{'points':12,'codeLanguage':'python','originalAnswers':['42']})
+        self.assertEqual(context['remixConstraints'],{'points':12,'codeLanguage':'python','originalAnswers':['42'],'originalTask':{'question':source['question'],'codeSnippet':source['codeSnippet']}})
         self.assertEqual(context['previousProposal']['question'],previous['question'])
         self.assertEqual(response.json['question']['points'],12)
         self.assertNotIn('level',context['difficulty'])
+
+    def test_remix_applies_literal_task_edits_and_does_not_mutate_source(self):
+        source={'type':'multiple_choice',**self.question(),'points':9}
+        raw={'taskChanges':[{'field':'codeSnippet','before':'6*7','after':'6*8'}],'options':['48','24','56'],'correctAnswers':[0],'codeLanguage':'python'}
+        response,payload=self.local(json.dumps(raw),source=source)
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(response.json['question']['codeSnippet'],'print(6*8)')
+        self.assertEqual(response.json['question']['question'],source['question'])
+        self.assertEqual(source['codeSnippet'],'print(6*7)')
+        self.assertEqual(response.json['question']['points'],9)
+        self.assertNotIn('taskChanges',response.json['question'])
+        self.assertNotIn('question',payload['format']['properties'])
+        self.assertIn('taskChanges',payload['format']['required'])
+        for edit in ({'field':'options','before':'42','after':'48'}, {'field':'codeSnippet','before':'missing','after':'48'}, {'field':'codeSnippet','before':'6*7','after':'6*7'}):
+            bad,_=self.local(json.dumps({**raw,'taskChanges':[edit]}),source=source)
+            self.assertEqual(bad.status_code,422,bad.json)
+        retry,payload=self.local(json.dumps(raw),source=source,validationFeedback='The previous edit did not change the task.')
+        self.assertEqual(retry.status_code,200,retry.json)
+        self.assertIn('previousValidationFailure',payload['prompt'])
+
+    def test_focus_is_explicitly_adapted_to_the_response_format(self):
+        for kind in questions.TYPES:
+            for focus in questions.FOCUSES:
+                self.assertIn({'multiple_choice':'SELECT','fill_blank':'ONE short','coding_response':'WRITE executable','written':'WRITE a bounded','procedure':'PERFORM','text_box':'instructions only'}[kind],questions.focus_instruction(kind,focus))
+        context={'examTopics':'biology'}
+        self.assertNotIn('For REMIX',questions.author_prompt(context,'multiple_choice',False))
+        self.assertIn('Default to exactly one correct option',questions.author_prompt(context,'multiple_choice',False))
+
+    def bulk(self,rows,**options):
+        data={'classId':self.class_one,'name':'Biology quiz','examTopics':'Photosynthesis, respiration','examDefaultPoints':4,'type':'multiple_choice','count':len(rows),**options}
+        with patch.object(eagle.requests,'post',return_value=fixtures.Response({'response':json.dumps({'questions':rows})})) as post:
+            response=self.client.post('/api/exams/questions/ai/bulk',headers=self.teacher_headers,json=data)
+        return response,post
+
+    def test_bulk_proposals_are_bounded_review_only_and_individually_validated(self):
+        first={**self.question(),'answerGuide':'42 is the result of multiplication.'}
+        second={**first,'question':'What is 6 times 8?','codeSnippet':'','options':['48','24'],'answerGuide':'6 times 8 is 48.'}
+        bad={**first,'correctAnswer':88}
+        response,post=self.bulk([first,second,bad,first],description='',focus='explain')
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(len(response.json['proposals']),4)
+        for item in response.json['proposals'][:2]:
+            self.assertEqual(item['question']['points'],4)
+            self.assertNotIn('answerGuide',item['question'])
+            self.assertTrue(item['answerGuide'])
+        self.assertIn('error',response.json['proposals'][2])
+        self.assertIn('duplicates',response.json['proposals'][3]['error'])
+        self.assertIn('no-store',response.headers['Cache-Control'])
+        self.assertEqual(list(eagle.ASSIGNMENTS_DIR.glob('*.json')),[])
+        self.assertFalse((eagle.ASSIGNMENTS_DIR/'.question-archive').exists())
+        payload=post.call_args.kwargs['json']
+        self.assertEqual(payload['format']['properties']['questions']['minItems'],4)
+        self.assertEqual(payload['options']['num_predict'],4600,'Bulk budgets must survive the shared dispatcher limit')
+        self.assertIn('BULK MODE',payload['prompt'])
+        self.assertIn('Photosynthesis, respiration',payload['prompt'])
+        self.assertEqual(post.call_count,1)
+        one,_=self.bulk([first])
+        self.assertEqual(one.status_code,200,one.json)
+        for options in ({'count':11},{'count':True},{'source':{'type':'multiple_choice'}},{'type':'text_box'}):
+            result,post=self.bulk([first],**options)
+            self.assertEqual(result.status_code,400,result.json);post.assert_not_called()
+        self.assertEqual(self.client.post('/api/exams/questions/ai/bulk',headers=self.student_headers,json={}).status_code,403)
+
+    def test_large_output_budget_is_limited_to_bulk_exam_authoring(self):
+        with patch.object(eagle.requests,'post',return_value=fixtures.Response({'response':'bounded'})) as post:
+            for feature,kind,expected in [('default','interactive',4096),('exam_questions','exam-question',4096),('exam_questions','exam-question-bulk',14000)]:
+                result=eagle.call_ollama_generate('http://127.0.0.1:11434','local','Budget fixture',feature=feature,request_kind=kind,num_predict=99999,use_cache=False,request_identity='teacher:fixture')
+                self.assertTrue(result['ok'],result)
+                self.assertEqual(post.call_args.kwargs['json']['options']['num_predict'],expected)
 
     def test_remix_changes_answer_content_instead_of_just_reordering_or_rewording(self):
         source={'type':'multiple_choice',**self.question(),'points':3}

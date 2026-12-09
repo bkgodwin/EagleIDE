@@ -26,6 +26,7 @@
       <section class="exam-monitor-insights" data-insights hidden><div class="exam-insight-summary" data-insight-summary></div><div data-score-plot></div><p class="exam-monitor-footnote" data-cohort-note></p><label class="exam-export-history"><input type="checkbox" data-export-history> Include all attempt history for this student group in exports</label></section>
       <section class="exam-monitor-review" data-review-panel hidden><div class="exam-grading-toolbar"><button type="button" class="exam-monitor-button" data-back>← Back to students</button><div class="exam-grading-navigation"><button type="button" class="exam-monitor-button" data-grade-prev aria-label="Previous student's exam">← Previous</button><span data-grade-position></span><button type="button" class="exam-monitor-button" data-grade-next aria-label="Next student's exam">Next →</button></div><label><input type="checkbox" data-manual-only checked> Only manually graded items</label></div><div data-review-content></div></section></div>`;
     root.querySelector('h1').textContent = assignment.name || 'Lab report exam';
+    root.querySelector('.exam-monitor-heading>div>p').textContent = (assignment.targetClassName || window.EagleIDE?.getContext?.().teacherClasses?.find(c=>c.id===assignment.targetClassId)?.name || 'Your class')+' · Independent exam dashboard';
     const shell=document.querySelector('.app-shell');
     (shell || document.body).append(root);
     const shellWasInert=!!shell?.inert;

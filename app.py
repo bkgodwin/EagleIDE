@@ -6689,7 +6689,7 @@ def call_ollama_generate(
         "prompt": prompt,
         "stream": False,
         "keep_alive": "15m",
-        "options": {"num_predict": _bounded_int(num_predict, 2048, 1, 4096)},
+        "options": {"num_predict": _bounded_int(num_predict, 2048, 1, 14000 if feature == 'exam_questions' and request_kind == 'exam-question-bulk' else 4096)},
     }
     if response_schema is not None:
         payload["format"] = copy.deepcopy(response_schema)
@@ -10789,13 +10789,13 @@ def create_assignment():
         return _create_assignment_locked()
 
 
-def _create_assignment_locked():
+def _create_assignment_locked(data=None, *, prepare_only=False):
     """Create a new assignment (teacher only)."""
     actor = _assignment_actor(request)
     if not actor:
         return jsonify(ok=False, error="Teacher token required"), 401
     
-    data = request.get_json(silent=True) or {}
+    data = (request.get_json(silent=True) or {}) if data is None else data
     name = (data.get("name") or "").strip()
     task = (data.get("task") or "").strip()
     max_score = data.get("maxScore", 100)
@@ -10921,6 +10921,8 @@ def _create_assignment_locked():
         "submissions": []
     }
     
+    if prepare_only:
+        return assignment
     if _save_assignment(assignment):
         return jsonify(ok=True, assignment=_assignment_effective_payload(assignment))
     return jsonify(ok=False, error="Failed to save assignment"), 500
@@ -10932,14 +10934,14 @@ def update_assignment():
         return _update_assignment_locked()
 
 
-def _update_assignment_locked():
+def _update_assignment_locked(data=None, *, prepare_only=False):
     actor = _assignment_actor(request)
     if actor and actor.get("is_coteacher"):
         return jsonify(ok=False, error="Class owner required for this action"), 403
     if not actor:
         return jsonify(ok=False, error="Teacher token required"), 401
     
-    data = request.get_json(silent=True) or {}
+    data = (request.get_json(silent=True) or {}) if data is None else data
     reference, class_hint = _assignment_request_reference(data)
     if not reference:
         return jsonify(ok=False, error="Assignment ID or name required"), 400
@@ -11127,6 +11129,8 @@ def _update_assignment_locked():
     ):
         return jsonify(ok=False, error="An assignment with this name already exists in the selected class"), 409
     
+    if prepare_only:
+        return assignment
     if _save_assignment(assignment):
         return jsonify(ok=True, assignment=_assignment_effective_payload(assignment))
     return jsonify(ok=False, error="Failed to save assignment"), 500

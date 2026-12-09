@@ -119,6 +119,86 @@ class ExamBuilderTests(unittest.TestCase):
         eagle._get_assignment_path(a['id']).unlink()
         self.assertEqual(self.client.get('/api/exams/questions',headers=self.teacher_headers).json['total'],6)
 
+    def class_exam_data(self,**options):
+        return {'name':'Shared date exam','examTopics':'Biology','assignmentType':'exam','examDate':'2026-12-09',
+                'classIds':[self.class_one,self.class_two],'batchId':'b'*32,
+                'quiz':{'questions':[{'id':'q','type':'multiple_choice','question':'Which process makes glucose?','options':['Photosynthesis','Respiration'],'correctAnswer':0,'points':1}]},**options}
+
+    def test_multi_class_exams_have_independent_controls_and_retry_ids(self):
+        payload=self.class_exam_data()
+        result=self.client.post('/api/exams/save',headers=self.teacher_headers,json=payload)
+        self.assertEqual(result.status_code,200,result.json)
+        rows=result.json['assignments'];self.assertEqual(len(rows),2)
+        self.assertNotEqual(rows[0]['id'],rows[1]['id'])
+        a,b=[eagle._load_assignment(row['id']) for row in rows]
+        self.assertEqual(a['examDate'],b['examDate'])
+        self.assertEqual(a['targetClassId'],self.class_one)
+        self.assertEqual(b['targetClassId'],self.class_two)
+        self.control(a,'open');self.assertTrue(self.stored(a)['examOpen']);self.assertFalse(self.stored(b)['examOpen'])
+        self.assertEqual(self.session(b).status_code,403)
+        repeated=self.client.post('/api/exams/save',headers=self.teacher_headers,json=payload)
+        self.assertEqual(repeated.status_code,200,repeated.json)
+        self.assertEqual(repeated.json['assignments'],rows)
+        self.assertEqual(len(list(eagle.ASSIGNMENTS_DIR.glob('*.json'))),2)
+        self.assertTrue(self.stored(a)['examOpen'],'A retry does not reset class dashboard controls')
+
+    def test_multi_class_validates_every_target_before_writing_and_rejects_students(self):
+        self.assertEqual(self.client.post('/api/exams/save',headers=self.student_headers,json=self.class_exam_data()).status_code,403)
+        for options in ({'classIds':[self.class_one,'other-teachers-class']},{'classIds':[]},{'classIds':[self.class_one,self.class_one]},{'batchId':'invalid'},{'name':42},{'task':42}):
+            result=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data(**options))
+            self.assertIn(result.status_code,(400,403),result.json)
+            self.assertEqual(list(eagle.ASSIGNMENTS_DIR.glob('*.json')),[])
+        self.create(name='Shared date exam',classId=self.class_two)
+        result=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data())
+        self.assertEqual(result.status_code,409,result.json)
+        self.assertEqual(len(list(eagle.ASSIGNMENTS_DIR.glob('*.json'))),1)
+
+    def test_multi_class_partial_storage_failure_can_retry_without_duplicates(self):
+        save=eagle._save_assignment;calls=[]
+        def fail_second(assignment):
+            calls.append(assignment['id'])
+            return save(assignment) if len(calls)==1 else False
+        with patch.object(eagle,'_save_assignment',side_effect=fail_second):
+            result=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data())
+        self.assertEqual(result.status_code,503,result.json)
+        self.assertEqual(len(result.json['saved']),1)
+        retry=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data())
+        self.assertEqual(retry.status_code,200,retry.json)
+        self.assertEqual(retry.json['assignments'][0]['id'],result.json['saved'][0]['id'])
+        self.assertEqual(len(list(eagle.ASSIGNMENTS_DIR.glob('*.json'))),2)
+
+    def test_editing_one_class_does_not_modify_its_other_class_copy(self):
+        result=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data())
+        a,b=result.json['assignments']
+        changed=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data(assignmentId=a['id'],classIds=[self.class_one],batchId='c'*32,examDate='2026-12-10'))
+        self.assertEqual(changed.status_code,200,changed.json)
+        self.assertEqual(eagle._load_assignment(a['id'])['examDate'],'2026-12-10')
+        self.assertEqual(eagle._load_assignment(b['id'])['examDate'],'2026-12-09')
+        moved=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data(assignmentId=a['id'],classIds=[self.class_two]))
+        self.assertEqual(moved.status_code,409)
+
+    def test_archive_records_and_filters_class_context_without_duplicate_questions(self):
+        a=self.create()
+        view=self.client.get('/api/exams/questions?classId='+self.class_one,headers=self.teacher_headers)
+        self.assertEqual(view.json['total'],6)
+        self.assertEqual(view.json['questions'][0]['archiveClasses'],[{'id':self.class_one,'name':'Period One'}])
+        self.assertEqual(self.client.get('/api/exams/questions?classId='+self.class_two,headers=self.teacher_headers).json['total'],0)
+        self.create(classId=self.class_two)
+        view=self.client.get('/api/exams/questions?classId='+self.class_two,headers=self.teacher_headers)
+        self.assertEqual(view.json['total'],6)
+        self.assertEqual(len(view.json['questions'][0]['archiveClasses']),2)
+        self.assertEqual(len(self.client.get('/api/exams/questions',headers=self.teacher_headers).json['questions']),6)
+        import json
+        path=exam_builder.archive_path(eagle,self.teacher_email)
+        entries=json.loads(path.read_text(encoding='utf-8'));entries['legacy']={'type':'written','question':'Legacy question','points':1}
+        path.write_text(json.dumps(entries),encoding='utf-8')
+        unknown=self.client.get('/api/exams/questions?classId=unclassified',headers=self.teacher_headers)
+        self.assertEqual(unknown.json['total'],1)
+        post=self.client.post('/api/exams/questions',headers=self.teacher_headers,json={'name':'Draft','examTopics':'Math','classId':self.class_one,'targetClassId':'unowned','quiz':{'questions':[{'id':'new','type':'written','question':'Explain addition.','points':1}]}})
+        self.assertEqual(post.status_code,200,post.json)
+        row=next(q for q in post.json['questions'] if q['question']=='Explain addition.')
+        self.assertEqual(row['archiveClasses'],[{'id':self.class_one,'name':'Period One'}])
+
     def test_invalid_pools_versions_and_timing_are_rejected(self):
         for data in [{'examDate':'bad'}, {'examQuestionCount':7}, {'examQuestionCount':-1}, {'examTimeLimitMinutes':True}, {'examTimeLimitMinutes':481}]:
             with self.subTest(data=data):

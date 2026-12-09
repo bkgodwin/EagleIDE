@@ -97,12 +97,23 @@ def main():
                     if context.get('revisionFeedback')=='simulate invalid question':return RouterResponse({'choices':[{'message':{'content':'<img src=x onerror="window.rawExecuted=true"> Synthetic invalid final output'},'finish_reason':'stop'}]})
                     remix=bool(context.get('sourceQuestion') or context.get('remixConstraints'))
                     code='print(6 * 8)' if remix else 'print(6 * 7)'
-                    text=json.dumps({'question':'Revised: What is the result?' if context.get('revisionFeedback') else 'Alternate: What is the changed result?' if remix else 'What is the result?',
+                    proposal={'question':'Revised: What is the result?' if context.get('revisionFeedback') else 'Alternate: What is the changed result?' if remix else 'What is the result?',
                         'points':5,'options':['48' if remix else '42','24'],'correctAnswer':0,'correctAnswers':[], 'multiSelect':False,
                         'acceptedAnswers':['48' if remix else '42'],'steps':['Check the changed result.' if remix else 'Check the result.'],
                         'codeSnippet':code if context.get('includeCode') and kind!='coding_response' else '',
                         'starterCode':code if context.get('includeCode') and kind=='coding_response' else '',
-                        'remixAnswers':{'original':'42','alternate':'48'},'codeLanguage':'python','responseLength':'long'})
+                        'remixAnswers':{'original':'42','alternate':'48'},'answerGuide':'The expected result is '+('48.' if remix else '42.'),'codeLanguage':'python','responseLength':'long'}
+                    if remix:
+                        original=context.get('sourceQuestion') or context['remixConstraints']['originalTask']
+                        proposal['taskChanges']=[{'field':'question','before':original['question'],'after':proposal['question']}]
+                        if original.get('codeSnippet'):proposal['taskChanges'].append({'field':'codeSnippet','before':original['codeSnippet'],'after':code})
+                        if context.get('description')=='simulate unchanged remix' and not context.get('previousValidationFailure'):
+                            proposal['taskChanges'][0]['after']=original['question']
+                    if context.get('mode')=='bulk':
+                        rows=[{**proposal,'question':f'Batch question {i+1}: What is {i+6} times 7?','options':[str((i+6)*7),'24','100'],'answerGuide':f'The expected result is {(i+6)*7}.'} for i in range(context['count'])]
+                        if len(rows)>2:rows[2]['correctAnswer']=99
+                        text=json.dumps({'questions':rows})
+                    else:text=json.dumps(proposal)
                 return RouterResponse({'choices':[{'message':{'content':text},'finish_reason':'stop'}]})
             eagle.requests.get,eagle.requests.post=router_get,router_post
         if args.mock_ai:
