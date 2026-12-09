@@ -1660,3 +1660,14 @@ starred questions, timed attempts, percentage/letter grades, and roster read-alo
 and extended-time accommodations. The Lab lists ordinary lab reports only.
 See docs/EXAMS.md for operation, security boundaries, browser speech support,
 legacy exam migration and verification.
+
+
+AI PROVIDER CHOICE AND EXAM QUESTION MAKER
+Admin Settings > AI now lets administrators choose OpenRouter or Local Ollama.
+Ollama remains available with its existing URL/model settings. OpenRouter keys
+are encrypted and write-only, with automatic model discovery and optional model
+choices per AI application. Student request limits remain in place; teachers
+have no student cooldowns. Both providers use the same bounded shared queue.
+The exam builder supports AI question proposals, feedback revisions, acceptance/
+decline and alternate-version remix. See docs/AI_PROVIDERS.md for setup, supported
+formats, provider errors, cost controls, security and isolated verification.

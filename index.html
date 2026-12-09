@@ -1530,11 +1530,11 @@
   <div id="assignmentAiQueueModal" class="modal" style="display:none;">
     <div class="modal-content assignment-ai-queue-modal">
       <header class="assignment-ai-queue-header">
-        <div><span class="student-classes-eyebrow">Ollama workload</span><h3>AI Grading Queue</h3></div>
+        <div><span class="student-classes-eyebrow">AI workload</span><h3>AI Grading Queue</h3></div>
         <button class="btn secondary" id="assignmentAiQueueCloseBtn" type="button">Close</button>
       </header>
       <div id="assignmentAiQueueSummary" class="assignment-ai-queue-summary" aria-live="polite">Loading queue…</div>
-      <p class="assignment-ai-queue-note">EagleIDE fills the configured Ollama capacity continuously. Ollama does not expose its internal buffer depth, so overload responses trigger a shared cooldown and automatic retry.</p>
+      <p class="assignment-ai-queue-note">EagleIDE fills the configured shared AI capacity continuously. Provider overload responses trigger a shared cooldown and bounded retry.</p>
       <div id="assignmentAiQueueList" class="assignment-ai-queue-list"></div>
       <div class="modal-actions">
         <button class="btn secondary" id="assignmentAiQueueRefreshBtn" type="button">Refresh</button>
@@ -2214,9 +2214,19 @@
             </div>
           </section>
           <section class="admin-settings-pane" data-admin-settings-pane="ai">
-            <div class="admin-settings-pane-heading"><span class="admin-management-kicker">Ollama integration</span><h4>AI Features</h4><p>Configure AI access and the shared Ollama service.</p></div>
+            <div class="admin-settings-pane-heading"><span class="admin-management-kicker">AI integrations</span><h4>AI Features</h4><p>Connect OpenRouter and choose a model for each application, or retain the local Ollama service.</p></div>
             <label class="admin-setting-toggle"><input type="checkbox" id="aiEnabledModal"><span><strong>Enable general AI features</strong><small>Controls explanations, assistance, challenge grading, and mastery feedback.</small></span></label>
-            <label class="admin-setting-toggle"><input type="checkbox" id="aiNotebookFeedbackEnabledModal"><span><strong>Enable notebook prompt AI feedback</strong><small>Generates code feedback and topic notes for notebook practice, even when general or class AI is disabled. Requires a reachable Ollama service.</small></span></label>
+            <label class="admin-setting-toggle"><input type="checkbox" id="aiNotebookFeedbackEnabledModal"><span><strong>Enable notebook prompt AI feedback</strong><small>Generates code feedback and topic notes for notebook practice, even when general or class AI is disabled. Requires the selected AI provider to be available.</small></span></label>
+            <section id="openRouterSettings" class="openrouter-settings" aria-label="OpenRouter connection">
+              <header><div><h4>OpenRouter</h4><p data-router-connection></p></div><label>AI provider<select data-router-provider><option value="ollama">Local Ollama</option><option value="openrouter">OpenRouter</option></select></label></header>
+              <label>OpenRouter API key<input type="password" data-router-key autocomplete="off" spellcheck="false" maxlength="512" placeholder="Paste a key to connect or replace the saved key"></label>
+              <p class="admin-setting-help">The key is encrypted on the server and never sent back to browsers. Entering a key scans its available models. Generations use your OpenRouter credit balance.</p>
+              <div class="openrouter-toolbar"><button class="btn secondary" type="button" data-router-scan>Refresh available models</button><input type="search" data-router-search aria-label="Search OpenRouter models" placeholder="Filter models by name or provider"></div>
+              <div class="admin-settings-fields two-column" data-router-models></div><p class="admin-setting-help" data-router-model-help></p>
+              <p class="admin-setting-help">Grading, notebook feedback and question generation need reliable JSON output. Models advertising structured outputs use their native schema format; other text models receive the schema as instructions and are validated before use.</p>
+              <div class="openrouter-toolbar"><button class="btn run" type="button" data-router-save>Save AI connection &amp; models</button><button class="btn secondary" type="button" data-router-disconnect>Disconnect OpenRouter</button></div><p role="status" aria-live="polite" data-router-status></p>
+            </section>
+            <h4>Local Ollama &amp; shared generation settings</h4>
             <div class="admin-settings-fields two-column">
               <label><span>Ollama URL</span><input type="text" id="aiUrlInputModal" placeholder="http://127.0.0.1:11434"></label>
               <label><span>Model</span><input type="text" id="aiModelInputModal" placeholder="gemma3:4b"></label>
@@ -2224,7 +2234,7 @@
               <label><span>Rubric context limit (tokens)</span><input type="number" id="aiRubricContextInputModal" min="2048" max="65536" step="1024" inputmode="numeric"></label>
               <p class="admin-setting-help full-width">Match the rubric context ceiling to your model (16,384 for a 16k model). Smaller requests allocate less context. Oversized requests show a warning instead of truncating assignment or submission content. This setting affects rubric creation and beta grading only; other AI features keep their current settings.</p>
               <div class="admin-ai-runtime-test">
-                <button class="btn secondary" id="aiTestBtn" type="button">Test Ollama &amp; Model</button>
+                <button class="btn secondary" id="aiTestBtn" type="button">Test active AI provider</button>
                 <span id="aiTestStatus" role="status" aria-live="polite"></span>
               </div>
               <label class="full-width"><span>Assistant preprompt</span><textarea id="assistantPromptInputModal" placeholder="You are a helpful programming tutor..."></textarea></label>
@@ -2413,6 +2423,8 @@
 <script src="/static/js/app-core.js?v=20261206-electrical-refinement"></script>
   <script src="/static/js/lab-exams.js"></script>
   <script src="/static/js/exam-builder.js"></script>
+  <script src="/static/js/openrouter-admin.js"></script>
+  <script src="/static/js/exam-question-ai.js"></script>
   <script src="/static/js/eagle-lab-access.js?v=20261103-lab-polish"></script>
   <script src="/static/js/step-mode.js?v=20261011-files-5"></script>
   <script src="/static/js/lesson-plan-renderer.js?v=20261021-security-1"></script>

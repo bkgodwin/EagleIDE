@@ -33,6 +33,8 @@ class FeedbackFailure(Exception):
 
 def service_failure(response):
     status = response.get("status")
+    if str(response.get('error') or '').startswith('OpenRouter'):
+        return FeedbackFailure('service', str(response['error'])[:350]+' Your attempt is saved; you can retry after the issue is resolved.')
     if status == 504:
         return FeedbackFailure("timeout", "The AI service took too long. Your attempt is saved; you can retry now.")
     if status in (429, 503):

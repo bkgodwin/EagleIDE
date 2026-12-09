@@ -26,6 +26,8 @@ DEFAULT_CONFIG = {
     "ai_explainer_enabled": True,
     # Notebook practice feedback is independent of general/class AI access.
     "ai_notebook_feedback_enabled": True,
+    "ai_provider": "ollama",
+    "ai_openrouter_models": {},
     "ai_ollama_url": "http://127.0.0.1:11434",
     "ai_model": "gemma3:4b",
     "ai_request_timeout_seconds": 120,

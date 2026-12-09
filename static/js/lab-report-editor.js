@@ -221,7 +221,20 @@
           choices.querySelectorAll('[data-remove-option]').forEach(b=>b.onclick=()=>{items.splice(Number(b.dataset.removeOption),1);drawChoices();sync();});
         }
         form.elements.multiSelect.onchange=()=>{if(!form.elements.multiSelect.checked){const first=items.findIndex(i=>i.correct);items.forEach((item,i)=>item.correct=i===first);}drawChoices();sync();};
+        modal.applyAIChoices=proposal=>{form.elements.multiSelect.checked=!!proposal.multiSelect;items=proposal.options.map((text,i)=>({text,correct:proposal.multiSelect?(proposal.correctAnswers||[]).includes(i):i===proposal.correctAnswer}));drawChoices();sync();};
         drawChoices();
+      }
+      if(window.ExamQuestionAI?.supported(type.value)){
+        const ai=document.createElement('button');ai.type='button';ai.className='btn secondary';ai.dataset.buildWithAi='';ai.textContent='Build with AI';modal.querySelector('.workspace-modal-header').append(ai);
+        ai.onclick=()=>window.ExamQuestionAI.open({type:type.value,classId,onAccept:proposal=>{
+          if(!modal.isConnected)return;
+          question.value=proposal.question;points.value=proposal.points||10;
+          form.elements.codeLanguage.value=proposal.codeLanguage||'python';form.elements.referenceLanguage.value=proposal.codeLanguage||'python';
+          form.elements.codeSnippet.value=proposal.codeSnippet||'';form.elements.starterCode.value=proposal.starterCode||'';
+          form.elements.responseLength.value=proposal.responseLength||'long';form.elements.shellEnabled.checked=false;
+          answers.value=(proposal.acceptedAnswers||[]).join('\n');steps.value=(proposal.steps||[]).join('\n');
+          modal.applyAIChoices?.(proposal);render();
+        }});
       }
     }
 

@@ -16,7 +16,7 @@ Required runtime components:
 - Linux Landlock ABI 3+ for native student modules (`sqlite3`, `inspect`, NumPy, and Matplotlib); those modules fail closed on unsupported hosts.
 - Node.js 18+ for running student JavaScript.
 - A modern browser with internet access at page load for CDN-hosted CodeMirror, Socket.IO client, DOMPurify, marked, highlight.js, and fonts.
-- Ollama only for AI explain, assistant, challenge grading, and mastery feedback features.
+- Ollama or an administrator-connected OpenRouter account for AI features; local Ollama remains the default.
 
 ## Repository Map
 
@@ -24,6 +24,8 @@ Required runtime components:
 .
 |-- app.py                       Main Flask/Socket.IO app, APIs, auth, persistence, and runners
 |-- exam_builder.py              Dedicated exam validation, private archive, pool/version selection and grading scale
+|-- openrouter_ai.py             Private provider settings, key-filtered model catalog and bounded OpenRouter transport
+|-- exam_question_ai.py          Authenticated, validated AI question proposals and remix without exam mutations
 |-- spa_assets.py                Content versions for IDE scripts and stylesheet imports
 |-- assignment_workflow.py       Private deadlines/windows, submission bundles/history, and previews
 |-- assignment_development.py    Controlled assignment files, clipboard policy, and private delta timelines
@@ -948,7 +950,41 @@ request. CoTeachers can read class reports/rosters, edit lesson plans, create
 assignments/prompts, and grade submissions. Owners retain membership, profile,
 lock/unlock, delete, assignment-setting, and lesson-plan sharing/source controls.
 
-All Ollama generation goes through the shared in-memory AI dispatcher in `app.py`. It keeps the configured concurrency full while healthy, queues excess interactive and background work, applies a global cooldown when Ollama reports overload, and retries overloaded requests. Assignment grading adds a durable submission-status layer with teacher queue inspection and cancellation; do not bypass the dispatcher with direct Ollama HTTP calls.
+All AI generation goes through the shared in-memory dispatcher in `app.py`.
+`ai_provider` selects `ollama` (default) or `openrouter`. Keep the compatible
+`call_ollama_generate` entry point; its `feature` plus background request kinds
+route to the configured model for default/grading/notebook/explain/chat/
+exam_questions. Retain Ollama URL/model behavior when switching back. OpenRouter
+uses fixed HTTPS endpoints in `openrouter_ai.py`, no credential-bearing redirects,
+bounded response bytes/times/output, and controlled errors. Never expose API keys
+or raw upstream errors. Its encrypted `ai_openrouter_key_encrypted` is managed only
+through admin-only `/api/admin/ai/openrouter`; redact its whole key prefix from
+ALL config/background responses. Model scanning validates `/key`, then reads the
+key-filtered `/models/user` catalog. Generic config saves cannot replace encrypted
+keys. Serialize config read-modify-write with the reentrant config lock.
+
+Native JSON schema output is optional by model capability; all grades/notebook
+results/questions retain server-side validation. Wrap native array schemas in a
+`result` object and unwrap before legacy rubric parsers. Never apply partial or
+truncated model completions as grades. Student dispatcher requests share an
+account-bound eight-per-minute limit and one outstanding request across features;
+CoTeacher interactive identities remain students. Teachers/admins are exempt
+from student rate/UI cooldowns, not shared queue, token or resource bounds.
+Keep notebook resubmission/worker spacing and chat cooldowns. Do not automatically
+fall back between models/providers or replay credit/auth/invalid-output failures.
+
+`exam_question_ai.py` authorizes current class teachers and creates unsaved,
+validated proposals only. The eager `exam-question-ai.js` supports build/revision/
+accept/decline and optional-description remix; existing form save/archive and
+version limits still own persistence. Exclude upload/diagram formats, never run
+generated code, and treat descriptions/source/proposals as untrusted data.
+`openrouter-admin.js` keeps key inputs transient and rejects stale identity/model
+responses. `docs/AI_PROVIDERS.md`, `tests/test_openrouter_ai.py` and
+`tests/openrouter_browser_checks.mjs` cover operation and synthetic checks. The
+browser fixture's `--mock-openrouter` flag stubs only the fixed transport boundary;
+never use real credentials or paid generations in regression tests.
+
+The dispatcher keeps the configured concurrency full while healthy, queues excess interactive and background work, applies a global cooldown when the selected provider reports overload, and retries overloaded requests. Assignment grading adds a durable submission-status layer with teacher queue inspection and cancellation; do not bypass the dispatcher with direct provider generation calls.
 
 The default teacher Reports view lists pending extension requests across all
 classes the teacher owns. Refreshing the feed preserves edits to pending forms.

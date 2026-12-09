@@ -58,6 +58,8 @@ from eagle_lab_features import register as register_eagle_lab_features
 from lab_reports import register as register_lab_reports, MAX_DRAFT_BYTES as MAX_LAB_REPORT_RESPONSE_BYTES
 import lab_exams
 import exam_builder
+import openrouter_ai
+import exam_question_ai
 import lab_diagrams
 from network_features import register as register_network_features
 from sandbox_containment import landlock_status
@@ -316,6 +318,8 @@ except Exception:
         "lesson_html": "<p>(No local lesson yet)</p>",
         "ai_explainer_enabled": True,
         "ai_notebook_feedback_enabled": True,
+        "ai_provider": "ollama",
+        "ai_openrouter_models": {},
         "ai_ollama_url": "http://127.0.0.1:11434",
         "ai_model": "gemma3:4b",
         "ai_rubric_context_tokens": 16384,
@@ -503,7 +507,7 @@ if not DEBUG_MODE:
 # -------------------------
 # Config load/save
 # -------------------------
-_cfg_lock = threading.Lock()
+_cfg_lock = threading.RLock()
 _cfg_cache: Optional[Dict[str, Any]] = None
 _cfg_cache_mtime_ns: Optional[int] = None
 _admin_tokens = AdministratorTokens()   # ephemeral, bounded lifetime
@@ -540,10 +544,11 @@ def _save_config(new_cfg: Dict[str, Any]) -> None:
         _cfg_cache_mtime_ns = PERSIST_FILE.stat().st_mtime_ns
 
 def _update_config(partial: Dict[str, Any]) -> Dict[str, Any]:
-    cfg = _load_config()
-    cfg.update(partial or {})
-    _save_config(cfg)
-    return cfg
+    with _cfg_lock:
+        cfg = _load_config()
+        cfg.update(partial or {})
+        _save_config(cfg)
+        return cfg
 
 
 def _bounded_int(value: Any, default: int, minimum: int, maximum: int) -> int:
@@ -604,6 +609,9 @@ def _configured_ai_timeout(cfg: Optional[Dict[str, Any]] = None) -> int:
 
 def _normalize_config_partial(partial: Dict[str, Any]) -> Dict[str, Any]:
     normalized = dict(partial or {})
+    if any(key.startswith('ai_openrouter_key') for key in normalized):
+        raise ValueError('Manage the OpenRouter API key in its private connection settings')
+    openrouter_ai.normalize(normalized)
     for key in ("infra_sim_enabled", "infra_sim_guest_enabled"):
         if key in normalized and type(normalized[key]) is not bool:
             raise ValueError("Simulator access must be enabled or disabled with a checkbox")
@@ -675,7 +683,7 @@ def _background_asset_url(filename: Any) -> str:
 
 
 def _config_with_background_urls(cfg: Dict[str, Any]) -> Dict[str, Any]:
-    decorated = dict(cfg)
+    decorated = openrouter_ai.public_config(cfg)
     light_asset = decorated.get("ide_background_light_asset")
     dark_asset = decorated.get("ide_background_dark_asset")
     home_asset = decorated.get("home_background_asset")
@@ -1647,6 +1655,11 @@ def _ai_identity(req):
     if _require_admin(req):
         return "admin"
     return "guest:" + _get_request_ip(req)
+
+
+def _ai_staff_unlimited(req):
+    teacher = _require_teacher(req)
+    return bool((teacher and not teacher.get('is_coteacher')) or _require_admin(req))
 
 
 def _rate_limit_is_blocked(store: dict, key: str, limit: int, window_seconds: float, now: Optional[float] = None) -> bool:
@@ -3033,7 +3046,7 @@ def admin_login():
 @app.get("/api/config")
 def get_config():
     cfg = _load_config()
-    sanitized = _config_with_background_urls(cfg)
+    sanitized = openrouter_ai.public_config(_config_with_background_urls(cfg))
     sanitized.update(_normalized_python_runtime_settings(cfg))
     sanitized.pop("admin_password_encrypted", None)
     sanitized.pop("admin_password_hash", None)
@@ -3061,7 +3074,7 @@ def save_config():
     else:
         return jsonify(ok=False, error="Settings data must be an object"), 400
     new_cfg = _update_config(partial)
-    if any(key in partial for key in ("ai_ollama_url", "ai_model", "ai_request_timeout_seconds")):
+    if any(key in partial for key in ("ai_ollama_url", "ai_model", "ai_request_timeout_seconds", "ai_provider", "ai_openrouter_models")):
         resetter = globals().get("_reset_ai_runtime_state")
         if callable(resetter):
             resetter()
@@ -3070,7 +3083,7 @@ def save_config():
         if callable(scheduler):
             scheduler()
     new_cfg.update(_normalized_python_runtime_settings(new_cfg))
-    new_cfg = _config_with_background_urls(new_cfg)
+    new_cfg = openrouter_ai.public_config(_config_with_background_urls(new_cfg))
     new_cfg.pop("admin_password_encrypted", None)
     new_cfg.pop("admin_password_hash", None)
     new_cfg.pop("admin_password_scheme", None)
@@ -6341,9 +6354,10 @@ def _ai_request_identity() -> str:
     user = _require_user(request)
     if user:
         return f"student:{str(user.get('email') or '').strip().lower()}"
-    teacher = _require_teacher(request)
+    teacher = _require_teacher(request, allow_coteacher=True)
     if teacher:
-        return f"teacher:{str(teacher.get('email') or '').strip().lower()}"
+        role = 'student' if teacher.get('is_coteacher') else 'teacher'
+        return f"{role}:{str(teacher.get('email') or '').strip().lower()}"
     if _require_admin(request):
         return f"admin:{ADMIN_ACCOUNT_EMAIL.lower()}"
     return f"ip:{_get_request_ip(request)}"
@@ -6375,6 +6389,8 @@ def _retry_after_seconds(response: Any, fallback: int = AI_OVERLOAD_MIN_PAUSE_SE
 
 def _perform_ollama_request(job: Dict[str, Any]) -> Dict[str, Any]:
     """Perform one network attempt. Queueing, overload pauses, and retries live in the dispatcher."""
+    if job.get("provider") == "openrouter":
+        return openrouter_ai.perform(sys.modules[__name__], job)
     r = None
     try:
         bounded_timeout = max(AI_MIN_TIMEOUT_SECONDS, min(float(job["timeout"]), AI_MAX_TIMEOUT_SECONDS))
@@ -6634,6 +6650,7 @@ def call_ollama_generate(
     request_label: str = "",
     request_metadata: Optional[Dict[str, Any]] = None,
     wait_for_capacity: bool = False,
+    feature: str = "default",
 ) -> Dict[str, Any]:
     prompt = str(prompt or "")
     if not prompt:
@@ -6644,9 +6661,17 @@ def call_ollama_generate(
             "error": f"AI prompt exceeds {MAX_AI_PROMPT_CHARS} characters",
             "status": 413,
         }
+    cfg = _load_config()
+    provider = cfg.get('ai_provider', 'ollama')
+    if feature == 'default':
+        feature = 'grading' if request_kind.startswith('assignment-') else 'notebook' if request_kind == 'notebook-practice' else feature
     try:
-        ollama_url = _normalize_ollama_url(ollama_url)
-        model = _normalize_ollama_model(model)
+        if provider == 'openrouter':
+            model = openrouter_ai.model_for(cfg, feature)
+            openrouter_ai.key_for(sys.modules[__name__], cfg)
+        else:
+            ollama_url = _normalize_ollama_url(ollama_url)
+            model = _normalize_ollama_model(model)
     except ValueError as exc:
         return {"ok": False, "error": str(exc), "status": 422}
 
@@ -6684,8 +6709,40 @@ def call_ollama_generate(
         payload["options"]["num_ctx"] = min(payload["options"]["num_ctx"], max(2048, ((required_context + 1023) // 1024) * 1024))
         if max_request_bytes is not None:
             request_bytes = len(json.dumps(payload, allow_nan=False).encode("utf-8"))
+    credential_fingerprint = openrouter_ai.fingerprint(cfg) if provider == 'openrouter' else ''
+    unwrap_json_result = False
+    if provider == 'openrouter':
+        url = openrouter_ai.BASE + '/chat/completions'
+        options = payload['options']
+        messages = [{'role':'user','content':prompt}]
+        payload = {'model':model,'messages':messages,'max_tokens':options['num_predict'],'stream':False,
+                   'provider':{'allow_fallbacks':False}}
+        if temperature is not None:payload['temperature']=options['temperature']
+        if response_schema is not None or json_response:
+            effective_schema = response_schema
+            if response_schema is not None and response_schema.get('type') == 'array':
+                # OpenAI-compatible strict output requires an object root. Keep
+                # legacy array parsers by unwrapping the validated response.
+                effective_schema = {'type':'object','properties':{'result':response_schema},'required':['result'],'additionalProperties':False}
+                unwrap_json_result = True
+            instruction = 'Return only valid JSON. '
+            if effective_schema is not None:instruction += 'Match this JSON schema exactly: '+json.dumps(effective_schema,ensure_ascii=False)
+            messages.insert(0,{'role':'system','content':instruction})
+            # Text-only models receive the schema in the prompt and remain
+            # subject to the feature's validators. Prefer native schema output.
+            with openrouter_ai._catalog_lock:
+                catalogs = list(openrouter_ai._catalogs.values())
+            supported = next((m.get('supported_parameters',[]) for _, models in catalogs for m in models if m['id']==model), [])
+            if 'structured_outputs' in supported and response_schema is not None:
+                payload['response_format']={'type':'json_schema','json_schema':{'name':'eagleide_response','strict':True,'schema':effective_schema}}
+                payload['provider']['require_parameters']=True
+            elif 'response_format' in supported:
+                payload['response_format']={'type':'json_object'}
+        request_bytes = len(json.dumps(payload,allow_nan=False).encode('utf-8'))
+        if max_request_bytes is not None and request_bytes>max_request_bytes:
+            return {'ok':False,'status':422,'error':'The AI request exceeds its byte limit','request_bytes':request_bytes}
     cache_key = hashlib.sha256(
-        json.dumps([url, model, prompt, payload.get("format"), payload["options"]], sort_keys=True).encode("utf-8")
+        json.dumps([url, model, prompt, payload, credential_fingerprint, feature], sort_keys=True).encode("utf-8")
     ).hexdigest()
     identity = str(request_identity or "").strip()
     if not identity:
@@ -6700,6 +6757,9 @@ def call_ollama_generate(
         history = _ai_request_history[identity]
         while history and history[0] <= now - 60.0:
             history.popleft()
+        if identity.startswith('student:') and len(history) >= 8:
+            _ai_metrics['rate_rejected'] += 1
+            return {'ok':False,'error':'Too many AI requests. Wait a minute and try again.','status':429,'retry_after':60}
         history.append(now)
     job_id = uuid.uuid4().hex
     job = {
@@ -6709,6 +6769,9 @@ def call_ollama_generate(
         "label": str(request_label or "")[:160],
         "metadata": dict(request_metadata or {}),
         "url": url,
+        "provider": provider,
+        "credential_fingerprint": credential_fingerprint,
+        "unwrap_json_result": unwrap_json_result,
         "model": model,
         "payload": payload,
         "timeout": timeout,
@@ -6726,6 +6789,8 @@ def call_ollama_generate(
         "event": threading.Event(),
     }
     with _ai_queue_condition:
+        if identity.startswith('student:') and any(item.get('identity') == identity and item.get('state') in {'queued','retrying','running'} for item in _ai_jobs.values()):
+            return {'ok':False,'error':'Your previous AI request is still processing. Please wait.','status':429,'retry_after':5}
         def queue_size():
             return sum(1 for item in _ai_jobs.values() if item.get("state") in {"queued", "retrying", "running"})
         # Durable background work waits for admission. Its generation timeout
@@ -6750,7 +6815,7 @@ def call_ollama_generate(
         result["request_bytes"] = request_bytes
     if num_ctx is not None or max_input_tokens is not None:
         result["input_tokens"] = input_tokens
-        result["context_tokens"] = payload["options"].get("num_ctx")
+        result["context_tokens"] = payload.get("options", {}).get("num_ctx", num_ctx)
     return result
 
 
@@ -6761,6 +6826,17 @@ def admin_test_ai():
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):
         return jsonify(ok=False, error="Settings data must be an object"), 400
+    cfg = _load_config()
+    if cfg.get('ai_provider') == 'openrouter':
+        try:
+            model = openrouter_ai.model_for(cfg)
+        except openrouter_ai.ProviderError as exc:
+            return jsonify(ok=False, error=str(exc)), exc.status
+        _reset_ai_runtime_state()
+        result = call_ollama_generate('', '', 'Reply with exactly: EagleIDE AI ready', timeout=_configured_ai_timeout(cfg), num_predict=24, use_cache=False)
+        if not result.get('ok'):
+            return jsonify(ok=False, error=result.get('error') or 'AI test failed'), int(result.get('status') or 502)
+        return jsonify(ok=True, model=model, message=f'OpenRouter and {model} are ready.')
     try:
         ollama_url = _normalize_ollama_url(data.get("ai_ollama_url"))
         model = _normalize_ollama_model(data.get("ai_model"))
@@ -6830,7 +6906,7 @@ def api_explain():
     allowed, error = _effective_ai_enabled(request, data)
     if not allowed:
         return jsonify(ok=False, error=error or "AI unavailable"), 403
-    if not _ai_request_limits.admit(_ai_identity(request)):
+    if not _ai_staff_unlimited(request) and not _ai_request_limits.admit(_ai_identity(request)):
         return jsonify(ok=False, error="Too many AI requests. Try again shortly."), 429
     cfg = _load_config()
     code = data.get("code", "")
@@ -6850,7 +6926,7 @@ def api_explain():
         cfg.get("ai_ollama_url", ""),
         cfg.get("ai_model", "gemma3:4b"),
         pretext + code,
-        timeout=_configured_ai_timeout(cfg),
+        timeout=_configured_ai_timeout(cfg), feature="explain",
     )
     if not res.get("ok"):
         return jsonify(
@@ -6858,7 +6934,7 @@ def api_explain():
             error=res.get("error", "AI error"),
             cooldown=res.get("retry_after", 0),
         ), int(res.get("status") or 502)
-    return jsonify(ok=True, text=res.get("text", ""), cooldown=random.randint(30, 90))
+    return jsonify(ok=True, text=res.get("text", ""), cooldown=0 if _ai_staff_unlimited(request) else random.randint(30, 90))
 
 # -------------------------
 # Challenge system (CSV)
@@ -7070,7 +7146,7 @@ def challenge_score():
         cfg.get("ai_ollama_url", ""),
         cfg.get("ai_model", "gemma3:4b"),
         prompt,
-        timeout=_configured_ai_timeout(cfg),
+        timeout=_configured_ai_timeout(cfg), feature="grading",
     )
     if not res.get("ok"):
         return jsonify(ok=False, error=res.get("error", "AI error")), int(res.get("status") or 502)
@@ -7190,8 +7266,8 @@ def assistant_chat():
         _prune_assistant_sessions(now)
         last = _ASSISTANT_LAST.get(sid, 0)
         remain = ASSISTANT_COOLDOWN - int(now - last)
-        if remain > 0:
-            return jsonify(ok=False, error="Cooldown", cooldown=remain), 429
+        if remain > 0 and not _ai_staff_unlimited(request):
+            return jsonify(ok=False, error="Please wait before sending another chat request.", cooldown=remain), 429
         _ASSISTANT_LAST[sid] = now
 
     # Build prompt: fixed guardrails + optional admin preprompt + condensed transcript
@@ -7236,7 +7312,7 @@ def assistant_chat():
         cfg.get("ai_ollama_url", ""),
         cfg.get("ai_model", "gemma3:4b"),
         prompt,
-        timeout=_configured_ai_timeout(cfg),
+        timeout=_configured_ai_timeout(cfg), feature="chat",
     )
     if not res.get("ok"):
         return jsonify(
@@ -7248,7 +7324,7 @@ def assistant_chat():
     with _ASSISTANT_LOCK:
         _ASSISTANT_LAST[sid] = time.time()
         _prune_assistant_sessions(time.time())
-    return jsonify(ok=True, reply=(res.get("text") or "").strip(), cooldown=ASSISTANT_COOLDOWN)
+    return jsonify(ok=True, reply=(res.get("text") or "").strip(), cooldown=0 if _ai_staff_unlimited(request) else ASSISTANT_COOLDOWN)
 
 # -------------------------
 # IDE document and its fingerprinted stylesheet imports
@@ -11412,7 +11488,7 @@ def _generate_assignment_rubric_response(reference_id: str, diagnostics: dict):
     diagnostics["stage"] = "configuration"
     cfg = _load_config()
     try:
-        model = _normalize_ollama_model(cfg.get("ai_model", "gemma3:4b"))
+        model = openrouter_ai.model_for(cfg,'grading') if cfg.get('ai_provider') == 'openrouter' else _normalize_ollama_model(cfg.get("ai_model", "gemma3:4b"))
     except ValueError as exc:
         return fail(str(exc), 422, "rubric_configuration_error")
     context_limit = _bounded_int(cfg.get("ai_rubric_context_tokens"), RUBRIC_CONTEXT_TOKENS, 2048, 65536)
@@ -13537,7 +13613,7 @@ def grade_written_response():
         cfg.get("ai_ollama_url", ""),
         cfg.get("ai_model", "gemma3:4b"),
         prompt,
-        timeout=_configured_ai_timeout(cfg),
+        timeout=_configured_ai_timeout(cfg), feature="grading",
     )
     if not res.get("ok"):
         return jsonify(ok=False, error=res.get("error", "AI error")), int(res.get("status") or 502)
@@ -13886,10 +13962,10 @@ def teacher_class_mastery_feedback(class_id: str):
         cfg.get("ai_ollama_url", ""),
         cfg.get("ai_model", "gemma3:4b"),
         prompt,
-        timeout=_configured_ai_timeout(cfg),
+        timeout=_configured_ai_timeout(cfg), feature="grading",
     )
     if not res.get("ok"):
-        return jsonify(ok=False, error="AI service unavailable"), 502
+        return jsonify(ok=False, error=res.get("error") or "AI service unavailable"), int(res.get("status") or 502)
     feedback = str(res.get("text") or "")
     feedback = re.sub(r"\bLearner_\d{4}\b", lambda match: feedback_names.get(match.group(), match.group()), feedback)
     return jsonify(ok=True, feedback=_sanitize_ai_feedback_text(feedback))
@@ -14230,6 +14306,8 @@ _eagle_lab_store = register_eagle_lab_features(
 _lab_report_drafts = register_lab_reports(app, sys.modules[__name__], base_dir=LAB_REPORT_DATA_DIR)
 lab_exams.register(app, sys.modules[__name__])
 exam_builder.register(app, sys.modules[__name__])
+openrouter_ai.register(app, sys.modules[__name__])
+exam_question_ai.register(app, sys.modules[__name__])
 _lab_diagrams = lab_diagrams.register(app, sys.modules[__name__], EAGLE_LAB_DATA_DIR / "diagrams")
 register_classroom_features(app, socketio)
 editor_annotations.register(app, sys.modules[__name__])
