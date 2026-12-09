@@ -73,7 +73,47 @@ In the exam builder, choose a question format, then click **Build with AI** insi
 its normal editor. Describe the intended question, choose whether to include a
 reference code snippet or coding starter, set rigor from 1–10, and optionally
 select one focus: Concept, Vocabulary, explain, create, synthesize, troubleshoot,
-or analyze. Clicking the selected focus again clears it.
+analyze, apply, compare, predict, trace, evaluate, justify, test, or optimize.
+Clicking the selected focus again clears it. Synthesize means combining ideas in
+one self-contained question, while retaining the chosen response format.
+
+The **Difficulty / rigor** slider shows a concrete description at every level.
+Its selected level and full calibration are sent to the model. Difficulty means
+cognitive work rather than obscure vocabulary or longer wording. For example:
+
+| Level | Requested demand |
+| --- | --- |
+| 1 | Recall one fact or perform a direct operation, with no inference. |
+| 3 | Apply a familiar rule in one or two direct steps. |
+| 5 | Connect two taught ideas in a standard multi-step task. |
+| 7 | Solve an unfamiliar problem with a meaningful constraint or edge case. |
+| 10 | Transfer concepts to a novel bounded scenario, evaluate alternatives, and justify a robust solution and its failure cases. |
+
+The prompt keeps the requested topic, prerequisites and response format. Higher
+rigor multiple choice uses a reasoning scenario and misconception-based choices;
+it does not become an essay. Remix preserves the source question's approximate
+difficulty rather than applying the hidden new-question slider value. Teachers
+still review whether a generated question meets their students' learning level.
+
+**Enable thinking** is available for builds, revisions and remix. It defaults off
+to request faster output. Ollama receives the `think` flag. OpenRouter receives
+its reasoning control where supported, with reasoning text excluded. Advertised
+mandatory-thinking models use the lowest supported effort when off; models without
+an advertised control use their default. Unknown/dynamic OpenRouter models receive
+a best-effort request. The result reports these limitations. Turning thinking on
+can increase latency and billed tokens. Model/server support determines whether
+thinking can actually be disabled. The output budget grows from 1,600 tokens
+(2,200 with code) to at most 4,096 with thinking; advertised reasoning-budget
+support caps OpenRouter thinking at 1,024 tokens within that total.
+
+Question authoring requests only fields used by the selected format, constrains
+language/response-length values, and avoids repeating native schemas in the
+OpenRouter prompt. It sends only the latest proposal for revisions. The response
+handler tolerates JSON fences, surrounding prose, a single-question wrapper,
+trailing commas, literal code newlines, known language names and explicit answer
+letters/text/indexes. It does not invent a missing answer, accept duplicate choices,
+complete truncated JSON, execute code, or automatically spend another generation
+on repair. Provider latency and model instruction-following still vary.
 
 Review the proposed question, code, options and teacher-only answer guidance.
 **Accept into question form** fills the ordinary form for further editing;
@@ -82,6 +122,15 @@ revision of the previous proposal. Errors retain the previous proposal, which
 can still be reviewed or accepted. Generated code is never executed as part of
 authoring, and accepting a proposal does not publish or save the exam. A teacher
 must check correctness and save the normal question form.
+
+When a final answer cannot be validated, **Show error details & raw AI output**
+expands the specific validation reason and up to 16,000 characters of final answer
+text. A truncated final answer can also be inspected, but cannot be accepted.
+The disclosure renders text rather than HTML, remains teacher-only, and is cleared
+on the next request or closing the dialog. Responses are private/no-store; raw
+diagnostics are not saved in the exam/archive or a diagnostic log. Provider HTTP
+bodies, credentials and separate reasoning fields are never included. A previous
+valid proposal remains reviewable after a failed revision.
 
 Existing response questions have **Remix with AI**. It has one optional request
 box, uses the existing question as context, and preserves its format, weight and
@@ -94,7 +143,7 @@ and remix, including Ollama.
 
 Implementation: `openrouter_ai.py`, `exam_question_ai.py`,
 `static/js/openrouter-admin.js`, and `static/js/exam-question-ai.js`. Regression
-coverage includes `tests/test_openrouter_ai.py` and the existing AI, notebook,
+coverage includes `tests/test_openrouter_ai.py`, `tests/test_exam_question_ai.py` and the existing AI, notebook,
 assignment, authentication and exam suites. `tests/openrouter_browser_checks.mjs`
 uses the temporary agenda fixture's explicit `--mock-ai --mock-openrouter` flags
 and existing `EAGLE_LAB_*` browser settings. It checks admin connection/model
@@ -107,4 +156,6 @@ API references:
 [key details](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key),
 [filtered models](https://openrouter.ai/docs/api/api-reference/models/list-models-filtered-by-user-provider-preferences-privacy-settings-and-guardrails),
 [structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs),
-[error handling](https://openrouter.ai/docs/api/reference/errors-and-debugging).
+[error handling](https://openrouter.ai/docs/api/reference/errors-and-debugging),
+[OpenRouter reasoning controls](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens),
+[Ollama thinking controls](https://docs.ollama.com/capabilities/thinking).

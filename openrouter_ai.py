@@ -64,6 +64,30 @@ def model_for(config, feature='default'):
     return model
 
 
+def model_metadata(model):
+    with _catalog_lock:
+        return next((m for _,models in reversed(list(_catalogs.values())) for m in models if m['id']==model),None)
+
+
+def reasoning_for(model,enabled):
+    """Honor known capability limits; unknown/dynamic models use gateway best effort."""
+    metadata=model_metadata(model)
+    info=(metadata or {}).get('reasoning') or {}
+    supported=(metadata or {}).get('supported_parameters',[])
+    if metadata is not None and not info and not {'reasoning','reasoning_effort'}.intersection(supported):
+        return None,'This model does not advertise a thinking control; its default behavior was used.'
+    control={'enabled':enabled,'exclude':True}
+    if info.get('mandatory') and not enabled:
+        control={'exclude':True}
+        efforts=info.get('supported_efforts')
+        if isinstance(efforts,list):
+            lowest=next((e for e in ('minimal','low','medium','high','xhigh','max') if e in efforts),None)
+            if lowest:control['effort']=lowest
+        return control,'This model requires thinking; its lowest advertised effort was requested where available.'
+    if enabled and info.get('supports_max_tokens'):control['max_tokens']=1024
+    return control,'Thinking was requested.' if enabled else 'Thinking off was requested; some models may still reason internally.'
+
+
 def error_for(status, retry_after=0):
     messages = {400:'OpenRouter rejected the model parameters. Check the selected model and its supported features.',
                 401:'OpenRouter rejected the API key. Ask an administrator to reconnect it.',
@@ -141,7 +165,8 @@ def catalog(eagle, key, *, refresh=False):
             continue
         models.append({'id':model['id'],'name':str(model.get('name') or model['id'])[:200],
                        'context_length':model.get('context_length') if type(model.get('context_length')) is int else 0,
-                       'supported_parameters':[p for p in model.get('supported_parameters',[]) if p in {'response_format','structured_outputs'}],
+                       'supported_parameters':[p for p in model.get('supported_parameters',[]) if p in {'response_format','structured_outputs','reasoning','reasoning_effort'}],
+                       'reasoning':{k:v for k,v in (model.get('reasoning') or {}).items() if k in {'mandatory','supported_efforts','supports_max_tokens'}},
                        'pricing':{k:str((model.get('pricing') or {}).get(k,''))[:40] for k in ('prompt','completion')}})
     models.sort(key=lambda m:m['name'].lower())
     with _catalog_lock:
@@ -164,9 +189,14 @@ def perform(eagle, job):
         if choice.get('error'):
             raise error_for(502)
         reason=choice.get('finish_reason')
-        if reason in {'length','content_filter','error'}:
-            raise ProviderError('OpenRouter stopped before completing a usable response ('+reason+'). Try a shorter request or another model.',422)
         text=(choice.get('message') or {}).get('content')
+        if reason in {'length','content_filter','error'}:
+            failure={'ok':False,'error':'OpenRouter stopped before completing a usable response ('+reason+'). Try thinking off, a shorter request or another model.','status':422}
+            if reason=='length' and job.get('kind')=='exam-question' and isinstance(text,str) and key not in text:
+                failure['raw_output']=text[:16000]
+                failure['raw_output_truncated']=len(text)>16000
+            eagle._record_ai_failure()
+            return failure
         if not isinstance(text,str) or not text.strip() or len(text)>eagle.MAX_AI_RESPONSE_CHARS:
             raise ProviderError('OpenRouter returned an empty, invalid or oversized answer. Try another model.')
         if key in text:
