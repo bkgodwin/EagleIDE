@@ -2016,7 +2016,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
             window.AssignmentWorkflow?.refreshNotifications?.();
           }
           if (msg?.classId && [currentTeacherClassId, activeAssignmentsClassId, getSelectedStudentClassId()].includes(msg.classId)) {
-            loadAssignments(msg.assignmentId ? [msg.assignmentId] : []);
+            if(!window.LabExams?.isActive()){loadAssignments(msg.assignmentId ? [msg.assignmentId] : []);window.LessonPlans?.loadHomePlan?.();}
           }
         });
         socket.on('classroom_settings_updated', (msg) => {
@@ -6562,7 +6562,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       reloadAssignments: loadAssignments, renderStudent: renderStudentAssignments,
       questions: assignmentReference => {
         const assignment = getAssignmentByName(assignmentReference);
-        if (assignment?.assignmentType === 'lab_report') {
+        if (['lab_report','exam'].includes(assignment?.assignmentType)) {
           return window.EagleFeatures?.openLabReport?.(assignment.id || assignmentReference, assignment);
         }
         return openQuestions(assignmentReference);
@@ -8762,7 +8762,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           <button type="button" class="assignment-title-row" data-id="${escapeHtml(a.id || a.name)}" aria-expanded="${currentAdminAssignmentName === (a.id || a.name)}" aria-controls="assignmentWorkspace">
             <span class="assignment-library-card-top"><span class="assignment-state is-${a.gradingCompletedAt ? 'complete' : (a.examMode?a.examOpen:a.active) ? 'open' : 'locked'}">${a.gradingCompletedAt ? 'Complete' : (a.examMode?a.examOpen:a.active) ? 'Open' : 'Locked'}</span><span class="assignment-library-kind">${a.examMode ? 'Exam' : a.assignmentType === 'lab_report' ? 'Lab report' : a.allowFileSubmission === false ? 'Quiz' : 'Files'}${a.allowFileSubmission !== false && a.quiz?.questions?.length ? ' + quiz' : ''}</span></span>
             <strong>${escapeHtml(a.name)}</strong>
-            <span class="assignment-library-card-meta">${a.examMode?'Manual exam access':a.dueAt ? `Due ${escapeHtml(assignmentDueLabel(a.dueAt))}` : 'No due date'}</span>
+            <span class="assignment-library-card-meta">${a.examMode?(a.examDate?'Exam '+escapeHtml(a.examDate):'Manual exam access'):a.dueAt ? `Due ${escapeHtml(assignmentDueLabel(a.dueAt))}` : 'No due date'}</span>
             <span class="assignment-library-card-meta">${(a.submissions || []).filter(sub => !sub.withdrawn).length} turned in <span aria-hidden="true">·</span> ${(a.allowFileSubmission === false ? 0 : (a.maxScore || 0)) + (a.quiz?.totalPoints || 0)} points${!isCoTeacher() && a.pendingExtensionRequests ? ` · ${a.pendingExtensionRequests} extension request${a.pendingExtensionRequests === 1 ? '' : 's'}` : ''}</span>
           </button>
           ${a.examMode&&!isCoTeacher()?`<button type="button" class="assignment-exam-card-action" data-exam-card="${escapeHtml(a.id)}">▥ Exam dashboard</button>`:''}
@@ -9165,9 +9165,11 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     });
 
     document.getElementById('newAssignmentBtn').addEventListener('click', () => showAssignmentModal());
+    document.getElementById('newExamBtn').addEventListener('click', () => window.ExamBuilder.open(null, {classId:activeAssignmentsClassId || currentTeacherClassId, onSaved:loadAssignments}));
     document.getElementById('openDashAssignmentsBtn')?.addEventListener('click', () => openTeacherDashboard('dash-assignments'));
 
     function showAssignmentModal(existingAssignment = null) {
+      if(existingAssignment?.examMode||existingAssignment?.assignmentType==='exam')return window.ExamBuilder.open(existingAssignment,{onSaved:loadAssignments});
       const effectiveClassId = existingAssignment?.targetClassId || activeAssignmentsClassId || currentTeacherClassId;
       const availableSkills = teacherSkills || [];
       const selectedTags = existingAssignment?.skillTags || [];
@@ -9184,7 +9186,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           <label>Assignment Name</label>
           <input type="text" id="modalAssignmentName" value="${escapeHtml(existingAssignment?.name || '')}" ${existingAssignment ? 'disabled' : ''} placeholder="e.g., Loops Practice 1" />
           <label>Assignment Type</label>
-          <label class="lab-exam-composer"><input type="checkbox" id="modalLabExamMode" ${existingAssignment?.examMode ? 'checked' : ''} ${existingAssignment?.releasedAt ? 'disabled' : ''}> Exam mode · manually opened, focus monitored</label><select id="modalAssignmentType"><option value="standard" ${existingAssignment?.assignmentType !== 'lab_report' ? 'selected' : ''}>Standard assignment</option><option value="lab_report" ${existingAssignment?.assignmentType === 'lab_report' ? 'selected' : ''}>Lab report</option></select>
+          <label class="lab-exam-composer" hidden><input type="checkbox" id="modalLabExamMode" ${existingAssignment?.examMode ? 'checked' : ''} ${existingAssignment?.releasedAt ? 'disabled' : ''}> Exam mode · manually opened, focus monitored</label><select id="modalAssignmentType"><option value="standard" ${existingAssignment?.assignmentType !== 'lab_report' ? 'selected' : ''}>Standard assignment</option><option value="lab_report" ${existingAssignment?.assignmentType === 'lab_report' ? 'selected' : ''}>Lab report</option></select>
           <div class="option-help" data-assignment-kind-help></div>
           <label>Task Description</label>
           <textarea id="modalAssignmentTask" placeholder="Describe what students need to do...">${escapeHtml(existingAssignment?.task || '')}</textarea>
@@ -10107,6 +10109,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     async function openQuizGradingModal(assignmentReference, studentEmail) {
       const { assignment, submission } = getSubmissionForAssignment(assignmentReference, studentEmail);
       if (!assignment || !submission) return;
+      if(assignment.examMode)return window.EagleFeatures.openExamDashboard(assignment);
       const lab = assignment.assignmentType === 'lab_report';
       const auth = JSON.stringify(assignmentManagerHeaders());
       if (lab) {

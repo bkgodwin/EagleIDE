@@ -1651,3 +1651,12 @@ Public learning access
 Visitors and students without a joined class can browse published agendas by teacher and class, use Wiki tools, run temporary IDE code, and explore the public Lab tools. Their Python runs cannot import modules or access files; their IDE and Simulator work is not saved to an account. Joining a class restores the normal student workspace and approved imports. Existing account files and Data Center class grants are preserved.
 
 The Lab's single class selector filters assessed Infra Sim Labs. School-wide and per-class Infra settings now control assessed labs; Starter Labs, scenarios, and the example are public. Individual lab assignments and Data Center grants retain their existing checks. Public agendas expose only published current/past weeks, public notes, and currently referenced snapshots. Guest file links open temporary IDE code without creating Home files.
+
+
+DEDICATED EXAMS
+Create new exam in the teacher assignment dashboard opens the dedicated builder.
+Exams have dated agenda cards, randomized pools and question versions, mandatory
+starred questions, timed attempts, percentage/letter grades, and roster read-aloud
+and extended-time accommodations. The Lab lists ordinary lab reports only.
+See docs/EXAMS.md for operation, security boundaries, browser speech support,
+legacy exam migration and verification.

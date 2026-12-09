@@ -1,0 +1,105 @@
+# Exams
+
+Choose **Create new exam** beside **Create new assignment** in the teacher's
+assignment dashboard. Exams remain in that assignment library, with the same
+folders, copying and management tools. They use their own builder and
+`assignmentType: exam`; The Lab lists ordinary lab reports only.
+
+The builder shows exam settings, the current question pool, and a format menu or
+searchable personal question archive. Select a format before opening its editor.
+The editor includes a live student preview, point weight, and the relevant
+response controls. Multiple-choice answer rows let you select correct answers
+directly. Written responses offer short or long response areas. Existing report
+formats, image/video instructions, coding responses and diagrams remain available.
+
+Saved questions automatically enter the private archive, including question
+versions, even before the exam itself is saved. Reusing a question makes an
+independent copy. An author's media can be reused across classes they currently
+manage, while other authors' private files remain unavailable. The archive
+retains questions after an exam is deleted. Limits are 200 pool items per exam,
+12 versions per response question, 2 MB of authored question data per exam, and
+3,000 archive entries / 32 MB per teacher. Archive capacity rejects new entries
+without discarding existing questions.
+
+**Questions per attempt** counts response questions, including starred mandatory
+questions. Zero means all response questions. For 30 response questions, a count
+of 20 and two stars gives each student 20 questions including both stars.
+Instructions appear for everyone and do not consume response slots. Each
+selected question gets one randomly chosen version. Question order and
+multiple-choice option order are always shuffled for new exams. Display-only
+instructions retain their positions; response questions shuffle across the whole
+pool. Keep question-specific context inside the question rather than in a
+neighboring instruction item. Retests draw again; random draws may overlap.
+
+Point values weight the selected attempt. Students see a percentage rounded to
+one decimal and a ten-point letter grade: A at 90, B at 80, C at 70, D at 60,
+otherwise F. Different draws may have different raw totals. Highest-score
+selection compares percentages. Manual questions show **In progress** until
+graded in the **Exam dashboard**, which retains every immutable attempt and
+its selected versions. Fully graded percentage summaries appear immediately;
+teachers still explicitly release detailed, read-only answer reviews. Those
+reviews contain only the student's own questions and responses, without keys or
+raw earned-point breakdowns.
+
+An **Exam Date** places a special card on the class agenda, independently of
+published lesson text and assignment due dates. Weekend exams appear beneath the
+week. Future weeks with scheduled exams expose exam metadata without exposing
+future lesson content. The **Start** button appears after the teacher opens
+access in the Exam dashboard, or grants individual access. A completed attempt
+requires an explicit retest or return-for-changes before another attempt is
+available. Opening/closing access and grading refresh agenda cards through the
+existing authorized classroom socket event.
+
+Set **Time limit** in whole minutes, up to 480; zero is untimed. The server records
+an absolute deadline when the student starts. Pauses, page suspension, reloads
+and disconnections do not reset or stop it. A timer shows remaining time. On the
+first request at or after expiry, the server closes and grades the last saved
+work and stops active/queued exam execution. Late writes/runs are rejected.
+Offline edits that never reached the server cannot be recovered as timed answers.
+Teacher-returned work starts a new authorized attempt with its own time limit.
+
+In the roster's **Edit accommodations**, set the timed-exam multiplier
+(1–5, such as 1.5 for 50% extra time) and **Read exam questions and answer options
+aloud**. These are separate from assignment deadline weekdays. The effective
+duration and adjustment note appear on the student's agenda card. Timing and
+read-aloud settings are captured when an attempt starts; other students'
+accommodations are never exposed.
+
+Written, fill-in-the-blank and multiple-choice questions can include a read-only
+Python/JavaScript reference block. Enable **Run and Shell** to allow execution.
+The server verifies the exact authored source and selected version before
+admission, including queued runs. Runs retain the existing isolated sandbox,
+resource limits, shared execution admission and lack of personal file access.
+
+Read aloud uses the operating system's Web Speech synthesis API from a speaker
+button beside each question and answer option. It is supported by current Safari
+on iPadOS and Chrome/Edge on Windows. Device voices, language packs, audio volume
+and administrative browser policies can affect availability. Local voices are
+preferred where present; otherwise the browser's default voice is used. No
+external speech service is called by EagleIDE. Unsupported devices show a visible
+message. Speech stops on pause, exit or an account change. References:
+[MDN SpeechSynthesis](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis),
+[browser support](https://caniuse.com/speech-synthesis).
+
+Answer keys, unused questions and unused versions stay server-side. Student
+question, draft, upload, execution and review routes enforce current membership,
+attempt identity, deadline and tab lease. Authenticated responses use no-store
+caching. The existing focus, fullscreen and clipboard protections remain in
+place. A browser cannot prevent another device, screenshots, a modified client,
+or all operating-system multitasking; focus/clipboard signals are deterrents,
+not proof of misconduct or a secure kiosk. See
+[the existing security model](LAB_REPORT_EXAMS.md).
+
+Existing report exams remain readable. Open one through **Edit** in the
+assignment dashboard, choose its Exam Date, and save to move it into the new
+system. Existing attempts and choice mappings are retained. Questions, class,
+pool size and timing remain immutable after the first attempt; copy the exam for
+new content. Titles, student instructions and the schedule date can still change.
+
+Regression coverage: `tests/test_exam_builder.py` plus the existing exam suites.
+Run `node tests/exam_builder_browser_checks.mjs` with the same `EAGLE_LAB_*`
+fixture settings documented for other Lab browser checks. It uses only temporary
+accounts and tests real authoring, archive search, closed/open agenda cards,
+variants, read-only execution, accommodations and percentage results in Chromium
+and an iPad-shaped WebKit viewport, plus light/dark and narrow layouts. Speech
+output is stubbed at the device boundary; audible output needs a physical device.

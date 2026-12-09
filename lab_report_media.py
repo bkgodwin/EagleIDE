@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import exam_builder
 import io
 import json
 import os
@@ -96,7 +97,7 @@ def register(app, eagle, *, base_dir: Path):
         path = owner_dir(email) / (image_id + '.jpg') if email else None
         if not path or not path.is_file():
             assignment = eagle._load_assignment(str(request.args.get('assignment_id') or ''))
-            if not assignment or assignment.get('assignmentType') != 'lab_report':
+            if not assignment or assignment.get('assignmentType') not in {'lab_report', 'exam'}:
                 return jsonify(ok=False, error='Image not found'), 404
             class_id = assignment.get('targetClassId')
             teacher = eagle._require_teacher(request, allow_coteacher=True)
@@ -104,7 +105,9 @@ def register(app, eagle, *, base_dir: Path):
             allowed = eagle._require_admin(request) or (teacher and eagle._class_dashboard_access(teacher['email'], class_id)) or (student and (assignment.get('releasedAt') or assignment.get('active')) and eagle._user_in_class(eagle._find_user(student['email']) or {}, class_id))
             if not allowed:
                 return jsonify(ok=False, error='Report access required'), 403
-            questions = (assignment.get('quiz') or {}).get('questions') or []
+            import lab_exams
+            quiz = lab_exams.readable_quiz(assignment, student['email']) if student and not teacher and lab_exams.enabled(assignment) else assignment.get('quiz') or {}
+            questions = quiz.get('questions') or []
             text = '\n'.join([str(assignment.get('task') or '')] + [str(q.get('question') or '') + '\n' + '\n'.join(q.get('steps') or []) for q in questions])
             dedicated = any(q.get('type') == 'image' and q.get('mediaId') == image_id for q in questions)
             if image_id not in IMAGE_TOKEN.findall(text) and not dedicated:
@@ -114,7 +117,8 @@ def register(app, eagle, *, base_dir: Path):
             paths = list(base.glob('*/' + image_id + '.jpg'))
             path = paths[0] if paths else None
             try:
-                if not path or json.loads(path.with_suffix('.json').read_text(encoding='utf-8')).get('class_id') != class_id:
+                source_class = json.loads(path.with_suffix('.json').read_text(encoding='utf-8')).get('class_id') if path else None
+                if not path or (source_class != class_id and not exam_builder.media_access(eagle, assignment, path, source_class)):
                     return jsonify(ok=False, error='Image not found'), 404
             except (OSError, ValueError):
                 return jsonify(ok=False, error='Image not found'), 404

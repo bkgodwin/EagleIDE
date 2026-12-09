@@ -577,6 +577,7 @@
   }
 
   async function gradeByQuestion(a) {
+    if(a.examMode)return window.EagleFeatures.openExamDashboard(a);
     const lab = a.assignmentType === 'lab_report';
     const questions = (a.quiz?.questions || []).map((q, index) => ({...q, number:index+1}))
       .filter(q => ['written','written_code','diagram_response'].includes(q.type));
@@ -1071,7 +1072,7 @@
   }
   function accommodationLabel(student) {
     const a = student.accommodations || {};
-    return a.noDueDate ? 'No due date' : a.extendedWeekdays ? `+${a.extendedWeekdays} weekday${a.extendedWeekdays === 1 ? '' : 's'}` : 'None';
+    return [a.noDueDate ? 'No due date' : a.extendedWeekdays ? `+${a.extendedWeekdays} weekdays` : '',a.examTimeMultiplier>1?`Exam time ×${a.examTimeMultiplier}`:'',a.examReadAloud?'Exam read aloud':''].filter(Boolean).join(' · ') || 'None';
   }
   function bindClass(root, cls) {
     root.querySelector('.assignment-save-window')?.addEventListener('click', async event => {
@@ -1082,10 +1083,10 @@
     });
     root.querySelectorAll('.assignment-accommodation-edit').forEach(button => button.onclick = () => {
       const student = cls.students.find(s => s.email === button.dataset.email), value = student.accommodations || {};
-      const m = modal(`Accommodations · ${student.name || student.email}`, `<label>Additional weekdays<input type="number" class="accommodation-days" min="0" max="365" step="1" value="${value.extendedWeekdays || 0}"></label><p>Weekends are skipped: Friday plus two weekdays is Tuesday.</p><label><input type="checkbox" class="accommodation-no-due" ${value.noDueDate ? 'checked' : ''}> No due date — accept late submissions</label><p>This student sees their own adjusted deadline. A teacher's manual lock still applies.</p><p role="status"></p><div class="modal-actions"><button type="button" class="btn run accommodation-save">Save accommodations</button></div>`);
+      const m = modal(`Accommodations · ${student.name || student.email}`, `<label>Additional weekdays<input type="number" class="accommodation-days" min="0" max="365" step="1" value="${value.extendedWeekdays || 0}"></label><p>Weekends are skipped: Friday plus two weekdays is Tuesday.</p><label><input type="checkbox" class="accommodation-no-due" ${value.noDueDate ? 'checked' : ''}> No due date — accept late submissions</label><p>This student sees their own adjusted deadline. A teacher's manual lock still applies.</p><label>Timed exam multiplier<input type="number" class="accommodation-exam-time" min="1" max="5" step="0.25" value="${value.examTimeMultiplier || 1}"></label><p>1 = standard time, 1.5 = 50% extra time, 2 = double time. Applies when a new attempt starts.</p><label><input type="checkbox" class="accommodation-read-aloud" ${value.examReadAloud ? 'checked' : ''}> Read exam questions and answer options aloud</label><p role="status"></p><div class="modal-actions"><button type="button" class="btn run accommodation-save">Save accommodations</button></div>`);
       m.root.querySelector('.accommodation-save').onclick = async event => {
         event.target.disabled = true;
-        try {await mutate(`/api/teacher/classes/${encodeURIComponent(cls.id)}/accommodations`,{studentEmail:student.email,timeZone:cls.settings?.assignment_submission_window?.timeZone || localZone(),accommodations:{extendedWeekdays:Number(m.root.querySelector('.accommodation-days').value),noDueDate:m.root.querySelector('.accommodation-no-due').checked}}); m.close(); await bridge.reloadClasses(); await bridge.reloadAssignments();}
+        try {await mutate(`/api/teacher/classes/${encodeURIComponent(cls.id)}/accommodations`,{studentEmail:student.email,timeZone:cls.settings?.assignment_submission_window?.timeZone || localZone(),accommodations:{extendedWeekdays:Number(m.root.querySelector('.accommodation-days').value),noDueDate:m.root.querySelector('.accommodation-no-due').checked,examTimeMultiplier:Number(m.root.querySelector('.accommodation-exam-time').value),examReadAloud:m.root.querySelector('.accommodation-read-aloud').checked}}); m.close(); await bridge.reloadClasses(); await bridge.reloadAssignments();}
         catch(error) {m.root.querySelector('[role="status"]').textContent = error.message; event.target.disabled = false;}
       };
     });

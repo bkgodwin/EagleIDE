@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import exam_builder
 import hashlib
 import json
 import os
@@ -171,7 +172,7 @@ def register(app, eagle, *, base_dir: Path):
         if not student:
             return None, None, (jsonify(ok=False, error="Student login required"), 401)
         assignment = eagle._load_assignment(reference)
-        if not assignment or assignment.get("assignmentType") != "lab_report":
+        if not assignment or assignment.get("assignmentType") not in {"lab_report", "exam"}:
             return None, None, (jsonify(ok=False, error="Lab report assignment not found"), 404)
         if not (assignment.get("releasedAt") or assignment.get("active")):
             return None, None, (jsonify(ok=False, error="Lab report assignment not found"), 404)
@@ -219,7 +220,7 @@ def register(app, eagle, *, base_dir: Path):
         reason = eagle.assignment_workflow.submission_error(eagle, assignment, student)
         if not lab_exams.enabled(assignment) and not reason and limit > 0 and submission.get("quizSubmissionCount", 0) >= limit:
             reason = "Maximum report submissions reached"
-        return jsonify(ok=True, quiz=quiz, examMode=lab_exams.enabled(assignment), name=assignment.get("name"), task=assignment.get("task"),
+        return jsonify(ok=True, quiz=quiz, examMode=lab_exams.enabled(assignment), examSupport=exam_builder.timing(eagle, assignment, email) if lab_exams.enabled(assignment) else {}, name=assignment.get("name"), task=assignment.get("task"),
                        readOnly=bool(reason), readOnlyReason=reason or "", submittedAt=submission.get("submittedAt"),
                        savedResponses=[] if lab_exams.enabled(assignment) else [{key: r.get(key) for key in ("questionId", "questionType", "answer")} for r in submission.get("quizResponses", [])])
 
@@ -254,7 +255,7 @@ def register(app, eagle, *, base_dir: Path):
             return jsonify(ok=False, error="A draft revision and responses are required"), 400
         try:
             incoming = lab_exams.mapped_responses(lab_exams.current(assignment, student['email']), data.get('responses')) if lab_exams.enabled(assignment) else data.get('responses')
-            responses = _clean_responses(assignment, incoming)
+            responses = _clean_responses({**assignment, 'quiz': lab_exams.current(assignment, student['email'])['quiz']} if lab_exams.enabled(assignment) else assignment, incoming)
             images.validate(assignment, student["email"], responses)
             saved = store.save(assignment["id"], student.get("email"), responses, data["revision"])
             if lab_exams.enabled(assignment):
@@ -272,7 +273,7 @@ def register(app, eagle, *, base_dir: Path):
         teacher = eagle._require_teacher(request)
         if not teacher:
             return None, (jsonify(ok=False, error="Teacher login required"), 401)
-        if not assignment or assignment.get("assignmentType") != "lab_report":
+        if not assignment or assignment.get("assignmentType") not in {"lab_report", "exam"}:
             return None, (jsonify(ok=False, error="Lab report assignment not found"), 404)
         if not eagle._class_dashboard_access(teacher["email"], assignment.get("targetClassId")):
             return None, (jsonify(ok=False, error="Class teacher access required"), 403)

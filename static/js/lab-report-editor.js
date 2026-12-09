@@ -163,7 +163,7 @@
     refresh();
   }
 
-  function open({questions, onChange, counter, index=-1, classId='', assignmentId=''}) {
+  function open({questions, onChange, counter, index=-1, classId='', assignmentId='', exam=false}) {
     const existing = questions[index] || {type:'written', question:'', points:10, steps:[], acceptedAnswers:[]};
     const images = new Map();
     let nextImage = 1;
@@ -193,6 +193,37 @@
     form.elements.correctAnswers.value=(existing.multiSelect?existing.correctAnswers||[]:[existing.correctAnswer??0]).map(i=>i+1).join(', ');
     form.querySelector('button[type=submit]').textContent = action;
     document.body.append(modal);
+    if(exam){
+      modal.classList.add('exam-question-editor');
+      type.closest('label').hidden=true;
+      modal.querySelector('h3').textContent='Edit '+(type.selectedOptions[0]?.textContent || 'question');
+      form.querySelector('button[type=submit]').textContent='Save question';
+      form.querySelector('.lab-editor-help').textContent='Write a clear question. The preview shows exactly what students will see.';
+      const reference=document.createElement('div');reference.dataset.reference='';
+      reference.innerHTML='<h4>Reference code</h4><p>Students can read this code but cannot change it.</p><label>Language<select name="referenceLanguage"><option value="python">Python</option><option value="javascript">JavaScript</option></select></label><label>Code (optional)<textarea name="codeSnippet" rows="8" maxlength="20000" spellcheck="false"></textarea></label><label><input type="checkbox" name="shellEnabled"> Enable Run and Shell for this code</label>';
+      form.querySelector('[data-choice]').after(reference);
+      form.elements.codeSnippet.value=existing.codeSnippet||'';
+      form.elements.referenceLanguage.value=existing.codeLanguage||'python';
+      form.elements.shellEnabled.checked=!!existing.shellEnabled;
+      const length=document.createElement('label');length.innerHTML='<span>Response length</span><select name="responseLength"><option value="long">Long response</option><option value="short">Short response</option></select>';reference.before(length);form.elements.responseLength.value=existing.responseLength||'long';length.hidden=type.value!=='written';
+      if(type.value==='multiple_choice'){
+        form.elements.options.closest('label').hidden=true;
+        form.elements.correctAnswers.closest('label').hidden=true;
+        const choices=document.createElement('div');choices.className='exam-choice-editor';
+        form.querySelector('[data-choice]').prepend(choices);
+        let items=(existing.options?.length?existing.options:['','']).map((text,i)=>({text,correct:existing.multiSelect?(existing.correctAnswers||[]).includes(i):i===(existing.correctAnswer??0)}));
+        function sync(){form.elements.options.value=items.map(i=>i.text).join('\n');form.elements.correctAnswers.value=items.flatMap((i,n)=>i.correct?[n+1]:[]).join(', ');form.dispatchEvent(new Event('input',{bubbles:true}));}
+        function drawChoices(){
+          choices.innerHTML='<strong>Answer options</strong><p>Select the correct answer'+(form.elements.multiSelect.checked?'s':'')+'. Option order is shuffled for students.</p>'+items.map((item,i)=>`<div class="exam-choice-row"><input type="${form.elements.multiSelect.checked?'checkbox':'radio'}" name="examCorrectOption" aria-label="Option ${i+1} is correct" ${item.correct?'checked':''}><input type="text" data-choice-text="${i}" aria-label="Answer option ${i+1}" maxlength="1000" value="${esc(item.text)}" placeholder="Answer option ${i+1}"><button type="button" data-remove-option="${i}" aria-label="Remove option ${i+1}" ${items.length<=2?'disabled':''}>×</button></div>`).join('')+'<button type="button" class="btn secondary" data-add-option '+(items.length>=20?'disabled':'')+'>+ Answer option</button>';
+          choices.querySelectorAll('[data-choice-text]').forEach(field=>field.oninput=()=>{items[Number(field.dataset.choiceText)].text=field.value;sync();});
+          choices.querySelectorAll('[name=examCorrectOption]').forEach((field,i)=>field.onchange=()=>{if(!form.elements.multiSelect.checked)items.forEach(item=>item.correct=false);items[i].correct=field.checked;sync();});
+          choices.querySelector('[data-add-option]').onclick=()=>{items.push({text:'',correct:false});drawChoices();choices.querySelectorAll('[data-choice-text]').item(items.length-1).focus();sync();};
+          choices.querySelectorAll('[data-remove-option]').forEach(b=>b.onclick=()=>{items.splice(Number(b.dataset.removeOption),1);drawChoices();sync();});
+        }
+        form.elements.multiSelect.onchange=()=>{if(!form.elements.multiSelect.checked){const first=items.findIndex(i=>i.correct);items.forEach((item,i)=>item.correct=i===first);}drawChoices();sync();};
+        drawChoices();
+      }
+    }
 
     const preview = createPreview(modal.querySelector('.lab-section-preview'), assignmentId);
     const status = form.querySelector('[data-status]');
@@ -201,7 +232,8 @@
     const getQuestion = () => ({
       ...existing, type:type.value,
       starterCode:type.value==='coding_response'?form.elements.starterCode.value:undefined,
-      codeLanguage:form.elements.codeLanguage.value,
+      codeLanguage:exam&&type.value!=='coding_response'?form.elements.referenceLanguage.value:form.elements.codeLanguage.value,
+      ...(exam?{responseLength:form.elements.responseLength.value,codeSnippet:form.elements.codeSnippet.value,shellEnabled:form.elements.shellEnabled.checked}:{}),
       options:type.value==='multiple_choice'?lines(form.elements.options):[],
       multiSelect:form.elements.multiSelect.checked,
       correctAnswers:form.elements.correctAnswers.value.split(/[ ,]+/).filter(Boolean).map(v=>Number(v)-1),
@@ -236,6 +268,7 @@
       });
     }
     function render() {
+      if(exam)form.querySelector('[data-reference]').hidden=!['written','multiple_choice','fill_blank'].includes(type.value);
       const isText = type.value === 'text_box'||type.value==='diagram';
       const isMedia = ['image','video'].includes(type.value);
       form.querySelector('[data-points]').hidden = points.disabled = isText||isMedia;
@@ -317,6 +350,7 @@
       event.preventDefault();
       if(mediaBusy){status.textContent='Wait for the upload to finish.';return;}
       const q = getQuestion();
+      if(exam&&type.value==='multiple_choice'&&[...form.querySelectorAll('[data-choice-text]')].some(field=>!field.value.trim())){status.textContent='Fill every answer option or remove the empty option.';return;}
       if (['image','video'].includes(q.type)&&!mediaId){status.textContent='Upload a file for this item.';return;}
       if ((!q.question.trim()&&!['image','video'].includes(q.type)) || q.question.length > 20000) {
         status.textContent = 'Use 1–20,000 characters for this section, including image references.';

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import exam_builder
 import io
 import json
 import os
@@ -102,7 +103,7 @@ def register(app, eagle, base_dir):
 
     def report_access(assignment_id):
         assignment = eagle._load_assignment(assignment_id)
-        if not assignment or assignment.get("assignmentType") != "lab_report":
+        if not assignment or assignment.get("assignmentType") not in {"lab_report", "exam"}:
             return None, None, None, (jsonify(ok=False, error="Lab report not found"), 404)
         teacher = eagle._require_teacher(request, allow_coteacher=True)
         staff = bool(eagle._require_admin(request) or (teacher and eagle._class_dashboard_access(teacher["email"], assignment.get("targetClassId"))))
@@ -135,7 +136,9 @@ def register(app, eagle, base_dir):
                     return jsonify(ok=False, error=reason or "Maximum report submissions reached"), 403
             else:
                 return jsonify(ok=False, error="Student or teacher practice access required"), 403
-            question = next((q for q in (assignment.get("quiz") or {}).get("questions", []) if q.get("id") == question_id), {})
+            import lab_exams
+            quiz = lab_exams.current(assignment, account)['quiz'] if student and not preview and lab_exams.enabled(assignment) else assignment.get('quiz') or {}
+            question = next((q for q in quiz.get('questions', []) if q.get('id') == question_id), {})
             if question.get("type") != "image_upload":
                 return jsonify(ok=False, error="This question does not accept an image"), 400
             request.max_content_length = MAX_IMAGE + 65536
@@ -223,17 +226,19 @@ def register(app, eagle, base_dir):
         if own and own.is_file():
             path = own
         else:
-            assignment, _, _, error = report_access(str(request.args.get("assignment_id") or ""))
+            assignment, student, teacher, error = report_access(str(request.args.get("assignment_id") or ""))
             if error:
                 return error
-            if not any(q.get("type") == "video" and q.get("mediaId") == video_id for q in (assignment.get("quiz") or {}).get("questions", [])):
+            import lab_exams
+            quiz = lab_exams.readable_quiz(assignment, student['email']) if student and not teacher and lab_exams.enabled(assignment) else assignment.get('quiz') or {}
+            if not any(q.get('type') == 'video' and q.get('mediaId') == video_id for q in quiz.get('questions', [])):
                 return jsonify(ok=False, error="Video not found"), 404
             matches = list((base / "videos").glob("*/" + video_id + ".video"))
             path = matches[0] if matches else None
             class_id = assignment.get("targetClassId")
         try:
             metadata = json.loads(path.with_suffix(".json").read_text(encoding="utf-8")) if path else {}
-            if metadata.get("class_id") != class_id:
+            if metadata.get("class_id") != class_id and not (not own and exam_builder.media_access(eagle, assignment, path, metadata.get("class_id"))):
                 raise ValueError()
             return private_file(path, metadata["mime"])
         except (OSError, ValueError, KeyError):

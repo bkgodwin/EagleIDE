@@ -23,6 +23,7 @@ Required runtime components:
 ```text
 .
 |-- app.py                       Main Flask/Socket.IO app, APIs, auth, persistence, and runners
+|-- exam_builder.py              Dedicated exam validation, private archive, pool/version selection and grading scale
 |-- spa_assets.py                Content versions for IDE scripts and stylesheet imports
 |-- assignment_workflow.py       Private deadlines/windows, submission bundles/history, and previews
 |-- assignment_development.py    Controlled assignment files, clipboard policy, and private delta timelines
@@ -261,7 +262,38 @@ Direct document assets are fingerprinted by `spa_assets.py`; lazy assets in `fea
 
 ## Architectural Boundaries
 
-Lab report exams use `lab_exams.py` for assignment-locked access, tab leases,
+Dedicated exams use `assignmentType: exam`, `exam_builder.py`,
+`static/js/exam-builder.js`, and `features/exam-builder.css`. The teacher's
+assignment dashboard has separate assignment/exam creation buttons. Exams stay
+in its library but do not appear in The Lab. `examDate` injects personalized
+agenda cards independently of lesson text, including weekend/future exam metadata;
+future lesson content must remain hidden. `examQuestionCount` counts response
+questions including every `required` star; each selected question draws one of
+its base/`versions` definitions server-side. Never send unused pool items,
+versions or keys to students. Drafts, uploads, reference-code execution and grading
+must use the immutable selected attempt. Always shuffle new exam responses across
+the pool and MC options; legacy report-exam orders remain compatible. Archive
+questions privately under `assignments/.question-archive/<owner hash>.json`, with
+atomic writes, owner authorization, bounded catalogs and cached archive fingerprints
+so heartbeats do not reread/rewrite the catalog. Questions enter the archive during
+authoring and on authenticated assignment saves. Grade via the attempt-aware
+Exam dashboard; legacy grading routes reject new exams. Students see fully graded
+percentage/letter summaries immediately; detailed answer review still requires
+explicit release. Compare highest attempts by percent, never raw points.
+
+`examTimeLimitMinutes` sets an absolute server `deadlineAt` on start. Expiry closes
+the last saved work, stops runs and rejects late writes, including after focus
+pauses/disconnection. Roster accommodations add private `examTimeMultiplier` and
+`examReadAloud`, independently of deadline weekdays. Only the student's effective
+time/note and read-aloud flag are exposed. Speech uses gesture-triggered system
+synthesis and stops on pause/cleanup. Read-only `codeSnippet`/`shellEnabled` runs
+must match exact authored source in the selected variant and retain the restricted
+runner. Existing exams can be edited into the dedicated type without altering
+retained attempts. `docs/EXAMS.md`, `tests/test_exam_builder.py`, and
+`tests/exam_builder_browser_checks.mjs` document and cover the workflow; browser
+speech output is stubbed and does not certify actual device audio.
+
+Legacy report exams use `lab_exams.py` for assignment-locked access, tab leases,
 focus pauses, per-student overrides, immutable question/answer attempt evidence,
 active/wall durations and revision-checked historical grades. Private
 `examStudents` metadata must never reach student assignment payloads. Student
@@ -279,7 +311,7 @@ with authoritative HTTP/runner checks and a 35-second heartbeat lease. See
 `tests/test_lab_exams.py`, `tests/lab_report_coding.test.js`, and the synthetic
 `tests/lab_exams_browser_checks.mjs` Chrome/Edge/WebKit walkthrough.
 
-Exam grades are private until `scoresReleasedAt` is set on a fully graded
+Legacy report-exam grades are private until `scoresReleasedAt` is set on a fully graded
 completed attempt. Keep assignment summaries, student score lists, legacy quiz
 reports and student mastery consistent with that rule (including cached teacher
 mastery reports). The student's `/api/lab-exams/<id>/review` returns only their
@@ -289,8 +321,7 @@ blocks review of prior attempts. Grade edits revoke release. `unsubmit` records
 `reopenFrom`; the next start copies answers into a new draft/attempt with
 `returnedFromAttemptId`, preserving the original completed evidence and grades.
 The metadata-only `/availability` route prevents stale exam cards from choosing
-review instead of a teacher-authorized returned attempt. The Lab's exam cards
-and server report menu expose the teacher monitor directly.
+review instead of a teacher-authorized returned attempt. The assignment library and agenda expose the teacher monitor; The Lab excludes exams.
 
 The active class lives in `currentTeacherClassId` / `currentStudentClassId` in
 `app-core.js`. `getContext().selectActiveClass` is the coordinated switch path:
