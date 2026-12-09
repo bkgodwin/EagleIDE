@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 
-function setup(platform='iPad',touchPoints=platform==='iPad'?5:0) {
+function setup(platform='iPad',touchPoints=platform==='iPad'?5:0,preferences=new Map()) {
   const events={},timers=new Map(),requests=[];let clock=0,entries=0,exits=0;
   const element=()=>({classList:{toggle(){},remove(){}},style:{setProperty(){}},remove(){},setAttribute(){},querySelector(){return element();}});
   const document={body:{...element(),append(){}},createElement:element,addEventListener:(type,fn)=>events[type]=fn,fullscreenEnabled:platform==='Win32',fullscreenElement:null};
@@ -11,9 +11,10 @@ function setup(platform='iPad',touchPoints=platform==='iPad'?5:0) {
   document.exitFullscreen=async()=>{exits++;document.fullscreenElement=null;events.fullscreenchange();};
   const context={USER_TOKEN:'student'};
   const window={EagleIDE:{getContext:()=>context},addEventListener:(type,fn)=>events[type]=fn,innerWidth:820,orientation:0,visualViewport:{width:820,height:1180,addEventListener(){}}};
+  window.dispatchEvent=event=>events[event.type]?.(event);
   const screen={width:820,height:1180,orientation:{angle:0,type:'portrait-primary'}};
   vm.runInNewContext(fs.readFileSync(require.resolve('../static/js/lab-exams.js'),'utf8'),{
-    window,document,screen,navigator:{platform,userAgent:platform,maxTouchPoints:touchPoints},Uint8Array,Map,Math,Date,AbortSignal,
+    window,document,screen,navigator:{platform,userAgent:platform,maxTouchPoints:touchPoints},Uint8Array,Map,Math,Date,AbortSignal,CustomEvent:class{constructor(type){this.type=type;}},localStorage:{getItem:key=>preferences.get(key),setItem:(key,value)=>preferences.set(key,value)},
     clearInterval(){},setInterval(){},setTimeout(fn){timers.set(++clock,fn);return clock;},clearTimeout(id){timers.delete(id);},
     fetch:async(path,options)=>{const data=options.body&&JSON.parse(options.body);requests.push({path,data});return{ok:true,json:async()=>({ok:true,attempt:{status:'active'}})};}
   });
@@ -22,6 +23,16 @@ function setup(platform='iPad',touchPoints=platform==='iPad'?5:0) {
   return{api:window.LabExams,window,document,screen,events,requests,fire,entries:()=>entries,exits:()=>exits,flushTimers:()=>{const fns=[...timers.values()];timers.clear();fns.forEach(fn=>fn());}};
 }
 const assignment={id:'exam',name:'Test'};
+
+test('exam autocomplete defaults on, persists per account and leaves other accounts enabled',()=>{
+  const preferences=new Map(),s=setup('Linux',0,preferences),context=s.window.EagleIDE.getContext();
+  context.currentUser={email:'first@example.test'};context.USER_TOKEN='private-token';
+  assert.equal(s.api.autocompleteEnabled(),true);s.api.setAutocompleteEnabled(false);assert.equal(s.api.autocompleteEnabled(),false);
+  context.currentUser={email:'second@example.test'};assert.equal(s.api.autocompleteEnabled(),true);
+  context.currentUser={email:'first@example.test'};assert.equal(s.api.autocompleteEnabled(),false);
+  const reload=setup('Linux',0,preferences);reload.window.EagleIDE.getContext().currentUser={email:'first@example.test'};assert.equal(reload.api.autocompleteEnabled(),false);
+  assert.ok([...preferences.keys()].every(key=>!key.includes('private-token')));
+});
 
 test('exam accepts autocorrect, composition and short clipboard text without accepting long paste or drops',async()=>{
   const s=setup();await s.api.begin(assignment);
@@ -75,7 +86,7 @@ test('Windows fullscreen is entered before starting and exits after pause or com
 test('exam clipboard ownership is limited to its mounted report and registered diagram',async()=>{
   const s=setup();await s.api.begin(assignment);
   const field={},other={},diagramField={};
-  const report={isConnected:true,classList:{add(){},toggle(){}},querySelectorAll:()=>[],contains:target=>target===field};
+  const report={isConnected:true,classList:{add(){},toggle(){}},querySelector:()=>null,querySelectorAll:()=>[],contains:target=>target===field};
   s.api.mount(report,()=>({}));
   const diagram={isConnected:true,classList:{add(){},remove(){},toggle(){}},contains:target=>target===diagramField};
   const release=s.api.registerSurface(diagram,{assignmentId:'exam'});

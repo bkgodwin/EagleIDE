@@ -113,15 +113,18 @@
       const card=document.createElement('article');card.className='agenda-exam-card';
       const summary=exam.exam||{};
       const time=summary.timeLimitSeconds?`${Math.round(summary.timeLimitSeconds/60)} minutes`:'Untimed';
-      card.innerHTML=`<span>EXAM</span><h3>${escapeText(exam.name)}</h3><p>${time}</p>${summary.timeMultiplier>1&&summary.timeLimitSeconds?`<p>Your time has been modified: ×${summary.timeMultiplier} (${Math.round((summary.timeMultiplier-1)*100)}% extra time).</p>`:''}<p>${escapeText(window.ExamUI?.score(summary)||'Not taken')}</p>${window.ExamUI?.study(exam)||''}`;
+      const ctx=window.EagleIDE?.getContext?.()||{},student=!!(ctx.USER_TOKEN||ctx.currentTeacher?.is_coteacher);
+      const state=summary.latestScore!=null?(summary.latestGradingPending?'pending':'final'):summary.status==='paused'?'paused':summary.status==='active'?'active':summary.open?'open':'scheduled';
+      const labels={pending:'Grading pending',final:'Graded',paused:'Paused',active:'In progress',open:'Open',scheduled:'Scheduled'};
+      card.innerHTML=`<div class="agenda-exam-heading"><span class="agenda-exam-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 4H5v17h14V4h-3M9 3h6v4H9zM8 11h8M8 15h5"/></svg></span><div class="agenda-exam-title"><span class="agenda-exam-eyebrow">EXAM</span><h3>${escapeText(exam.name)}</h3></div><span class="agenda-exam-state is-${state}">${labels[state]}</span></div><div class="agenda-exam-details"><span>${time}</span>${summary.timeMultiplier>1&&summary.timeLimitSeconds?`<span class="agenda-exam-adjustment">Your time · ×${summary.timeMultiplier} (${Math.round((summary.timeMultiplier-1)*100)}% extra time)</span>`:''}</div>${student?`<div class="agenda-exam-score"><span>Your score</span><strong>${escapeText(window.ExamUI?.score(summary)||'Not taken')}</strong></div>`:''}${window.ExamUI?.study(exam)||''}<div class="agenda-exam-actions"></div>`;
+      const actions=card.querySelector('.agenda-exam-actions');
       if(!options.preview&&summary.open&&(summary.mayAttempt||['active','paused'].includes(summary.status))){
         const start=document.createElement('button');start.type='button';start.className='btn run';start.textContent=['active','paused'].includes(summary.status)?'Return to exam':'Start';
-        start.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true});card.append(start);
+        start.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true});actions.append(start);
       }
-      if(summary.reviewAvailable&&!options.preview){const review=document.createElement('button');review.type='button';review.className='btn secondary';review.textContent='Review released test';review.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true},{review:true});card.append(review);}
-      const ctx=window.EagleIDE?.getContext?.()||{};
-      if((ctx.USER_TOKEN||ctx.currentTeacher?.is_coteacher)&&!options.preview){const holder=document.createElement('div');holder.innerHTML=window.ExamUI.actions(exam);const makeup=holder.querySelector('[data-exam-makeup]');if(makeup)card.append(makeup);const status=document.createElement('p');status.dataset.makeupStatus='';status.setAttribute('role','status');card.append(status);}
-      if(ctx.TEACHER_TOKEN&&!ctx.currentTeacher?.is_coteacher&&!options.preview){const dashboard=document.createElement('button');dashboard.type='button';dashboard.className='btn secondary';dashboard.textContent='Exam dashboard';dashboard.onclick=()=>window.EagleFeatures.openExamDashboard(exam,dashboard);card.append(dashboard);}
+      if(summary.reviewAvailable&&!options.preview){const review=document.createElement('button');review.type='button';review.className='btn secondary';review.textContent='Review released test';review.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true},{review:true});actions.append(review);}
+      if(student&&!options.preview){const holder=document.createElement('div');holder.innerHTML=window.ExamUI.actions(exam);const makeup=holder.querySelector('[data-exam-makeup]');if(makeup)actions.append(makeup);const status=document.createElement('p');status.dataset.makeupStatus='';status.setAttribute('role','status');card.append(status);}
+      if(ctx.TEACHER_TOKEN&&!ctx.currentTeacher?.is_coteacher&&!options.preview){const dashboard=document.createElement('button');dashboard.type='button';dashboard.className='btn secondary';dashboard.textContent='Exam dashboard';dashboard.onclick=()=>window.EagleFeatures.openExamDashboard(exam,dashboard);actions.append(dashboard);}
       host.append(card);
     }
     if (!options.publicPage && item.due_assignments?.length) {

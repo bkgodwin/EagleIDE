@@ -145,7 +145,7 @@ class OpenRouterTests(unittest.TestCase):
 
     def test_question_maker_also_uses_selected_ollama_and_preserves_remix_weight(self):
         source={'id':'original','type':'multiple_choice',**self.question(),'points':12}
-        proposed={**self.question(),'question':'A changed question','points':999}
+        proposed={**self.question(),'question':'What does print(6*8) output?','codeSnippet':'print(6*8)','options':['48','24'],'points':999}
         with patch.object(eagle.requests,'post',return_value=Response({'response':json.dumps(proposed)})) as post:
             result=self.proposal(source=source,description='Use different numbers')
         self.assertEqual(result.status_code,200,result.json);self.assertEqual(result.json['question']['points'],12)

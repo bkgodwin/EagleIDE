@@ -13,6 +13,7 @@ const touch=process.env.EAGLE_LAB_TEST_ENGINE==='webkit',errors=[],shots=process
 const th={'X-Teacher-Token':'agenda-teacher'},sh={'X-User-Token':'agenda-student'};
 let browser,currentPage;
 async function shot(page,name){if(shots){mkdirSync(shots,{recursive:true});await page.screenshot({path:join(shots,`${name}-${touch?'ipad':'desktop'}.png`)});}}
+async function cardShot(card,name){await card.scrollIntoViewIfNeeded();assert.ok(await card.locator('h3').evaluate(el=>el.clientWidth>=65));if(shots){mkdirSync(shots,{recursive:true});await card.screenshot({path:join(shots,`${name}-${touch?'ipad':'desktop'}.png`)});}}
 try{
   browser=await (touch?webkit:chromium).launch({headless:true,...(!touch&&process.env.EAGLE_LAB_BROWSER?{executablePath:process.env.EAGLE_LAB_BROWSER}:{})});
   async function account(teacher){
@@ -48,13 +49,18 @@ try{
   await builder.locator('[data-format=multiple_choice]').click();
   const editor=teacher.locator('.exam-question-editor');await editor.waitFor();
   assert.equal(await editor.locator('[name=points]').inputValue(),'3');
-  await editor.locator('[name=question]').fill('What does this code print?');
+  await editor.locator('[name=question]').fill('What does this code print?\n```python\nvalue = 6 * 7\nprint(value)\n```');
   await editor.locator('[data-choice-text="0"]').fill('42');
   await editor.locator('[data-choice-text="1"]').fill('24');
   await editor.locator('[data-add-option]').click();
   await editor.locator('[data-choice-text="2"]').fill('An error');
   await editor.locator('[name=examCorrectOption]').first().check();
   await editor.locator('[name=codeSnippet]').fill('print(6 * 7)');
+  await editor.locator('.exam-reference .lab-code-block .hljs-number').first().waitFor();
+  assert.equal(await editor.locator('.exam-reference .lab-code-block').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(30, 34, 41)');
+  await teacher.evaluate(()=>document.body.classList.add('light-mode'));
+  assert.equal(await editor.locator('.exam-reference .lab-code-block').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(30, 34, 41)');
+  await teacher.evaluate(()=>document.body.classList.remove('light-mode'));
   await editor.locator('[name=shellEnabled]').check();
   await editor.locator('.lab-section-preview').filter({hasText:'What does this code print?'}).waitFor();
   await shot(teacher,'question-editor');
@@ -121,6 +127,11 @@ try{
   await report.locator('.lab-report-options label').filter({hasText:/^42/}).locator('input').check();
   await report.locator('[data-report-submit]').first().click();await student.waitForFunction(()=>!LabExams.isActive());
   await card.filter({hasText:'100.0% · Final'}).waitFor();
+  if(await student.locator('#wikiNavBtn').getAttribute('aria-expanded')==='true')await student.locator('#wikiNavBtn').click();
+  await cardShot(card,'schedule-exam-dark');
+  await student.evaluate(()=>document.body.classList.add('light-mode'));await cardShot(card,'schedule-exam-light');
+  await student.setViewportSize({width:640,height:1000});assert.equal(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await cardShot(card,'schedule-exam-narrow');
+  await student.setViewportSize(touch?{width:820,height:1180}:{width:1500,height:1000});await student.evaluate(()=>document.body.classList.remove('light-mode'));
   assert.equal(await card.locator('[data-exam-review]').count(),0);
   await student.evaluate(()=>StudentDashboard.open());await student.locator('[data-view=student-dash-exams]').click();
   const examsPane=student.locator('#studentExamsPane');await examsPane.locator('.student-exam-card').filter({hasText:'100.0% · Final'}).waitFor();
@@ -137,7 +148,12 @@ try{
   assert.equal(jsCreated.status(),200,await jsCreated.text());const js=(await jsCreated.json()).assignment;
   await tc.request.post(`${base}/api/lab-exams/${js.id}/teacher`,{headers:th,data:{action:'open'}});
   const jsCard=student.locator('.agenda-exam-card:visible').filter({hasText:'JavaScript written exam'});
+  await student.evaluate(()=>{const create=EagleAutocomplete.createEngine;EagleAutocomplete.createEngine=(...args)=>{const engine=create(...args);window.__examCompletion=engine;return engine;};});
   await jsCard.getByRole('button',{name:'Start',exact:true}).click();await report.waitFor();
+  const autocomplete=report.locator('[data-exam-autocomplete]');assert.equal(await autocomplete.isChecked(),true);
+  await autocomplete.uncheck();assert.equal(await student.evaluate(()=>window.__examCompletion.isEnabled()),false);assert.equal(await student.evaluate(()=>LabExams.isPaused()),false);
+  await autocomplete.check();assert.equal(await student.evaluate(()=>window.__examCompletion.isEnabled()),true);
+  await autocomplete.uncheck();await shot(student,'exam-autocomplete-off');
   await report.locator('[data-code-run]').click();await report.locator('.lab-coding-shell pre').filter({hasText:'Hello exam'}).waitFor();await report.locator('.lab-coding-shell pre').filter({hasText:'[Finished]'}).waitFor();
   await report.locator('[data-report-submit]').first().click();await student.waitForFunction(()=>!LabExams.isActive());
   await jsCard.filter({hasText:'Pending teacher grading'}).waitFor();

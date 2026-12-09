@@ -1,0 +1,21 @@
+/* Static question code uses Eagle's default dark editor palette in either page theme. */
+.lab-code-block,.lab-copy-text.lab-copy-block{background:#1e2229!important;color:#dde4ed!important;border:1px solid #46505e;border-radius:8px;padding:16px;max-width:100%;overflow:auto;text-align:left}
+.lab-code-block>code,.lab-copy-block>code{display:block;background:transparent!important;color:#dde4ed;font:13px/1.65 Consolas,"Cascadia Code",monospace;white-space:pre;tab-size:4;padding:0}
+:is(.lab-code-block,.lab-copy-block) :is(.hljs-keyword,.hljs-selector-tag,.hljs-meta){color:#c792ea}
+:is(.lab-code-block,.lab-copy-block) :is(.hljs-title,.hljs-section){color:#f1d488}
+:is(.lab-code-block,.lab-copy-block) :is(.hljs-variable,.hljs-attr,.hljs-property,.hljs-params){color:#9cdbff}
+:is(.lab-code-block,.lab-copy-block) :is(.hljs-string,.hljs-regexp){color:#e8a782}
+:is(.lab-code-block,.lab-copy-block) .hljs-number{color:#b5cea8}
+:is(.lab-code-block,.lab-copy-block) :is(.hljs-type,.hljs-built_in,.hljs-literal){color:#82b4ee}
+:is(.lab-code-block,.lab-copy-block) :is(.hljs-comment,.hljs-quote){color:#90ab89;font-style:italic}
+.exam-autocomplete-toggle{display:inline-flex!important;align-items:center;gap:8px;margin:0 10px 0 0!important;padding:8px 10px;border:1px solid #62799177;border-radius:7px;white-space:nowrap;font-size:12px;color:inherit;cursor:pointer}
+.exam-autocomplete-toggle input{width:16px!important;height:16px;min-height:0!important;margin:0;accent-color:#65b8fa}
+
+/* Agenda assessment cards keep the controls and study material together. */
+.agenda-exam-card{padding:18px;margin:16px 0;border:1px solid #65b8fa50;border-left:3px solid #65b8fa;border-radius:12px;background:linear-gradient(130deg,#65b8fa12,transparent 70%),var(--theme-input-bg);box-shadow:0 3px 12px #0000000d;min-width:0}
+.agenda-exam-heading{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:6px 10px}.agenda-exam-icon{display:grid;place-items:center;grid-row:1/span 2;width:32px;height:38px;border:1px solid #65b8fa50;border-radius:8px;background:#65b8fa12;color:#65b8fa}.agenda-exam-icon svg{width:21px;height:21px}.agenda-exam-title{min-width:0}.agenda-exam-eyebrow{font-size:9px;letter-spacing:.14em;font-weight:750;color:var(--theme-text-dim)}.agenda-exam-card .agenda-exam-title h3{font-size:15px;line-height:1.4;margin:3px 0;overflow-wrap:break-word}
+.agenda-exam-state{grid-column:2;justify-self:start;border:1px solid #62799155;border-radius:20px;padding:4px 9px;font-size:10px;font-weight:700;color:var(--theme-text-dim);background:#62799110}.agenda-exam-state:is(.is-open,.is-final){color:#79d9b2;background:#47c5a415;border-color:#47c5a455}.agenda-exam-state:is(.is-pending,.is-paused){color:#f1c56f;background:#f1c56f12;border-color:#f1c56f55}.agenda-exam-state.is-active{color:#82c9ff;border-color:#65b8fa77}
+.agenda-exam-details{display:flex;flex-wrap:wrap;gap:6px 14px;margin:13px 0 0;color:var(--theme-text-dim);font-size:12px}.agenda-exam-adjustment{font-weight:600}.agenda-exam-score{display:grid;gap:4px;padding:12px 0;margin-top:10px;border-top:1px solid var(--theme-border-mid)}.agenda-exam-score>span{font-size:10px;color:var(--theme-text-dim);letter-spacing:.06em;text-transform:uppercase}.agenda-exam-score>strong{font-size:17px;line-height:1.5;font-variant-numeric:tabular-nums}.agenda-exam-card .exam-study{margin:10px 0;border-color:var(--theme-border-mid);background:#62799106}
+.agenda-exam-actions{display:flex;flex-wrap:wrap;gap:8px}.agenda-exam-actions:empty{display:none}.agenda-exam-card .agenda-exam-actions .btn{margin:6px 0 0;padding:8px 12px;border-radius:7px;font-size:12px}.agenda-exam-card [data-makeup-status]:empty{display:none}
+body.light-mode .agenda-exam-icon{color:#236eae}body.light-mode .agenda-exam-state:is(.is-open,.is-final){color:#17634d}body.light-mode .agenda-exam-state:is(.is-pending,.is-paused){color:#865c11}body.light-mode .agenda-exam-state.is-active{color:#236eae}
+@media(max-width:600px){.agenda-exam-card{padding:14px}.agenda-exam-actions>.btn{flex:1 1 auto}.exam-autocomplete-toggle{font-size:11px;padding:6px}}

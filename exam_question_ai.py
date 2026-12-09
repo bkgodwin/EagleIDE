@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 import exam_builder
 
 from flask import jsonify, request
@@ -30,7 +31,7 @@ RIGOR={
     9:'Synthesize several taught concepts in a novel, constrained problem. Weigh viable methods and competing tradeoffs.',
     10:'Transfer taught concepts to a novel, bounded scenario with competing constraints. Evaluate alternatives and justify a robust solution, including failure cases.',
 }
-def schema(kind, code=False):
+def schema(kind, code=False, remix=False):
     """Only request fields this format uses. Point weight stays in the teacher form."""
     properties={'question':{'type':'string'}}
     if kind=='multiple_choice':
@@ -42,7 +43,42 @@ def schema(kind, code=False):
     if code:
         properties['starterCode' if kind=='coding_response' else 'codeSnippet']={'type':'string'}
     if code or kind=='coding_response':properties['codeLanguage']={'type':'string','enum':['python','javascript']}
+    if remix and kind in {'written', 'coding_response'}:
+        properties['remixAnswers']={'type':'object','properties':{key:{'type':'string','minLength':1,'maxLength':2000} for key in ('original','alternate')},'required':['original','alternate'],'additionalProperties':False}
     return {'type':'object','properties':properties,'required':list(properties),'additionalProperties':False}
+
+
+def answer_text(value):
+    text=unicodedata.normalize('NFKC',str(value)).casefold()
+    return re.sub(r'\s+',' ',text.replace('`','').replace('**','')).strip().strip('"\' .!?;')
+
+
+def answer_values(question):
+    if question['type']=='multiple_choice':
+        indices=question['correctAnswers'] if question.get('multiSelect') else [question['correctAnswer']]
+        return {answer_text(question['options'][i]) for i in indices}
+    return {answer_text(value) for value in question.get('acceptedAnswers', [])}
+
+
+def validate_remix(source, question, raw):
+    """Compare answer content, never shuffled choice indices. Never execute model code."""
+    if all(answer_text(question.get(key,''))==answer_text(source.get(key,'')) for key in ('question','codeSnippet','starterCode')):
+        raise ValueError('The alternate must change the task or code, not just its answer key.')
+    kind=question['type']
+    if kind in {'multiple_choice','fill_blank'}:
+        original,alternate=answer_values(source),answer_values(question)
+        if original==alternate or kind=='fill_blank' and original.intersection(alternate):
+            raise ValueError('The alternate still has the original correct answer. Change an input, value, condition, or detail so the correct answer changes.')
+    elif kind=='procedure' and [answer_text(s) for s in source.get('steps',[])]==[answer_text(s) for s in question.get('steps',[])]:
+        raise ValueError('The alternate needs a different expected checklist, not just a renamed scenario.')
+    elif kind in {'written','coding_response'}:
+        answers=raw.get('remixAnswers')
+        if not isinstance(answers,dict) or any(not isinstance(answers.get(k),str) or not answers[k].strip() or len(answers[k])>2000 for k in ('original','alternate')):
+            raise ValueError('The alternate needs teacher-only original and alternate expected answers to verify the change.')
+        if answer_text(answers['original'])==answer_text(answers['alternate']):
+            raise ValueError('The alternate still expects the original answer. Change the task so its expected answer changes.')
+        return {k:answers[k] for k in ('original','alternate')}
+    return None
 
 
 def parse_question(text):
@@ -176,7 +212,12 @@ def register(app,eagle):
             # Revision needs the previous proposal; avoid resending both full questions.
             if previous is not None:context.update(previousProposal=previous,revisionFeedback=feedback)
             elif source is not None:context['sourceQuestion']=source
-            if source:context['remixConstraints']={k:source[k] for k in ('points','codeLanguage')}
+            if source:
+                context['remixConstraints']={k:source[k] for k in ('points','codeLanguage')}
+                if kind in {'multiple_choice','fill_blank'}:
+                    context['remixConstraints']['originalAnswers']=sorted(answer_values(source))
+                elif previous is not None:
+                    context['remixConstraints']['originalTask']={k:source[k] for k in ('question','codeSnippet','starterCode') if source.get(k)}
             if len(json.dumps(context).encode())>64000:raise ValueError('Question context is too large. Shorten the description or source question.')
         except (ValueError,TypeError,AttributeError) as exc:return jsonify(ok=False,error=str(exc)),400
         format_rules={
@@ -192,11 +233,11 @@ def register(app,eagle):
                 'Keep wording under 180 words and any code under 50 lines. '
                 +format_rules[kind]+' '
                 +('Include the requested code in its schema field, not Markdown fences in question. ' if code else 'Do not include code snippets or code fences. ')
-                +'For remix, change the scenario while keeping skill, language and difficulty. For revision, apply the feedback.\n'
+                +'For remix, keep the format, primary skill, language and difficulty, but make a small meaningful change to an input, numeric value, condition, example, or requested detail that REQUIRES A DIFFERENT CORRECT ANSWER. A paraphrase, renamed character or reordered answer choices with the same answer is not an alternate. Recompute the answer after changing the task. For multiple choice, change the correct answer TEXT, not merely its index, and update plausible distractors. For fill-in, none of the original accepted answers may remain correct. For written/coding remixes, put concise original and alternate expected answers in teacher-only remixAnswers; keep them out of the student prompt/starter. For checklists, change the expected actions. For revision, apply the feedback while retaining a different answer from the original.\n'
                 +json.dumps(context,ensure_ascii=False,separators=(',',':')))
         result=eagle.call_ollama_generate(cfg.get('ai_ollama_url',''),cfg.get('ai_model',''),prompt,
             timeout=eagle._configured_ai_timeout(cfg),feature='exam_questions',use_cache=False,
-            json_response=True,response_schema=schema(kind,code),num_predict=4096 if thinking else 2200 if code else 1600,temperature=0.3,thinking=thinking,
+            json_response=True,response_schema=schema(kind,code,remix=source is not None),num_predict=4096 if thinking else 2800 if source and kind in {'written','coding_response'} else 2200 if code else 1600,temperature=0.3,thinking=thinking,
             max_request_bytes=128000,max_input_tokens=12000,num_ctx=16384,
             request_kind='exam-question',request_label='Exam question proposal')
         current=eagle._assignment_actor(request)
@@ -211,10 +252,12 @@ def register(app,eagle):
         text=result.get('text','')
         try:
             if result.get('done_reason')=='length':raise ValueError('The model reached its output limit before finishing. Try thinking off or a shorter question.')
-            question=clean_question(parse_question(text),kind,code,eagle,source)
+            raw=parse_question(text)
+            question=clean_question(raw,kind,code,eagle,source)
+            remix_answers=validate_remix(source,question,raw) if source else None
             if kind != 'text_box':
                 question['points'] = source['points'] if source else data.get('examDefaultPoints', 1)
-            return jsonify(ok=True,question=question,thinkingNote=result.get('thinking_note',''))
+            return jsonify(ok=True,question=question,remixAnswers=remix_answers,thinkingNote=result.get('thinking_note',''))
         except (ValueError,TypeError,AttributeError) as exc:
             return jsonify(ok=False,error='The model returned an invalid question. No changes were saved. Expand the details to inspect its final output.',diagnostic=diagnostic(text,str(exc))),422
 

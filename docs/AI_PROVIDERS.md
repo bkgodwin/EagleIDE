@@ -134,7 +134,15 @@ valid proposal remains reviewable after a failed revision.
 
 Existing response questions have **Remix with AI**. It has one optional request
 box, uses the existing question as context, and preserves its format, weight and
-programming language. Accepting adds an alternate to its version pool. The ordinary
+programming language. It asks for a small, meaningful change to an input, value,
+condition or detail that requires a different correct answer. Validation rejects
+unchanged tasks, multiple-choice answers that only move to another option, and
+fill-in answers overlapping the original accepted answers. Written/coding remixes
+must include different original and alternate expected answers, shown as
+teacher-only guidance outside the saved question. This guidance is not a proof
+of correctness; teachers still check the question and answer before accepting.
+Manual-response remixes use a 2,800-token output budget with thinking off.
+Accepting adds an alternate to its version pool. The ordinary
 12-version limit and immutable-attempt rules still apply. Diagram instruction/
 response, image instruction/response, and video upload formats are authored
 manually. Written, multiple choice, coding response, fill-in, checklists and text

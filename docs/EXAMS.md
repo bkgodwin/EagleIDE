@@ -19,6 +19,11 @@ AI proposals and revisions receive this subject scope. **Default question points
 starts at 1 and supplies new question weights; AI never recommends a weight.
 Existing questions and remixes retain the teacher's chosen weights.
 
+Reference code and fenced code in question text use syntax highlighting with
+the default dark editor palette in both page themes. A fence can specify its
+language, such as `python` or `javascript`; otherwise it uses the question's
+code language. Code remains escaped text when highlighting is unavailable.
+
 **Study materials** lists published wiki pages and folders. Select pages or a
 folder covering its pages. Students expand **What to study** on their agenda and
 Exams cards. This reference list is never sent to the question AI.
@@ -54,7 +59,7 @@ selection compares percentages. Submitted attempts show a provisional percentage
 marked **Pending teacher grading** until manual questions are graded. Final scores
 appear on the schedule, the IDE assignments **Exams** tab and the student dashboard
 **Exams** menu. Manual questions are graded
-graded in the **Exam dashboard**, which retains every immutable attempt and
+in the **Exam dashboard**, which retains every immutable attempt and
 its selected versions. Fully graded percentage summaries appear immediately;
 **Release graded scores** and **Release test for review** are separate teacher
 controls. Scores alone never reveal questions or answers. **Hide test review**
@@ -109,6 +114,12 @@ Python/JavaScript reference block. Enable **Run and Shell** to allow execution.
 The server verifies the exact authored source and selected version before
 admission, including queued runs. Runs retain the existing isolated sandbox,
 resource limits, shared execution admission and lack of personal file access.
+
+Exams with a coding response show an **Autocomplete** checkbox in the exam
+toolbar. Students can turn IDE suggestions off or on without pausing the exam
+or changing its security controls. It defaults on and remembers the choice for
+that account on that browser/device. Ordinary coding reports keep their normal
+autocomplete behavior. Teachers can test the toggle in exam previews too.
 
 Read aloud uses the operating system's Web Speech synthesis API from a speaker
 button beside each question and answer option. It is supported by current Safari

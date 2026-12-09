@@ -106,14 +106,44 @@ class QuestionReliabilityTests(unittest.TestCase):
     def test_revision_sends_only_previous_question_and_keeps_remix_constraints(self):
         source={'type':'multiple_choice',**self.question(),'points':12}
         previous={**source,'question':'An alternate tracing problem.'}
-        response,payload=self.local(json.dumps(self.question()),source=source,proposal=previous,feedback='Use smaller values')
+        response,payload=self.local(json.dumps({**self.question(),'question':'What does the changed expression print?','codeSnippet':'print(6*8)','options':['48','24']}),source=source,proposal=previous,feedback='Use smaller values')
         self.assertEqual(response.status_code,200,response.json)
         context=json.loads(payload['prompt'].split('\n',1)[1])
         self.assertNotIn('sourceQuestion',context)
-        self.assertEqual(context['remixConstraints'],{'points':12,'codeLanguage':'python'})
+        self.assertEqual(context['remixConstraints'],{'points':12,'codeLanguage':'python','originalAnswers':['42']})
         self.assertEqual(context['previousProposal']['question'],previous['question'])
         self.assertEqual(response.json['question']['points'],12)
         self.assertNotIn('level',context['difficulty'])
+
+    def test_remix_changes_answer_content_instead_of_just_reordering_or_rewording(self):
+        source={'type':'multiple_choice',**self.question(),'points':3}
+        for raw in ({**self.question(),'question':'A reworded prompt.'},
+                    {**self.question(),'question':'A different example.','options':['24','42'],'correctAnswer':1}):
+            response,_=self.local(json.dumps(raw),source=source)
+            self.assertEqual(response.status_code,422,response.json)
+            self.assertIn('original correct answer',response.json['diagnostic']['reason'])
+        changed={**self.question(),'question':'What is printed after changing the multiplier?','codeSnippet':'print(6*8)','options':['48','24']}
+        response,payload=self.local(json.dumps(changed),source=source)
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(response.json['question']['options'][0],'48')
+        self.assertEqual(response.json['question']['points'],3)
+        self.assertIn('DIFFERENT CORRECT ANSWER',payload['prompt'])
+        self.assertIn('originalAnswers',payload['prompt'])
+
+    def test_fill_remix_disallows_overlapping_answers_and_manual_remix_keeps_guidance_private(self):
+        source={'type':'fill_blank','question':'The capital of France is ___.','points':1,'acceptedAnswers':['Paris']}
+        response,_=self.local(json.dumps({'question':'The capital of this French country is ___.','acceptedAnswers':['PARIS.','Paris']}),type='fill_blank',source=source,includeCode=False)
+        self.assertEqual(response.status_code,422,response.json)
+        source={'type':'written','question':'Explain evaporation.','points':2,'responseLength':'short'}
+        raw={'question':'Explain condensation.','responseLength':'short','remixAnswers':{'original':'Liquid becomes gas.','alternate':'Gas becomes liquid.'}}
+        response,payload=self.local(json.dumps(raw),type='written',source=source,includeCode=False)
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(response.json['remixAnswers'],raw['remixAnswers'])
+        self.assertNotIn('remixAnswers',response.json['question'])
+        self.assertIn('remixAnswers',payload['format']['required'])
+        for answers in (None,{'original':'Same answer.','alternate':'same answer'}):
+            response,_=self.local(json.dumps({**raw,'remixAnswers':answers}),type='written',source=source,includeCode=False)
+            self.assertEqual(response.status_code,422,response.json)
 
     def test_each_difficulty_sends_distinct_concrete_calibration(self):
         prompts=[]

@@ -28,11 +28,19 @@
     return `<figure class="lab-report-image" data-report-image="${id}"><span role="status">Image loading…</span><img alt="${esc(alt || 'Lab illustration')}" hidden decoding="async"></figure>`;
   }
 
-  function copyMarkup(text) {
+  function codeHtml(text, language='python') {
+    const source=String(text||''),lang=language==='js'?'javascript':language==='py'?'python':language||'python';
+    try{if(source.length<=20000&&window.hljs?.getLanguage(lang)){const result=window.hljs.highlight(source,{language:lang,ignoreIllegals:true});if(typeof result.value==='string')return result.value;}}catch{}
+    return esc(source);
+  }
+  function codeBlock(text, language='python') {
+    return `<pre class="lab-code-block"><code class="hljs">${codeHtml(text,language)}</code></pre>`;
+  }
+  function copyMarkup(text, language) {
     const attribute = value => esc(value).replace(/\r/g, '&#13;').replace(/\n/g, '&#10;');
     const button = (value, label) => `<button type="button" class="lab-copy-text${/[\r\n]/.test(value)?' lab-copy-block':''}" data-lab-copy="${attribute(value)}" title="Copy to clipboard">${label}<span aria-hidden="true">⧉</span></button>`;
     const images = [...text.matchAll(imagePattern)];
-    if (!images.length) return button(text, `<code>${esc(text)}</code>`);
+    if (!images.length) return button(text, `<code>${/[\r\n]/.test(text)?codeHtml(text,language):esc(text)}</code>`);
     const code = value => value ? `<code>${esc(value)}</code>` : '';
     let html = '', offset = 0;
     for (const image of images) {
@@ -44,15 +52,23 @@
     return `<div class="lab-copy-with-images">${copyText.trim() ? button(copyText, 'Copy text') : ''}<div>${html}</div></div>`;
   }
 
-  function render(value) {
-    const text = String(value || '');
+  function prose(text, language) {
     let html = '', offset = 0;
     for (const match of text.matchAll(contentPattern)) {
       html += esc(text.slice(offset, match.index));
-      html += match[2] ? imageMarkup(match) : copyMarkup(match[3]);
+      html += match[2] ? imageMarkup(match) : copyMarkup(match[3],language);
       offset = match.index + match[0].length;
     }
-    return `<div class="lab-report-prose">${html + esc(text.slice(offset))}</div>`;
+    return html + esc(text.slice(offset));
+  }
+  function render(value, language='python') {
+    const text=String(value||''),fences=/```([a-zA-Z0-9_+-]*)[ \t]*\r?\n([\s\S]*?)```/g;
+    let html='',offset=0;
+    for(const match of text.matchAll(fences)){
+      html+=prose(text.slice(offset,match.index),language)+codeBlock(match[2],match[1]||language);
+      offset=match.index+match[0].length;
+    }
+    return `<div class="lab-report-prose">${html+prose(text.slice(offset),language)}</div>`;
   }
   const displayOnly = question => ['text_box','image','video','diagram'].includes(question.type);
   const blankDiagram=()=>({version:1,nodes:[],wires:[]});
@@ -67,7 +83,7 @@
     const labels = {written:'Written response', fill_blank:'Short answer', procedure:'Checklist', image_upload:'Image response',diagram_response:'Diagram response',coding_response:'Coding response · manually graded',multiple_choice:'Multiple choice'};
     return questions.map((question, index) => {
       if (question.type === 'text_box') {
-        return `<section class="lab-report-question lab-report-text-box">${render(question.question)}</section>`;
+        return `<section class="lab-report-question lab-report-text-box">${render(question.question,question.codeLanguage)}</section>`;
       }
       if(question.type==='diagram')return `<section class="lab-report-question lab-report-diagram">${render(question.question)}${diagramMarkup(question.diagram,{preview})}</section>`;
       if (question.type === 'image' || question.type === 'video') {
@@ -101,14 +117,14 @@
         control = `<textarea aria-labelledby="${label}" rows="${question.responseLength==='short'?2:6}" maxlength="20000" placeholder="Your response…" ${field}>\n${esc(answer)}</textarea>`;
       }
       if(question.codeSnippet){
-        const reference=question.shellEnabled?`<div class="lab-coding lab-reference-code" data-language="${question.codeLanguage==='javascript'?'javascript':'python'}" data-preview="${preview||readOnly}"><header><strong>Reference code · read only</strong><button class="btn run" type="button" data-code-run ${preview||readOnly?'disabled':''}>Run</button><button class="btn secondary" type="button" data-code-stop disabled>Stop</button></header><textarea data-reference-question="${esc(question.id)}" aria-label="Reference code" readonly spellcheck="false">\n${esc(question.codeSnippet)}</textarea><section class="lab-coding-shell" aria-label="Reference code Shell"><header><strong>Shell</strong><button type="button" data-code-clear>Clear</button></header><pre aria-live="polite" tabindex="0"></pre><form><input aria-label="Program input" maxlength="8000" autocomplete="off" disabled><button type="submit" data-code-send disabled>Send</button></form></section></div>`:`<div class="exam-reference"><small>Reference code · read only</small><pre><code>${esc(question.codeSnippet)}</code></pre></div>`;
+        const reference=question.shellEnabled?`<div class="lab-coding lab-reference-code" data-language="${question.codeLanguage==='javascript'?'javascript':'python'}" data-preview="${preview||readOnly}"><header><strong>Reference code · read only</strong><button class="btn run" type="button" data-code-run ${preview||readOnly?'disabled':''}>Run</button><button class="btn secondary" type="button" data-code-stop disabled>Stop</button></header><textarea data-reference-question="${esc(question.id)}" aria-label="Reference code" readonly spellcheck="false">\n${esc(question.codeSnippet)}</textarea><section class="lab-coding-shell" aria-label="Reference code Shell"><header><strong>Shell</strong><button type="button" data-code-clear>Clear</button></header><pre aria-live="polite" tabindex="0"></pre><form><input aria-label="Program input" maxlength="8000" autocomplete="off" disabled><button type="submit" data-code-send disabled>Send</button></form></section></div>`:`<div class="exam-reference"><small>Reference code · read only</small>${codeBlock(question.codeSnippet,question.codeLanguage)}</div>`;
         control=reference+control;
       }
       const score = scores && Object.hasOwn(scores, question.id) ? scores[question.id] : null;
       const grading = scores && studentReview ? `<div class="lab-report-score lab-report-released-score" data-question-score="${esc(question.id)}">Score: <strong>${esc(score?.pointsEarned ?? 0)} / ${Number(question.points)||0}</strong></div>` : scores ? `<div class="lab-report-score"><label>Score for section ${index+1}<input type="number" class="quiz-manual-score" data-question-id="${esc(question.id)}" data-max="${Number(question.points)||0}" value="${esc(['written','written_code','coding_response','image_upload','diagram_response'].includes(question.type)&&score?.manualScore===null?'':score?.manualScore ?? score?.pointsEarned ?? '')}" min="0" max="${Number(question.points)||0}" step="any"></label><span> / ${Number(question.points)||0} points</span><span class="quiz-score-save-status" data-question-id="${esc(question.id)}" role="status"></span></div>` : '';
       return `<section class="lab-report-question" data-report-section="${esc(question.id)}">
         <div class="lab-report-question-meta"><span>Section ${index+1} · ${labels[question.type] || labels.written}</span><span>${Number(question.points) || 0} points</span></div>
-        <div class="lab-report-prompt" id="${label}">${render(question.question)}</div>${control}${grading}
+        <div class="lab-report-prompt" id="${label}">${render(question.question,question.codeLanguage)}</div>${control}${grading}
       </section>`;
     }).join('');
   }
@@ -501,7 +517,7 @@
       window.print();
     }catch(error){remove();throw error;}
   }
-  window.LabReportContent={render,sections,displayOnly,diagramMarkup,imagePattern,mount,floating,documentView,headers,writeClipboard,readClipboard,printReport};
+  window.LabReportContent={render,sections,codeBlock,displayOnly,diagramMarkup,imagePattern,mount,floating,documentView,headers,writeClipboard,readClipboard,printReport};
   window.addEventListener('eagle-context-updated',()=>{
     if(clipboardSession!==identity()){copiedText=null;clipboardSession='';}
   });
