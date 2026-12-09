@@ -78,6 +78,8 @@ def validate(data, eagle):
     if not response_count or sum(q.get('required', False) and q.get('type') not in DISPLAY for q in questions) > (count or response_count):
         raise ValueError('The question count must include every starred question')
     minutes = data.get('examTimeLimitMinutes', 0)
+    if type(data.get('examPauseOnViolation', True)) is not bool:
+        raise ValueError('Pause on security violations must be enabled or disabled')
     if type(minutes) is not int or not 0 <= minutes <= 480:
         raise ValueError('Time limit must be 0–480 whole minutes (0 means untimed)')
     try:

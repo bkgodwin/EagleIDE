@@ -26,7 +26,7 @@ test('The Lab is lazy loaded with reports and class-scoped workspace tabs', () =
 
 test('lab reports render one continuous page and autosave with revision guards', () => {
   assert.match(lab, /class="lab-report-page"/);
-  assert.match(lab, /page\.addEventListener\('input', \(\) => edited\(700\)\)/);
+  assert.match(lab, /page\.addEventListener\('input', event =>.*data-report-question.*edited\(700\)/);
   assert.match(lab, /method:'PUT'.*revision,responses/);
   assert.match(lab, /error\.status === 409/);
   assert.match(lab, /question\.type==='procedure'/);
@@ -44,7 +44,7 @@ function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexp
   const events = {}, closeButtons = [{}, {}], submit = {remove(){this.removed=true;}}, submitOther={remove(){this.removed=true;}}, status = {}, submitStatus = {};
   const submitButtons=[submit,submitOther];
   const field = { value: 'My observation' };
-  const page = { addEventListener(name, callback) { events[name] = callback; } };
+  const page = { addEventListener(name, callback) { events[name] = event => callback(event || {target:{matches:()=>true}}); } };
   const overlay = {
     isConnected: false, innerHTML: '',
     querySelector(selector) {

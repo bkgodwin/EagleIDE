@@ -11,7 +11,7 @@ let stderr='';fixture.stderr.on('data',v=>stderr+=v);
 const base=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(Error('Fixture timeout '+stderr.slice(-2000))),30000);fixture.on('error',reject);fixture.on('exit',code=>reject(Error('Fixture exited '+code+' '+stderr.slice(-2000))));fixture.stdout.on('data',v=>{output+=v;for(const line of output.split(/\r?\n/))try{const row=JSON.parse(line);if(row.url){clearTimeout(timer);resolve(row.url);}}catch{}});});
 const touch=process.env.EAGLE_LAB_TEST_ENGINE==='webkit',errors=[],shots=process.env.EAGLE_LAB_SCREENSHOT_DIR;
 const th={'X-Teacher-Token':'agenda-teacher'},sh={'X-User-Token':'agenda-student'};
-let browser,currentPage,rejectReset=false;
+let browser,currentPage;
 async function shot(page,name){if(shots){mkdirSync(shots,{recursive:true});await page.screenshot({path:join(shots,`${name}-${touch?'ipad':'desktop'}.png`)});}}
 async function cardShot(card,name){await card.scrollIntoViewIfNeeded();assert.ok(await card.locator('h3').evaluate(el=>el.clientWidth>=65));if(shots){mkdirSync(shots,{recursive:true});await card.screenshot({path:join(shots,`${name}-${touch?'ipad':'desktop'}.png`)});}}
 try{
@@ -29,7 +29,7 @@ try{
       if(!window.speechSynthesis)Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},getVoices(){return[];}}});
       window.speechSynthesis.speak=utterance=>window.__spoken.push(utterance.text);
     },teacher);
-    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>rejectReset&&d.message().startsWith('Reset this answer')?d.dismiss():d.accept());await page.goto(base,{waitUntil:'networkidle'});await page.waitForFunction(()=>window.EagleIDE?.connection?.canRun());return{page,context};
+    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await page.goto(base,{waitUntil:'networkidle'});await page.waitForFunction(()=>window.EagleIDE?.connection?.canRun());return{page,context};
   }
   const {page:teacher,context:tc}=await account(true);currentPage=teacher;
   await teacher.evaluate(()=>EagleIDE.getContext().openLessonPlanDashboard());
@@ -77,7 +77,7 @@ try{
   await rehearsal.locator('[data-code-run]').click();
   await rehearsal.locator('.lab-coding-shell pre').filter({hasText:'42'}).waitFor();
   await rehearsal.locator('.lab-coding-shell pre').filter({hasText:'[Finished]'}).waitFor();
-  await teacher.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  await teacher.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
   await teacher.locator('.lab-exam-gate').filter({hasText:'Security test'}).waitFor();
   await shot(teacher,'teacher-preview-security');
   await teacher.locator('.lab-exam-gate button').first().click();await rehearsal.waitFor();
@@ -155,7 +155,7 @@ try{
   await autocomplete.uncheck();assert.equal(await student.evaluate(()=>window.__examCompletion.isEnabled()),false);assert.equal(await student.evaluate(()=>LabExams.isPaused()),false);
   await autocomplete.check();assert.equal(await student.evaluate(()=>window.__examCompletion.isEnabled()),true);
   await autocomplete.uncheck();await shot(student,'exam-autocomplete-off');
-  await report.locator('.CodeMirror').evaluate(el=>el.CodeMirror.setValue('console.log("changed draft");'));rejectReset=true;await report.locator('[data-code-reset]').click();assert.equal(await report.locator('.CodeMirror').evaluate(el=>el.CodeMirror.getValue()),'console.log("changed draft");');rejectReset=false;await report.locator('[data-code-reset]').click();assert.equal(await report.locator('.CodeMirror').evaluate(el=>el.CodeMirror.getValue()),'console.log("Hello exam");');
+  await report.locator('.CodeMirror').evaluate(el=>el.CodeMirror.setValue('console.log("changed draft");'));await report.locator('[data-code-reset]').click();await report.locator('.exam-tool-confirm').getByRole('button',{name:'Go back',exact:true}).click();assert.equal(await report.locator('.CodeMirror').evaluate(el=>el.CodeMirror.getValue()),'console.log("changed draft");');await report.locator('[data-code-reset]').click();await report.locator('.exam-tool-confirm').getByRole('button',{name:'Continue',exact:true}).click();assert.equal(await report.locator('.CodeMirror').evaluate(el=>el.CodeMirror.getValue()),'console.log("Hello exam");');
   await report.locator('[data-code-run]').click();await report.locator('.lab-coding-shell pre').filter({hasText:'Hello exam'}).waitFor();await report.locator('.lab-coding-shell pre').filter({hasText:'[Finished]'}).waitFor();
   await report.locator('[data-report-submit]').first().click();await student.waitForFunction(()=>!LabExams.isActive());
   await jsCard.filter({hasText:'Pending teacher grading'}).waitFor();

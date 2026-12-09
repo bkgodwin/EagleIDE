@@ -88,8 +88,7 @@ its selected versions. Fully graded percentage summaries appear immediately;
 **Release graded scores** and **Release test for review** are separate teacher
 controls. Scores alone never reveal questions or answers. **Hide test review**
 revokes review access. Grade edits require another release. Those
-reviews contain only the student's own questions and responses, without keys or
-raw earned-point breakdowns.
+reviews contain only the student's own questions and responses, correct displayed multiple-choice options, and per-question scores, without unused variants, other students' responses, or written-answer keys.
 
 An **Exam Date** places a special card on the class agenda, independently of
 published lesson text and assignment due dates. Weekend exams appear beneath the
@@ -181,3 +180,5 @@ accounts and tests real authoring, archive search, closed/open agenda cards,
 variants, read-only execution, accommodations and percentage results in Chromium
 and an iPad-shaped WebKit viewport, plus light/dark and narrow layouts. Speech
 output is stubbed at the device boundary; audible output needs a physical device.
+
+Student exam layout, reading preferences, scratch tools, practice pause policy and the focus/lease audit are documented in [Student exam tools](EXAM_STUDENT_TOOLS.md).

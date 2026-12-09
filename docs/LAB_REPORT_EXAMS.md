@@ -188,8 +188,10 @@ configurations that conceal the actual screen size. Physical iPad testing is
 required for the school's device/OS settings.
 
 Windows Edge, Windows Chrome and iPad Safari support the visibility/focus events
-used here. Hiding the tab, losing window focus, leaving the exam, a page exit or
-connection loss pauses editing and requires teacher approval. A new random tab
+used here. Hiding the tab, sustained window focus loss, leaving the exam or a
+page exit pauses editing and requires teacher approval. Brief blur is rechecked
+after 800ms; owned visible native menus have a bounded ten-second allowance.
+Browser offline signals have a four-second recovery window. A new random tab
 identifier prevents a normal reload or second tab from silently continuing.
 An 8-second heartbeat maintains a 35-second server lease. An expired lease
 rejects work immediately and is recorded as a pause at the next authority check.
@@ -224,3 +226,5 @@ node tests/lab_exam_monitor_browser_checks.mjs
 WebKit automation verifies engine behavior and responsive layout; physical iPad
 Safari autocorrect, Split View/Stage Manager, app switching, on-screen keyboards and OS suspension need deployment
 testing on actual devices.
+
+For the current full-height student layout, account reading preferences, question tools, released correct-answer review and audited pause tolerances, see [Student exam tools](EXAM_STUDENT_TOOLS.md). That document supersedes the older immediate-blur behavior described above.
