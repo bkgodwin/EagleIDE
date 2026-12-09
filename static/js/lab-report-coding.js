@@ -14,7 +14,7 @@
       let cm,completion,ownRun=false,waiting=false,closed=false,text='',frame=0,stream;
       const output=box.querySelector('pre'),stdin=box.querySelector('input'),run=box.querySelector('[data-code-run]'),stop=box.querySelector('[data-code-stop]');
       const current=()=>!closed&&original===JSON.stringify(root.LabReportContent.headers(true));
-      function controls(){const c=context(),blocked=field.disabled||root.LabExams?.isPaused();cm?.setOption('readOnly',!!blocked||reference);run.disabled=blocked||!!c.isProgramRunning;stop.disabled=!ownRun;stdin.disabled=blocked||!ownRun||!waiting;box.querySelector('[data-code-send]').disabled=stdin.disabled;}
+      function controls(){const c=context(),blocked=field.disabled||root.LabExams?.isPaused();cm?.setOption('readOnly',!!blocked||reference);completion?.setEnabled(!blocked&&(!root.LabExams?.isActive()||root.LabExams.autocompleteEnabled()));run.disabled=blocked||!!c.isProgramRunning;stop.disabled=!ownRun;stdin.disabled=blocked||!ownRun||!waiting;box.querySelector('[data-code-send]').disabled=stdin.disabled;}
       function changed(){if(!current())return;field.value=cm?cm.getValue():field.value;field.dispatchEvent(new Event('input',{bubbles:true}));}
       if(root.CodeMirror){
         cm=root.CodeMirror.fromTextArea(field,{mode:box.dataset.language,theme:'eagle',labReportDark:true,lineNumbers:true,indentUnit:4,tabSize:4,indentWithTabs:true,readOnly:field.disabled,dragDrop:false,viewportMargin:20,electricChars:false,extraKeys:{Tab:editor=>editor.replaceSelection('\t'),Enter:editor=>root.EagleEditorBehavior?.enter(editor),'Ctrl-Enter':()=>run.click(),'Cmd-Enter':()=>run.click()}});
@@ -42,8 +42,9 @@
       const resize=new ResizeObserver(()=>cm?.refresh());resize.observe(box);
       window.addEventListener('eagle-run-state-change',controls);
       window.addEventListener('eagle-context-updated',controls);
+      window.addEventListener('eagle-exam-autocomplete-changed',controls);
       controls();
-      disposers.push(()=>{if(ownRun&&current())context().stopLabReportRun?.();closed=true;cancelAnimationFrame(frame);completion?.setEnabled(false);completion?.hide();observer.disconnect();resize.disconnect();window.removeEventListener('eagle-run-state-change',controls);window.removeEventListener('eagle-context-updated',controls);cm?.toTextArea();});
+      disposers.push(()=>{if(ownRun&&current())context().stopLabReportRun?.();closed=true;cancelAnimationFrame(frame);completion?.setEnabled(false);completion?.hide();observer.disconnect();resize.disconnect();window.removeEventListener('eagle-run-state-change',controls);window.removeEventListener('eagle-context-updated',controls);window.removeEventListener('eagle-exam-autocomplete-changed',controls);cm?.toTextArea();});
     });
     return()=>disposers.forEach(fn=>fn());
   }

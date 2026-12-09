@@ -40,6 +40,19 @@ test('report copy commands preserve exact text and never turn HTML or remote ima
   assert.match(image,/alt="&lt;unsafe&gt;"/);
 });
 
+test('question references and fenced blocks highlight escaped source with a plain-code fallback',()=>{
+  const calls=[],sandbox={window:{addEventListener(){},hljs:{getLanguage:lang=>['python','javascript'].includes(lang),highlight(text,options){calls.push({text,...options});return {value:'<span class="hljs-keyword">return</span> &lt;unsafe&gt;'};}}}};
+  vm.runInNewContext(source('lab-report-content.js'),sandbox);
+  const content=sandbox.window.LabReportContent;
+  const html=content.sections([{id:'snippet',type:'written',question:'Read this code.',codeSnippet:'return "<unsafe>"',codeLanguage:'javascript',points:1}]);
+  assert.match(html,/class="lab-code-block".*hljs-keyword/);assert.match(html,/&lt;unsafe&gt;/);assert.equal(calls[0].language,'javascript');
+  const fenced=content.render('Example:\n```python\nreturn {"value": "<unsafe>"}\n```\nDone.');
+  assert.match(fenced,/Example:.*lab-code-block.*Done\./s);assert.doesNotMatch(fenced,/data-lab-copy/);
+  sandbox.window.hljs=null;
+  assert.match(content.codeBlock('<img src=x onerror=alert(1)>'),/&lt;img/);
+  assert.doesNotMatch(content.codeBlock('<img src=x onerror=alert(1)>'),/<img/);
+});
+
 test('a text box displays multiline commands and interleaves private images without collecting answers',()=>{
   const sandbox={window:{addEventListener(){}}};
   vm.runInNewContext(source('lab-report-content.js'),sandbox);

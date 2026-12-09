@@ -95,12 +95,14 @@ def main():
                     context=json.loads(prompt.split('\n',1)[1]);kind=context['format']
                     if context.get('revisionFeedback')=='simulate provider failure':return RouterResponse({'error':{'message':'Private provider body'}},402)
                     if context.get('revisionFeedback')=='simulate invalid question':return RouterResponse({'choices':[{'message':{'content':'<img src=x onerror="window.rawExecuted=true"> Synthetic invalid final output'},'finish_reason':'stop'}]})
-                    text=json.dumps({'question':'Revised: What is the result?' if context.get('revisionFeedback') else 'Alternate: What is the result?' if context.get('sourceQuestion') else 'What is the result?',
-                        'points':5,'options':['42','24'],'correctAnswer':0,'correctAnswers':[], 'multiSelect':False,
-                        'acceptedAnswers':['42'],'steps':['Check the result.'],
-                        'codeSnippet':'print(6 * 7)' if context.get('includeCode') and kind!='coding_response' else '',
-                        'starterCode':'print(6 * 7)' if context.get('includeCode') and kind=='coding_response' else '',
-                        'codeLanguage':'python','responseLength':'long'})
+                    remix=bool(context.get('sourceQuestion') or context.get('remixConstraints'))
+                    code='print(6 * 8)' if remix else 'print(6 * 7)'
+                    text=json.dumps({'question':'Revised: What is the result?' if context.get('revisionFeedback') else 'Alternate: What is the changed result?' if remix else 'What is the result?',
+                        'points':5,'options':['48' if remix else '42','24'],'correctAnswer':0,'correctAnswers':[], 'multiSelect':False,
+                        'acceptedAnswers':['48' if remix else '42'],'steps':['Check the changed result.' if remix else 'Check the result.'],
+                        'codeSnippet':code if context.get('includeCode') and kind!='coding_response' else '',
+                        'starterCode':code if context.get('includeCode') and kind=='coding_response' else '',
+                        'remixAnswers':{'original':'42','alternate':'48'},'codeLanguage':'python','responseLength':'long'})
                 return RouterResponse({'choices':[{'message':{'content':text},'finish_reason':'stop'}]})
             eagle.requests.get,eagle.requests.post=router_get,router_post
         if args.mock_ai:

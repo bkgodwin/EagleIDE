@@ -339,7 +339,13 @@ exam open/close/resume/retest controls; ordinary deadlines are independent.
 after navigation/reload. `lab-report-coding.js` loads with The Lab and uses the
 existing inline runner as `lab_report`, always with no personal workspace root.
 CodeMirror's `labReportDark` option fixes the default dark palette without
-changing account preferences. Browser signals and clipboard guards are advisory,
+changing account preferences. Static reference/copy blocks and Markdown fences
+use `LabReportContent.codeBlock` with bounded highlight.js rendering, escaped
+fallback, and the same dark palette in `features/exam-questions.css`. Never parse
+question formatting inside a code fence. The exam toolbar's Autocomplete toggle
+is a local, account-scoped preference; `lab-report-coding.js` updates its existing
+completion engine on change and disables it while paused. It must not alter
+security, timing or ordinary report autocomplete. Browser signals and clipboard guards are advisory,
 with authoritative HTTP/runner checks and a 35-second heartbeat lease. See
 `docs/LAB_REPORT_EXAMS.md` for limits and operation. Tests:
 `tests/test_lab_exams.py`, `tests/lab_report_coding.test.js`, and the synthetic
@@ -1011,7 +1017,13 @@ accept/decline and optional-description remix; existing form save/archive and
 version limits still own persistence. Exclude upload/diagram formats, never run
 generated code, and treat descriptions/source/proposals as untrusted data.
 Use per-format schemas and selected-level cognitive-demand guidance (1–10);
-focus controls never change the question format. Remix retains source difficulty.
+focus controls never change the question format. Remix retains source difficulty
+and asks for a small meaningful task change requiring a different correct answer.
+Compare normalized answer text rather than shuffled option indices; reject
+unchanged tasks and overlapping fill-in answers. Written/coding remixes require
+different bounded original/alternate expected answers in teacher-only
+`remixAnswers`, displayed as text outside the saved question. These model claims
+still need teacher review; never execute generated code to validate them.
 Build/revision/remix can request thinking through the dispatcher's optional
 `thinking` flag. Admin `ai_thinking` settings centrally control default, grading,
 notebook, explain and chat; exam authoring uses the teacher's flag independently.

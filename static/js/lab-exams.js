@@ -13,6 +13,18 @@
   const headers = () => ({'Content-Type':'application/json', [active?.preview?'X-Teacher-Token':'X-User-Token']:active?.preview?context().TEACHER_TOKEN:studentToken() || '', 'X-Exam-Client':clientId});
   const sessionPath=()=>active?.preview?`/api/exams/preview/${active.assignmentId}`:`/api/lab-exams/${active.assignmentId}/session`;
   const shortPaste = text => typeof text==='string' && [...text].length<=20;
+  let completionKey='',completionChoice=true;
+  function autocompleteEnabled(){
+    const c=context(),teacher=!!c.TEACHER_TOKEN&&!c.currentTeacher?.is_coteacher,email=(teacher?c.currentTeacher:c.currentUser)?.email;
+    const key=email?'eagle-exam-autocomplete:'+(teacher?'teacher:':'student:')+email.toLowerCase():'';
+    if(key!==completionKey){completionKey=key;completionChoice=true;try{if(key)completionChoice=localStorage.getItem(key)!=='off';}catch{}}
+    return completionChoice;
+  }
+  function setAutocompleteEnabled(value){
+    autocompleteEnabled();completionChoice=!!value;
+    try{if(completionKey)localStorage.setItem(completionKey,completionChoice?'on':'off');}catch{}
+    window.dispatchEvent(new CustomEvent('eagle-exam-autocomplete-changed'));
+  }
   const isIPad = () => /iPad/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
   const fullscreenRequired = () => !isIPad() && /Win/i.test(navigator.userAgentData?.platform || navigator.platform || '') && document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
   // iPad exposes no multitasking API. Compare the layout viewport with the screen,
@@ -120,6 +132,16 @@
   }
   function mount(root, getSnapshot) {
     mounted=root;snapshot=getSnapshot;root.classList.add('lab-exam-document');draw();
+    let syncCompletion;
+    if(root.querySelector('.lab-coding:not(.lab-reference-code)')){
+      const label=document.createElement('label');label.className='exam-autocomplete-toggle';
+      label.innerHTML='<input type="checkbox" data-exam-autocomplete><span>Autocomplete</span>';
+      label.title='Show code suggestions while typing. This preference is saved for your account on this device.';
+      const input=label.querySelector('input');syncCompletion=()=>{input.checked=autocompleteEnabled();};syncCompletion();
+      input.onchange=()=>setAutocompleteEnabled(input.checked);
+      root.querySelector('.lab-report-window-tools')?.prepend(label);
+      window.addEventListener('eagle-exam-autocomplete-changed',syncCompletion);
+    }
     root.querySelectorAll('[data-report-print],[data-report-nav-toggle],[data-float-minimize],[data-float-restore],.lab-report-navigation').forEach(b=>b.remove());
     root.querySelectorAll('[data-report-close] span').forEach(label=>label.textContent='Pause and exit');
     root.querySelectorAll('[data-report-submit] span').forEach(label=>label.textContent='Submit exam');
@@ -140,7 +162,7 @@
         target.append(button);
       });
     }
-    return()=>{clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
+    return()=>{if(syncCompletion)window.removeEventListener('eagle-exam-autocomplete-changed',syncCompletion);clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
   async function restoreStudyAccess(){await context().refreshClassSelection?.();if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
   function finished() {if(active?.preview){const id=active.assignmentId;fetch(`/api/exams/preview/${id}`,{method:'DELETE',headers:headers(),cache:'no-store'}).catch(()=>{});window.LabExams.onPreviewClosed?.();}clearInterval(timerInterval);window.speechSynthesis?.cancel();const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}
@@ -187,5 +209,5 @@
   setTimeout(poll,0);
 
   const teacherReview = assignment => window.EagleFeatures.openExamDashboard(assignment);
-  window.LabExams={prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
+  window.LabExams={autocompleteEnabled,setAutocompleteEnabled,prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
 })();

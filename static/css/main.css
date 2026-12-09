@@ -34,5 +34,6 @@
 
 @import url("features/lab-exams.css");
 @import url("features/exam-builder.css");
+@import url("features/exam-questions.css");
 
 @import url("features/lab-exam-dashboard.css");
