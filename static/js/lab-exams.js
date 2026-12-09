@@ -10,7 +10,8 @@
   const surfaces = new Map();
   const studentToken = () => context().currentTeacher?.is_coteacher ? context().TEACHER_TOKEN : context().USER_TOKEN;
   const student = () => !!studentToken() && (!context().TEACHER_TOKEN || context().currentTeacher?.is_coteacher);
-  const headers = () => ({'Content-Type':'application/json', 'X-User-Token':studentToken() || '', 'X-Exam-Client':clientId});
+  const headers = () => ({'Content-Type':'application/json', [active?.preview?'X-Teacher-Token':'X-User-Token']:active?.preview?context().TEACHER_TOKEN:studentToken() || '', 'X-Exam-Client':clientId});
+  const sessionPath=()=>active?.preview?`/api/exams/preview/${active.assignmentId}`:`/api/lab-exams/${active.assignmentId}/session`;
   const shortPaste = text => typeof text==='string' && [...text].length<=20;
   const isIPad = () => /iPad/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
   const fullscreenRequired = () => !isIPad() && /Win/i.test(navigator.userAgentData?.platform || navigator.platform || '') && document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
@@ -47,7 +48,7 @@
       gate=document.createElement('section');gate.className='lab-exam-gate';gate.setAttribute('role','alertdialog');gate.setAttribute('aria-label','Exam access');
       gate.innerHTML='<div><span class="lab-report-eyebrow">EXAM MODE</span><h2></h2><p role="status"></p><button class="btn run" type="button">Return to exam / check teacher approval</button><small>Keep this tab focused. Changing tabs, leaving this page, or losing connection pauses your attempt. Your teacher must approve resuming.</small></div>';
       gate.querySelector('button').onclick=async()=>{
-        try {await window.EagleFeatures.load('eagleLab');await window.EagleLab.openReportById(active.assignmentId,{id:active.assignmentId,name:active.name,examMode:true});}
+        try {await window.EagleFeatures.load('eagleLab');await window.EagleLab.openReportById(active.assignmentId,{id:active.assignmentId,name:active.name,examMode:true,preview:active.preview});}
         catch(e){gate.querySelector('p').textContent=e.message;}
       };
       document.body.append(gate);
@@ -55,19 +56,22 @@
     gate.querySelector('h2').textContent=active.name || 'Exam in progress';
     gate.querySelector('p').textContent=active.status==='starting'?'Opening your exam…':active.status==='paused' ? 'Paused · '+(active.reason || 'Ask your teacher to allow you to resume.') : 'Your exam must be completed before using other resources.';
     gate.querySelector('button').disabled=active.status==='starting';
+    gate.querySelector('button').textContent=active.preview?'Resume preview / test security':'Return to exam / check teacher approval';
+    gate.querySelector('small').textContent=active.preview?'Security triggered in this teacher preview. Resume to continue testing. Student attempts require teacher approval.':'Keep this tab focused. Changing tabs, leaving this page, or losing connection pauses your attempt. Your teacher must approve resuming.';
+    let exit=gate.querySelector('[data-end-preview]');if(active.preview&&!exit){exit=document.createElement('button');exit.type='button';exit.dataset.endPreview='';exit.className='btn secondary';exit.textContent='End preview';exit.onclick=()=>{const state=window.EagleLab?.getState();state?.report?.cancel();if(state)state.report=null;finished();};gate.firstElementChild.append(exit);}else if(!active.preview)exit?.remove();
     gate.hidden=!!mounted?.isConnected && active.status==='active';
     mounted?.classList.toggle('lab-exam-paused', active.status!=='active');
     for(const [root] of surfaces){root.inert=active.status!=='active';root.classList.toggle('lab-exam-paused',active.status!=='active');}
   }
   function fit(){const v=window.visualViewport;if(v)for(const [key,value] of Object.entries({top:v.offsetTop,left:v.offsetLeft,width:v.width,height:v.height}))document.body.style.setProperty('--exam-view-'+key,value+'px');}
   async function begin(assignment) {
-    const token=studentToken();
-    const previous=active;active={assignmentId:assignment.id,name:assignment.name,status:'starting'};draw();
+    const token=assignment.preview?context().TEACHER_TOKEN:studentToken();
+    const previous=active;active={assignmentId:assignment.id,name:assignment.name,status:'starting',preview:!!assignment.preview};draw();
     let result;
-    try{await prepareDisplay();result=await api(`/api/lab-exams/${assignment.id}/session`,{action:'start',clientId});}
-    catch(error){if(token===studentToken()){active=previous;draw();if(!active)releaseDisplay();}throw error;}
-    if(token!==studentToken())return false;
-    active={assignmentId:assignment.id,name:assignment.name,...result.attempt};
+    try{await prepareDisplay();result=await api(sessionPath(),{action:'start',clientId});}
+    catch(error){if(token===(assignment.preview?context().TEACHER_TOKEN:studentToken())){active=previous;draw();if(!active)releaseDisplay();}throw error;}
+    if(token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;
+    identity=token;active={assignmentId:assignment.id,name:assignment.name,preview:!!assignment.preview,...result.attempt};
     serverOffset=result.serverNow*1000-Date.now();
     draw();checkDisplay();return active.status==='active';
   }
@@ -75,15 +79,17 @@
     if(!active || active.status!=='active')return;
     window.speechSynthesis?.cancel();
     for(const [root,config] of surfaces)if(root.isConnected)config.beforePause?.();
-    active.status='paused';active.reason={hidden:'Browser tab hidden or app switched',blur:'Browser lost focus',leave:'Student left the exam',pagehide:'Page closed or navigated',offline:'Connection lost',split_screen:'Safari window no longer fills the screen (possible split screen)',fullscreen:'Student exited fullscreen'}[reason];
+    active.status='paused';active.reason={hidden:'Browser tab hidden or app switched',blur:'Browser lost focus',leave:'Student left the exam',pagehide:'Page closed or navigated',offline:'Connection lost',split_screen:'Safari window no longer fills the screen (possible split screen)',fullscreen:'Student exited fullscreen',clipboard:'Clipboard restriction triggered'}[reason];
     context().stopLabReportRun?.();
     draw();
     releaseDisplay(true);
-    try {await api(`/api/lab-exams/${active.assignmentId}/session`,{action:'pause',reason,clientId,...snapshot?.()});}
+    try {await api(sessionPath(),{action:'pause',reason,clientId,...snapshot?.()});}
     catch { /* Local view stays paused; the server lease also expires. */ }
   }
   async function poll() {
-    if(checking || !student() || active?.status==='starting')return;
+    if(checking || active?.status==='starting')return;
+    if(active?.preview){checking=true;try{const result=await api(sessionPath(),{action:'heartbeat',clientId});if(!active?.preview)return;Object.assign(active,result.attempt);if(!['active','paused'].includes(active.status)){const state=window.EagleLab?.getState();state?.report?.cancel();if(state)state.report=null;finished();alert('Preview time ended. Score: '+Number(result.percent||0).toFixed(1)+'%'+(result.gradingPending?' · pending teacher grading':''));}else draw();}catch{if(active?.status==='active')pause('offline');}finally{checking=false;}return;}
+    if(!student())return;
     checking=true;const token=studentToken();
     try {
       if(active?.status==='active' && mounted?.isConnected && document.visibilityState==='visible' && document.hasFocus()) {
@@ -137,7 +143,7 @@
     return()=>{clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
   async function restoreStudyAccess(){await context().refreshClassSelection?.();if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
-  function finished() {clearInterval(timerInterval);window.speechSynthesis?.cancel();const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}
+  function finished() {if(active?.preview){const id=active.assignmentId;fetch(`/api/exams/preview/${id}`,{method:'DELETE',headers:headers(),cache:'no-store'}).catch(()=>{});window.LabExams.onPreviewClosed?.();}clearInterval(timerInterval);window.speechSynthesis?.cancel();const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}
   function registerSurface(root,config){
     if(!active||active.status!=='active'||config.assignmentId!==active.assignmentId||!mounted?.isConnected)throw Error('Reopen this diagram from the active exam question.');
     root.classList.add('lab-exam-surface');surfaces.set(root,config);
@@ -150,11 +156,12 @@
       if(['copy','cut','selectstart'].includes(event.type) && event.target.closest?.('.lab-coding,.diagram-source-editor'))return;
       if(event.type==='paste' && shortPaste(event.clipboardData?.getData('text/plain')))return;
       event.preventDefault();
+      if(active.preview&&['paste','drop'].includes(event.type))pause('clipboard');
     } else if(event.type==='beforeinput') {
       // Replacement text is autocorrect, spellcheck or a keyboard suggestion,
       // not clipboard input. Cancelling it can erase the original iPad word.
       const type=event.inputType || '';
-      if(/insertFromDrop/.test(type) || (/insertFromPaste/.test(type) && !shortPaste(event.dataTransfer?.getData('text/plain') ?? event.data) && (event.dataTransfer || event.data!=null)))event.preventDefault();
+      if(/insertFromDrop/.test(type) || (/insertFromPaste/.test(type) && !shortPaste(event.dataTransfer?.getData('text/plain') ?? event.data) && (event.dataTransfer || event.data!=null))){event.preventDefault();if(active.preview)pause('clipboard');}
     }
   }
   function checkDisplay(){if(active?.status==='active'){if(splitScreen())pause('split_screen');else if(fullscreenRequired()&&!document.fullscreenElement)pause('fullscreen');}}
@@ -173,12 +180,12 @@
     if(control && !ownsTarget(control) && !control.closest('.eagle-completion-popup')){event.preventDefault();event.stopImmediatePropagation();pause('leave');}
   },true);
   window.addEventListener('eagle-context-updated',()=>{
-    const next=studentToken()||'';
+    const next=(active?.preview?context().TEACHER_TOKEN:studentToken())||'';
     if(next!==identity){identity=next;finished();if(next)poll();}
   });
   setInterval(poll,8000);
   setTimeout(poll,0);
 
   const teacherReview = assignment => window.EagleFeatures.openExamDashboard(assignment);
-  window.LabExams={begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
+  window.LabExams={prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
 })();

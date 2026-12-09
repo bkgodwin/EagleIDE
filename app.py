@@ -319,6 +319,7 @@ except Exception:
         "ai_explainer_enabled": True,
         "ai_notebook_feedback_enabled": True,
         "ai_provider": "ollama",
+        "ai_thinking": {"default": False, "grading": False, "notebook": False, "explain": False, "chat": False},
         "ai_openrouter_models": {},
         "ai_ollama_url": "http://127.0.0.1:11434",
         "ai_model": "gemma3:4b",
@@ -641,6 +642,10 @@ def _normalize_config_partial(partial: Dict[str, Any]) -> Dict[str, Any]:
     if "ai_notebook_feedback_enabled" in normalized:
         if not isinstance(normalized["ai_notebook_feedback_enabled"], bool):
             raise ValueError("Notebook AI feedback must be enabled or disabled with a boolean")
+    if 'ai_thinking' in normalized:
+        choices = normalized['ai_thinking']
+        if not isinstance(choices, dict) or set(choices) - {'default', 'grading', 'notebook', 'explain', 'chat'} or any(type(v) is not bool for v in choices.values()):
+            raise ValueError('Choose enabled or disabled thinking for each AI feature')
     if "ide_solid_background_enabled" in normalized:
         normalized["ide_solid_background_enabled"] = bool(normalized["ide_solid_background_enabled"])
     if "ide_solid_background_color" in normalized:
@@ -6666,6 +6671,8 @@ def call_ollama_generate(
     provider = cfg.get('ai_provider', 'ollama')
     if feature == 'default':
         feature = 'grading' if request_kind.startswith('assignment-') else 'notebook' if request_kind == 'notebook-practice' else feature
+    if feature != 'exam_questions':
+        thinking = (cfg.get('ai_thinking') or {}).get(feature, (cfg.get('ai_thinking') or {}).get('default', False))
     try:
         if provider == 'openrouter':
             model = openrouter_ai.model_for(cfg, feature)
@@ -8781,7 +8788,13 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
         report_run = payload.get("labReport")
         with _assignment_lock:
             active_exam = lab_exams.active_for(sys.modules[__name__], email) if role == "student" else None
+            if role == 'teacher':
+                import exam_preview
+                active_exam = exam_preview.active_for(sys.modules[__name__], email)
             report = _load_assignment(str((report_run or {}).get("assignmentId") or "")) if isinstance(report_run, dict) else None
+            if not report and isinstance(report_run, dict) and role == 'teacher':
+                import exam_preview
+                report = exam_preview.resolve(sys.modules[__name__], str(report_run.get('assignmentId') or ''), email)
             if report_run is not None:
                 if not report or report.get("assignmentType") not in {"lab_report", "exam"}:
                     return None, "Lab report not found"
@@ -8789,6 +8802,14 @@ def _resolve_execution_context(payload: dict, sid: str) -> tuple[Optional[dict],
                     return None, "Lab report is not assigned to your class"
                 if role == "teacher" and not _assignment_access(info, report):
                     return None, "Lab report access denied"
+                if '_previewAttempt' in report:
+                    import exam_preview
+                    try:
+                        preview_attempt = exam_preview.check(report, report_run.get('clientId', ''), eagle=sys.modules[__name__])
+                    except PermissionError as exc:
+                        return None, str(exc)
+                    if preview_attempt['status'] != 'active':
+                        return None, 'Resume the exam preview before running code'
                 if lab_exams.enabled(report) and role == "student":
                     error = lab_exams.access_error(report, email, report_run.get("clientId", ""))
                     if error:
@@ -10617,7 +10638,7 @@ def _student_assignment_payload(assignment: dict, student_email: str, *, include
     payload.pop("submissions", None)
     payload.pop("examStudents", None)
     if lab_exams.enabled(assignment):
-        payload["exam"] = lab_exams.student_summary(assignment, student_email)
+        payload["exam"] = {**lab_exams.student_summary(assignment, student_email), **exam_builder.timing(sys.modules[__name__], assignment, student_email)}
     for teacher_only_field in (
         "studentExtensions",
         "sameDayExtensions",
@@ -10865,7 +10886,7 @@ def _create_assignment_locked():
         "task": task,
         "assignmentType": assignment_type,
         "examMode": assignment_type == "exam" or (assignment_type == "lab_report" and data.get("examMode") is True),
-        **{key: data.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0))},
+        **{key: data.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []))},
         "examOpen": False,
         "examRandomizeQuestions": data.get('examRandomizeQuestions', True) is True,
         "examRandomizeChoices": data.get('examRandomizeChoices', True) is True,
@@ -10972,6 +10993,9 @@ def _update_assignment_locked():
         return jsonify(ok=False, error="Copy the exam to change questions after attempts have started"), 409
     if lab_exams.enabled(assignment) and lab_exams.has_attempts(assignment) and data.get("classId", assignment.get("targetClassId")) != assignment.get("targetClassId"):
         return jsonify(ok=False, error="Copy the exam to change its class after attempts have started"), 409
+    for option in ('examTopics', 'examDefaultPoints', 'examStudyMaterials'):
+        if option in data:
+            assignment[option] = data[option]
     for option in ("examDate", "examQuestionCount", "examTimeLimitMinutes"):
         if option in data:
             if option != "examDate" and lab_exams.has_attempts(assignment) and data[option] != assignment.get(option, 0):
@@ -11160,7 +11184,7 @@ def _copy_assignment_to_class_locked():
         "examRandomizeQuestions": source.get('examRandomizeQuestions', True),
         "examRandomizeChoices": source.get('examRandomizeChoices', True),
         "examOpen": False,
-        **{key: source.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0))},
+        **{key: source.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []))},
         "allowSubmissionAnyTime": bool(source.get("allowSubmissionAnyTime", False)),
         "maxFileSubmissions": source.get("maxFileSubmissions", 0),
         "fileControl": False,
@@ -14313,6 +14337,8 @@ _eagle_lab_store = register_eagle_lab_features(
 )
 _lab_report_drafts = register_lab_reports(app, sys.modules[__name__], base_dir=LAB_REPORT_DATA_DIR)
 lab_exams.register(app, sys.modules[__name__])
+import exam_preview
+exam_preview.register(app, sys.modules[__name__])
 exam_builder.register(app, sys.modules[__name__])
 openrouter_ai.register(app, sys.modules[__name__])
 exam_question_ai.register(app, sys.modules[__name__])

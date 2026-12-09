@@ -26,7 +26,7 @@ class ExamBuilderTests(unittest.TestCase):
         questions[0]['required'] = True
         questions[0]['versions'] = [{'type': 'multiple_choice', 'question': 'Alternative private question',
                                      'options': ['No', 'Yes'], 'correctAnswer': 1, 'points': 7}]
-        data = {'name': 'Standalone exam', 'classId': self.class_one, 'assignmentType': 'exam',
+        data = {'name': 'Standalone exam', 'examTopics': 'Foundations', 'classId': self.class_one, 'assignmentType': 'exam',
                 'examDate': '2026-12-08', 'examQuestionCount': 3, 'examTimeLimitMinutes': 10,
                 'quiz': {'questions': questions}, **options}
         response = self.client.post('/api/assignments/create', headers=self.teacher_headers, json=data)

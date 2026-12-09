@@ -2016,7 +2016,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
             window.AssignmentWorkflow?.refreshNotifications?.();
           }
           if (msg?.classId && [currentTeacherClassId, activeAssignmentsClassId, getSelectedStudentClassId()].includes(msg.classId)) {
-            if(!window.LabExams?.isActive()){loadAssignments(msg.assignmentId ? [msg.assignmentId] : []);window.LessonPlans?.loadHomePlan?.();}
+            if(!window.LabExams?.isActive()){loadAssignments(msg.assignmentId ? [msg.assignmentId] : []);window.LessonPlans?.loadHomePlan?.();window.StudentDashboard?.refreshExams?.();}
           }
         });
         socket.on('classroom_settings_updated', (msg) => {
@@ -4041,6 +4041,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       syncSolidBackgroundControl();
       
       // AI settings
+      document.querySelectorAll('[data-ai-thinking-feature]').forEach(el=>el.checked=!!currentConfig?.ai_thinking?.[el.dataset.aiThinkingFeature]);
       document.getElementById('aiEnabledModal').checked = currentConfig?.ai_explainer_enabled || false;
       document.getElementById('aiNotebookFeedbackEnabledModal').checked = currentConfig?.ai_notebook_feedback_enabled !== false;
       document.getElementById('aiUrlInputModal').value = currentConfig?.ai_ollama_url || 'http://127.0.0.1:11434';
@@ -4600,6 +4601,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         ide_solid_background_color,
         ai_explainer_enabled, 
         ai_notebook_feedback_enabled,
+        ai_thinking: Object.fromEntries([...document.querySelectorAll('[data-ai-thinking-feature]')].map(el=>[el.dataset.aiThinkingFeature,el.checked])),
         ai_ollama_url, 
         ai_model, 
         ai_request_timeout_seconds,
@@ -9041,11 +9043,11 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
           || String(b.id || b.name || '').localeCompare(String(a.id || a.name || '')));
       const selectedTab = window.AssignmentWorkflow.studentTab(currentUser?.email || '');
-      const activeAssignments = visibleAssignments.filter(a => (a.isPast ?? !a.active) === (selectedTab === 'past'));
-      activeList.setAttribute('aria-label', selectedTab === 'past' ? 'Past assignments' : 'Current assignments');
+      const activeAssignments = visibleAssignments.filter(a => selectedTab === 'exams' ? a.examMode : !a.examMode && (a.isPast ?? !a.active) === (selectedTab === 'past'));
+      activeList.setAttribute('aria-label', selectedTab === 'exams' ? 'Exams' : selectedTab === 'past' ? 'Past assignments' : 'Current assignments');
       activeList.innerHTML = activeAssignments.length
-        ? activeAssignments.map(a => window.AssignmentWorkflow.card(a, canSubmit && joinedClass)).join('')
-        : `<p class="assignment-empty">${joinedClass ? (selectedTab === 'past' ? 'No past assignments for this class.' : 'No current assignments for this class.') : 'Join a class to see assignments.'}</p>`;
+        ? activeAssignments.map(a => a.examMode ? window.ExamUI.card(a) : window.AssignmentWorkflow.card(a, canSubmit && joinedClass)).join('')
+        : `<p class="assignment-empty">${joinedClass ? (selectedTab === 'exams' ? 'No exams for this class.' : selectedTab === 'past' ? 'No past assignments for this class.' : 'No current assignments for this class.') : 'Join a class to see assignments.'}</p>`;
       renderAssignmentMarkdown(activeList);
       window.AssignmentWorkflow.bindStudent(activeList);
     }

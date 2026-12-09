@@ -113,13 +113,14 @@
       const card=document.createElement('article');card.className='agenda-exam-card';
       const summary=exam.exam||{};
       const time=summary.timeLimitSeconds?`${Math.round(summary.timeLimitSeconds/60)} minutes`:'Untimed';
-      card.innerHTML=`<span>EXAM</span><h3>${escapeText(exam.name)}</h3><p>${time}</p>${summary.timeMultiplier>1&&summary.timeLimitSeconds?`<p>Your time has been modified: ×${summary.timeMultiplier} (${Math.round((summary.timeMultiplier-1)*100)}% extra time).</p>`:''}<p>${summary.gradingPending?'In progress · awaiting teacher grading':summary.bestScore!=null?`${Number(summary.bestScore).toFixed(1)}% · ${escapeText(summary.letterGrade)}`:summary.status==='paused'?'Paused · teacher approval required':summary.status==='active'?'In progress':summary.open?'Open for attempts':'Your teacher will open this exam.'}</p>`;
+      card.innerHTML=`<span>EXAM</span><h3>${escapeText(exam.name)}</h3><p>${time}</p>${summary.timeMultiplier>1&&summary.timeLimitSeconds?`<p>Your time has been modified: ×${summary.timeMultiplier} (${Math.round((summary.timeMultiplier-1)*100)}% extra time).</p>`:''}<p>${escapeText(window.ExamUI?.score(summary)||'Not taken')}</p>${window.ExamUI?.study(exam)||''}`;
       if(!options.preview&&summary.open&&(summary.mayAttempt||['active','paused'].includes(summary.status))){
         const start=document.createElement('button');start.type='button';start.className='btn run';start.textContent=['active','paused'].includes(summary.status)?'Return to exam':'Start';
         start.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true});card.append(start);
       }
-      if(summary.reviewAvailable&&!options.preview){const review=document.createElement('button');review.type='button';review.className='btn secondary';review.textContent='View released results';review.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true});card.append(review);}
+      if(summary.reviewAvailable&&!options.preview){const review=document.createElement('button');review.type='button';review.className='btn secondary';review.textContent='Review released test';review.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true},{review:true});card.append(review);}
       const ctx=window.EagleIDE?.getContext?.()||{};
+      if((ctx.USER_TOKEN||ctx.currentTeacher?.is_coteacher)&&!options.preview){const holder=document.createElement('div');holder.innerHTML=window.ExamUI.actions(exam);const makeup=holder.querySelector('[data-exam-makeup]');if(makeup)card.append(makeup);const status=document.createElement('p');status.dataset.makeupStatus='';status.setAttribute('role','status');card.append(status);}
       if(ctx.TEACHER_TOKEN&&!ctx.currentTeacher?.is_coteacher&&!options.preview){const dashboard=document.createElement('button');dashboard.type='button';dashboard.className='btn secondary';dashboard.textContent='Exam dashboard';dashboard.onclick=()=>window.EagleFeatures.openExamDashboard(exam,dashboard);card.append(dashboard);}
       host.append(card);
     }

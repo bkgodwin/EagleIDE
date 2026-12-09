@@ -136,8 +136,29 @@ class QuestionReliabilityTests(unittest.TestCase):
         self.assertTrue(payload['think']);self.assertEqual(payload['options']['num_predict'],4096)
         with patch.object(eagle.requests,'post',return_value=fixtures.Response({'response':'local answer'})) as post:
             eagle.call_ollama_generate('http://127.0.0.1:11434','local','Other feature',request_identity='teacher:test')
-        self.assertNotIn('think',post.call_args.kwargs['json'])
+        self.assertFalse(post.call_args.kwargs['json']['think'])
         self.assertEqual(self.proposal(thinking='false').status_code,400)
+
+    def test_subject_scope_default_points_and_study_material_exclusion(self):
+        for topic in ('World history', 'Quadratic equations', 'Python encapsulation'):
+            response,payload=self.local(json.dumps(self.question()),examTopics=topic,includeCode=False,examDefaultPoints=3,examStudyMaterials=['private-study-page'])
+            self.assertEqual(response.status_code,200,response.json)
+            self.assertEqual(response.json['question']['points'],3)
+            self.assertIn(topic,payload['prompt'])
+            self.assertNotIn('private-study-page',payload['prompt'])
+            self.assertNotIn('points',payload['format']['properties'])
+        for data in ({'name':''},{'examTopics':''},{'examDefaultPoints':0},{'examDefaultPoints':True}):
+            with patch.object(eagle.requests,'post') as post:
+                self.assertEqual(self.proposal(**data).status_code,400)
+                post.assert_not_called()
+
+    def test_admin_thinking_applies_to_other_features_but_teacher_controls_exam_ai(self):
+        config={**eagle._load_config(),'ai_thinking':{'default':False,'grading':True,'notebook':True,'explain':True,'chat':False}}
+        with patch.object(eagle,'_load_config',return_value=config),patch.object(eagle.requests,'post',return_value=fixtures.Response({'response':'answer'})) as post:
+            for feature,expected in [('grading',True),('notebook',True),('explain',True),('chat',False),('default',False),('exam_questions',False)]:
+                result=eagle.call_ollama_generate('http://127.0.0.1:11434','local','Thinking '+feature,feature=feature,thinking=False,use_cache=False,request_identity='teacher:fixture')
+                self.assertTrue(result['ok'],result)
+                self.assertEqual(post.call_args.kwargs['json']['think'],expected)
 
     def test_openrouter_thinking_controls_and_schema_are_sent_without_duplicate_schema_prompt(self):
         self.connect()

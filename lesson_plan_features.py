@@ -308,7 +308,7 @@ def register(
                     summary['accommodationNote'] = 'Deadline adjusted by your teacher'
             import lab_exams, exam_builder
             if lab_exams.enabled(assignment):
-                summary.update(assignmentType='exam', examDate=assignment.get('examDate', ''), examMode=True)
+                summary.update(assignmentType='exam', examDate=assignment.get('examDate', ''), examMode=True, examStudyMaterials=assignment.get('examStudyMaterials', []))
                 if student:
                     summary['exam'] = {**lab_exams.student_summary(assignment, student['email']), **exam_builder.timing(eagle, assignment, student['email'])}
                 else:
