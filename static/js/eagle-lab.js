@@ -636,7 +636,7 @@
       if(embedded){showMode();await selectTab('reports');}
       const answers={...saved,...drafted},overlay=document.createElement('div');overlay.className='lab-report-overlay';
       const content=window.LabReportContent, prose=value=>content?.render(value)||`<div class="lab-report-prose">${esc(value)}</div>`;
-      overlay.className='lab-report-overlay'+(fullPage?' lab-report-fullscreen':'')+(embedded?' lab-report-embedded':'');
+      overlay.className='lab-report-overlay'+(quizData.examReview?' exam-review-document':'')+(fullPage?' lab-report-fullscreen':'')+(embedded?' lab-report-embedded':'');
       overlay.innerHTML=`${fullPage&&!embedded?reportNavigation(assignmentId):''}
         <section class="lab-report-window ${fullPage?'lab-report-document':'has-report-drag'}" role="${fullPage?'region':'dialog'}" tabindex="0" aria-label="${esc(assignment.name)}">
           <header><div><span class="lab-report-eyebrow">${assignment.examMode?'EXAM':'LAB REPORT'} · ${quizData.examReview?'RELEASED EXAM RESULTS':quizData.examMode?'EXAM MODE':teacherPreview?'TEACHER PRACTICE':'AUTOSAVE'}</span><h2>${esc(assignment.name)}</h2><span class="lab-report-save-state" role="status">${esc(readOnly?quizData.readOnlyReason||(quizData.examReview&&quizData.percent!=null?quizData.percent.toFixed(1)+'% · '+quizData.letterGrade:quizData.examReview?quizData.score+' / '+quizData.totalPoints+' points':'Submitted report'):draft.updated_at?'Draft restored':'Ready')}</span></div>

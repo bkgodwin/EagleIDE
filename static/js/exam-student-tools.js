@@ -1,7 +1,7 @@
 /* Exam-only reading and scratch tools. Annotations never change graded answers. */
 (function () {
   'use strict';
-  const fonts={arial:'Arial, Helvetica, sans-serif',verdana:'Verdana, Geneva, sans-serif',tahoma:'Tahoma, Verdana, sans-serif',georgia:'Georgia, serif',trebuchet:'"Trebuchet MS", Arial, sans-serif'};
+  const fonts={arial:'Arial, Helvetica, sans-serif',verdana:'Verdana, Geneva, sans-serif',times:'"Times New Roman", Times, serif',georgia:'Georgia, serif',trebuchet:'"Trebuchet MS", Arial, sans-serif'};
   const sizes=[16,18,20,22,24,28];
   const sessions=new WeakMap();
   const context=()=>window.EagleIDE?.getContext?.()||{};
@@ -100,9 +100,9 @@
     display.onkeydown=event=>{const value=event.key==='Enter'?'=':event.key==='Backspace'?'⌫':event.key==='Escape'?'C':event.key;if(/^[\d.()+*/%=-]$/.test(value)||['C','⌫','='].includes(value)){event.preventDefault();press(value);}};
     calcToggle.onclick=()=>{calc.hidden=!calc.hidden;calcToggle.setAttribute('aria-expanded',String(!calc.hidden));if(!calc.hidden){panel.classList.remove('exam-sidebar-collapsed');expand.setAttribute('aria-expanded','true');}};
     const font=sidebar.querySelector('[data-exam-font]'),size=sidebar.querySelector('[data-exam-size]'),readingStatus=sidebar.querySelector('[data-reading-status]');
-    for(const name of Object.keys(fonts)){const option=new Option(name==='trebuchet'?'Trebuchet MS':name[0].toUpperCase()+name.slice(1),name);font.add(option);}for(const number of sizes)size.add(new Option(number+' px',String(number)));
+    for(const name of Object.keys(fonts)){const option=new Option(name==='times'?'Times New Roman':name==='trebuchet'?'Trebuchet MS':name[0].toUpperCase()+name.slice(1),name);font.add(option);}for(const number of sizes)size.add(new Option(number+' px',String(number)));
     const prefKey='eagle-exam-reading:'+account(),originalAccount=account();let preferences=read(prefKey,{font:'arial',size:18}),changed=0,closed=false,saveTimer,preferenceChain=Promise.resolve();
-    function apply(value){preferences={font:Object.hasOwn(fonts,value?.font)?value.font:'arial',size:sizes.includes(value?.size)?value.size:18};root.style.setProperty('--exam-reading-font',fonts[preferences.font]);root.style.setProperty('--exam-reading-size',preferences.size+'px');font.value=preferences.font;size.value=String(preferences.size);write(prefKey,preferences);}
+    function apply(value){preferences={font:value?.font==='tahoma'?'verdana':Object.hasOwn(fonts,value?.font)?value.font:'arial',size:sizes.includes(value?.size)?value.size:18};root.style.setProperty('--exam-reading-font',fonts[preferences.font]);root.style.setProperty('--exam-reading-size',preferences.size+'px');font.value=preferences.font;size.value=String(preferences.size);write(prefKey,preferences);}
     apply(preferences);
     fetch('/api/lab-exams/preferences',{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>r.json()).then(data=>{if(!closed&&account()===originalAccount&&!changed&&data.ok)apply(data.preferences);}).catch(()=>{});
     function remember(){changed++;apply({font:font.value,size:Number(size.value)});readingStatus.textContent='Saving reading settings…';clearTimeout(saveTimer);saveTimer=setTimeout(()=>{const value={...preferences};preferenceChain=preferenceChain.then(async()=>{try{if(account()!==originalAccount)return;const response=await fetch('/api/lab-exams/preferences',{method:'POST',headers:{...auth(),'Content-Type':'application/json'},body:JSON.stringify(value),signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error();if(!closed)readingStatus.textContent='Reading settings saved';}catch{if(!closed)readingStatus.textContent='Saved on this device; account sync unavailable.';}});},250);}

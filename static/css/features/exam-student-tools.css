@@ -36,7 +36,7 @@ body.light-mode .exam-student-sidebar select { color-scheme:light; }
 .lab-exam-document .lab-report-question { min-width:0; box-sizing:border-box; }
 .exam-eliminate { flex:none; width:32px; height:32px; margin-top:4px; padding:6px; background:transparent; color:var(--lab-muted); border:1px solid var(--lab-line); border-radius:2px; cursor:pointer; }
 .exam-eliminate svg { width:18px; height:18px; }
-.exam-student-choice-row.is-eliminated label > span { text-decoration:line-through; opacity:.55; }
+.exam-student-choice-row.is-eliminated label > span { text-decoration:line-through; color:#f36c78; opacity:.65; }
 .exam-eliminate[aria-pressed=true] { color:var(--lab-text); border-color:#c09a31; }
 .exam-highlighting .lab-report-prompt { cursor:crosshair; touch-action:none; }
 .exam-highlight-word.is-highlighted { background:#ffdb64; color:#182331; border-radius:1px; }
@@ -61,3 +61,9 @@ body.light-mode .exam-student-sidebar select { color-scheme:light; }
 @media(max-width:850px) { .lab-exam-document .lab-report-window.exam-student-layout:not(.exam-sidebar-collapsed) { grid-template-columns:164px minmax(0,1fr); } .lab-exam-document .lab-report-question-meta { flex-wrap:wrap; } .exam-question-tools { margin-left:auto; } }
 
 .exam-student-sidebar [data-exam-highlight][aria-pressed=true] { background:#e5be48!important; color:#16232f!important; border-color:#e5be48; }
+
+body.light-mode .exam-student-choice-row.is-eliminated label > span { color:#b7192b; }
+.lab-exam-document .lab-report-window { font-family:Arial,Helvetica,sans-serif; }
+.lab-exam-document .CodeMirror,.lab-exam-document .lab-report-prose code { font-family:"Courier New",Courier,monospace!important; }
+.lab-exam-document .lab-report-options label,.exam-review-document .lab-report-options label { min-height:52px; padding:10px 12px; align-items:center; gap:14px; cursor:pointer; box-sizing:border-box; }
+.lab-exam-document .lab-report-options input:is([type=radio],[type=checkbox]),.exam-review-document .lab-report-options input:is([type=radio],[type=checkbox]) { appearance:auto; -webkit-appearance:auto; flex:0 0 30px; width:30px; height:30px; min-width:30px; min-height:30px; margin:0; padding:0; cursor:pointer; accent-color:#297fd0; }

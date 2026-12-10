@@ -125,3 +125,6 @@ body.light-mode .lab-exam-dashboard { color-scheme:light; }
 .exam-monitor-responses .lab-coding .CodeMirror { min-height:150px; height:150px; }
 .exam-monitor-responses .lab-coding textarea { min-height:0; }
 @media(min-width:1200px) and (pointer:fine) { .exam-monitor-student-card { padding-top:6px; padding-bottom:6px; } }
+
+.exam-monitor-attempt-limit{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-top:12px}.exam-monitor-attempt-limit label{display:grid;gap:5px}.exam-monitor-attempt-limit input{max-width:100px;background:var(--monitor-surface);color:var(--monitor-ink);border:1px solid var(--monitor-line);padding:8px}.exam-monitor-attempt-limit small{max-width:340px;color:var(--monitor-muted)}
+.exam-review-release-dialog{max-width:560px;box-sizing:border-box;padding:28px;border:1px solid var(--monitor-line);background:var(--monitor-surface);color:var(--monitor-ink);font-family:Arial,sans-serif}.exam-review-release-dialog::backdrop{background:#07101abb}.exam-review-release-dialog form{display:grid;gap:16px}.exam-review-release-dialog h2,.exam-review-release-dialog p{margin:0}.exam-review-release-dialog button{min-height:48px;white-space:normal;text-align:left}

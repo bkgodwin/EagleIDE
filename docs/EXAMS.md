@@ -182,3 +182,45 @@ and an iPad-shaped WebKit viewport, plus light/dark and narrow layouts. Speech
 output is stubbed at the device boundary; audible output needs a physical device.
 
 Student exam layout, reading preferences, scratch tools, practice pause policy and the focus/lease audit are documented in [Student exam tools](EXAM_STUDENT_TOOLS.md).
+
+AI question builders, including bulk generation, have a **Question length** slider:
+1 requests a statement or short sentence (up to 20 words), and 5 permits a full
+paragraph (up to 180 words). The default is 2, up to 40 words. This controls question
+wording independently of difficulty and the length of a student's response.
+
+Written and coding questions have a **Solution/explanation** field. AI proposals
+fill it with a model answer; teachers can edit it before saving. For coding, enter
+plain solution code, or use Markdown code fences when combining code and prose.
+Solutions stay with the immutable selected question version, appear while grading,
+and stay out of active attempts and private previews. Solution code uses the
+existing bounded syntax highlighter and never runs automatically.
+
+**Release test for review** now asks whether to release questions and responses,
+or questions, responses, and solutions. The second choice also shows correct MC
+options and accepted fill answers beside each student's original response. The
+first choice omits answer keys from the response itself. Hiding review or changing
+a grade revokes the release; releasing scores alone still does not release review.
+
+The Exam dashboard's **Total attempts per student** control applies a total of
+1–100 attempts to the whole class (default 1), including attempts already used.
+Students still need open class or individual access. Reducing the total keeps all
+saved work and allows active attempts to finish. Individual retests can grant an
+extra attempt beyond the class limit; returning work retains the previous evidence.
+
+Refreshing a teacher preview pauses it and restores **Resume preview / test
+security** and **End preview** after sign-in. Resume retains saved preview answers;
+End preview releases the teacher's resources without a server restart. Refresh
+pauses practice previews too, even when ordinary focus pauses are disabled.
+
+Exam reading fonts are Arial, Verdana, Georgia, Trebuchet MS and Times New Roman;
+code uses Courier New, with generic fallbacks. These are system fonts in
+[Apple's font catalog](https://developer.apple.com/fonts/system-fonts/) and
+[Windows 11's shipped font list](https://learn.microsoft.com/en-us/typography/fonts/windows_11_font_list).
+Tahoma is downloadable on iPadOS, so older Tahoma preferences now display Verdana.
+Multiple-choice bubbles are 30px inside labels at least 52px high. Eliminated
+choices are red, faded and struck through in both themes.
+
+`tests/exam_review_updates_browser_checks.mjs` uses the existing `EAGLE_LAB_*`
+fixture settings to check authoring, preview refresh/resume/exit, class attempts,
+both review releases, syntax highlighting and larger choice controls in Chromium
+and WebKit. AI responses are synthetic; no paid generation is performed.
