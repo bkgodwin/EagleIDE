@@ -295,5 +295,96 @@ class ExamSystemTests(unittest.TestCase):
         self.assertEqual(deleted.status_code,200,deleted.json)
         self.assertEqual(self.stored(a)['quiz']['questions'][0]['question'],'Explain addition.')
 
+    def test_audit_outbox_retries_once_and_large_details_stay_lazy(self):
+        a=self.written();store=exam_records.store(eagle.ASSIGNMENTS_DIR)
+        with patch.object(store,'audit',side_effect=OSError('audit outage')):
+            self.assertEqual(self.control(a,'open').status_code,200)
+        saved=self.stored(a);self.assertTrue(saved.get('_examAuditPending'))
+        self.assertTrue(eagle._save_assignment(saved))
+        self.assertFalse(self.stored(a).get('_examAuditPending'))
+        self.assertEqual(sum(e['action']=='open' for e in self.get(a,'audit').json['events']),1)
+        detail={'changes':[{'attemptId':str(i),'before':0,'after':1} for i in range(1000)]}
+        store.audit(a['id'],'synthetic','large_test',detail)
+        event=self.get(a,'audit').json['events'][0];self.assertIn('evidenceRef',event['detail'])
+        expanded=self.get(a,'audit/'+str(event['id']));self.assertEqual(expanded.json['detail'],detail)
+        other=self.written(name="Other exam");self.assertEqual(self.get(other,'audit/'+str(event['id'])).status_code,400)
+        self.assertEqual(self.get(a,'audit/'+str(event['id']),self.student_headers).status_code,403)
+
+    def test_concurrent_class_grade_requests_and_failed_publication_keep_evidence(self):
+        a=self.written();at,_=self.complete(a)
+        data=self.grade_data(at,score=2)
+        def grade(_):
+            with eagle.app.test_client() as client:return client.post(f'/api/lab-exams/{a["id"]}/grade',headers=self.teacher_headers,json=data).status_code
+        with ThreadPoolExecutor(max_workers=8) as pool:codes=list(pool.map(grade,range(16)))
+        self.assertEqual(codes.count(200),1);self.assertEqual(codes.count(409),15)
+        before=(eagle.ASSIGNMENTS_DIR/(a['id']+'.json')).read_bytes()
+        assignment=self.stored(a);assignment['name']='Unpublished'
+        with patch.object(eagle,'_write_json_file_atomic',side_effect=OSError('full disk')):self.assertFalse(eagle._save_assignment(assignment))
+        self.assertEqual((eagle.ASSIGNMENTS_DIR/(a['id']+'.json')).read_bytes(),before)
+        self.assertEqual(lab_exams.current(self.stored(a),self.student_email)['responses'][0]['answer'],'A student response')
+
+    def test_large_class_summary_and_coherent_backup_restore(self):
+        import shutil
+        from contextlib import closing
+        from pathlib import Path
+        a=self.written();at,_=self.complete(a);assignment=self.stored(a)
+        for student in range(80):
+            attempts=[copy.deepcopy(at) for _ in range(20)]
+            for number,item in enumerate(attempts):item['id']=f'{student}-{number}'
+            assignment['examStudents'][f'load-{student}@example.test']={'attempts':attempts}
+        self.assertTrue(eagle._save_assignment(assignment))
+        store=exam_records.store(eagle.ASSIGNMENTS_DIR);before=store.read_count;started=time.perf_counter()
+        for _ in range(3):self.assertEqual(self.get(a,'teacher?summary=1').status_code,200)
+        self.assertEqual(store.read_count,before)
+        self.assertLess(time.perf_counter()-started,15,'Three 1,601-attempt summaries must stay bounded')
+        destination=self.root/'restore';destination.mkdir()
+        with eagle._assignment_lock,store.connect() as source,closing(sqlite3.connect(destination/'.exam-records.sqlite3')) as target:
+            source.backup(target)
+            shutil.copyfile(eagle.ASSIGNMENTS_DIR/(a['id']+'.json'),destination/(a['id']+'.json'))
+        with patch.object(eagle,'ASSIGNMENTS_DIR',destination):
+            restored=self.stored(a);self.assertEqual(len(restored['examStudents']),81)
+            self.assertEqual(lab_exams.current(restored,self.student_email)['responses'][0]['answer'],'A student response')
+
+    def test_portable_image_roundtrip_checks_bytes_and_access(self):
+        import io
+        from PIL import Image
+        import exam_packages
+        directories={'image':self.root/'media','video':self.root/'videos'};directories['image'].mkdir()
+        content=io.BytesIO();Image.new('RGB',(8,8),'white').save(content,format='JPEG');payload=content.getvalue();identity='b'*32
+        (directories['image']/(identity+'.jpg')).write_bytes(payload)
+        (directories['image']/(identity+'.json')).write_text(json.dumps({'class_id':self.class_one}))
+        a=self.written(task='Illustration ![example](lab-image:'+identity+')')
+        with patch.object(exam_packages,'roots',return_value=directories):
+            exported=self.client.get(f'/api/exams/{a["id"]}/package',headers=self.teacher_headers)
+            self.assertEqual(exported.status_code,200,exported.json)
+            package=exported.json['package'];self.assertEqual(len(package['media']),1)
+            imported=self.client.post('/api/exams/import',headers=self.teacher_headers,json={'classId':self.class_one,'package':package})
+            self.assertEqual(imported.status_code,200,imported.json)
+            self.assertNotIn(identity,imported.json['draft']['task'])
+            package['media'][0]['sha256']='0'*64
+            self.assertEqual(self.client.post('/api/exams/import',headers=self.teacher_headers,json={'classId':self.class_one,'package':package}).status_code,400)
+
+    def test_combined_utf8_capacity_failure_keeps_saved_draft(self):
+        questions=[{'id':f'w{i}','type':'written','question':f'Explain {i}','points':1} for i in range(20)]
+        a=self.create(quiz={'questions':questions},examQuestionCount=0);self.start(a)
+        path=f'/api/lab-reports/{a["id"]}/draft'
+        small=self.client.put(path,headers=self.exam_headers,json={'revision':0,'responses':[{'questionId':'w0','answer':'Keep this answer'}]})
+        self.assertEqual(small.status_code,200,small.json)
+        large=[{'questionId':q['id'],'answer':'é'*20000} for q in questions]
+        rejected=self.client.put(path,headers=self.exam_headers,json={'revision':1,'responses':large})
+        self.assertEqual(rejected.status_code,400,rejected.json);self.assertIn('too large',rejected.json['error'])
+        current=self.drafts.get(a['id'],self.student_email)
+        self.assertEqual(current['revision'],1);self.assertEqual(current['responses'][0]['answer'],'Keep this answer')
+
+    def test_additional_corrections_keep_previously_accepted_answers(self):
+        a=self.create(quiz={'questions':[{'id':'fill','type':'fill_blank','question':'Two','points':1,'acceptedAnswers':['two']}]},examQuestionCount=1)
+        at,_=self.complete(a,[{'questionId':'fill','answer':'2'}])
+        for revision,answer in enumerate(['2','II']):
+            result=self.post(a,'corrections',{'questionId':'fill','reason':'Equivalent representation','acceptedAnswers':[answer],'revision':revision,'preview':False})
+            self.assertEqual(result.status_code,200,result.json)
+            self.assertEqual(lab_exams.current(self.stored(a),self.student_email)['score'],1)
+        event=next(e for e in self.get(a,'audit').json['events'] if e['action']=='correction')
+        self.assertIn('before',event['detail']['changes'][0]);self.assertIn('after',event['detail']['changes'][0])
+
 
 if __name__=='__main__':unittest.main()

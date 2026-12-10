@@ -120,7 +120,8 @@ class Store:
         detail=dict(detail);event=detail.pop('_eventId',None);at=detail.pop('_eventAt',time.time())
         encoded = json.dumps(detail, ensure_ascii=False, separators=(',', ':'))
         if len(encoded.encode('utf-8')) > 32000:
-            raise ValueError('Audit detail is too large')
+            detail={'evidenceRef':self.write(detail),'description':'Full audit detail stored as immutable evidence'}
+            encoded=json.dumps(detail,separators=(',',':'))
         with self.lock, self.connect() as connection:
             if event:
                 cursor=connection.execute('INSERT OR IGNORE INTO audit_receipts(event) VALUES(?)',(event,))
@@ -130,6 +131,13 @@ class Store:
     def audits(self, exam, before=2**63-1):
         with self.lock, self.connect() as connection:
             return [{'id': row[0], 'actor': row[1], 'action': row[2], 'at': row[3], 'detail': json.loads(row[4])} for row in connection.execute('SELECT id,actor,action,at,detail FROM audit WHERE exam=? AND id<? ORDER BY id DESC LIMIT 100', (exam, before))]
+
+    def audit_detail(self, exam, identity):
+        with self.lock, self.connect() as connection:
+            row=connection.execute('SELECT detail FROM audit WHERE exam=? AND id=?',(exam,identity)).fetchone()
+        if not row:raise ValueError('Audit event not found')
+        detail=json.loads(row[0])
+        return self.read(detail['evidenceRef']) if 'evidenceRef' in detail else detail
 
     def hydrate(self, value):
         if isinstance(value, list):

@@ -42,31 +42,48 @@ backups together with assignments and report media.
 | 31 | Explicit teacher-only AI grading uses question, solution and student work; editable manual grading remains available. Trusted staff grants are independent of student CoTeacher status. | Synthetic grading, revocation, concurrent-edit and malformed-output tests. |
 
 
-## Stopping point and follow-up
+## Completion checklist and follow-up status
 
-Feature expansion stopped at the user's request. This PR is a **draft**.
+The same draft PR continues the original checkpoint. All 31 implementation areas
+are mapped above. These follow-up checks are now complete:
 
-- Verified by new authenticated API tests: revision conflicts, independent archive
-  failures, individual locks, immutable instructions, duplicate receipts, manual
-  score privacy, rubric/feedback edits, audit access, AI output validation and
-  manual-edit races, revocable staff grants, recovery approval, incident timing,
-  availability windows, deadline maintenance, corrections, section draws,
-  recorded-grade policies, deduplicated/lazy evidence, concurrent object writes,
-  package round trips and question-bank maintenance.
-- Browser verified: authoring solutions and AI length, refreshed preview recovery
-  and confirmed exit, class attempt limits, review-release choices, compact review
-  and syntax-highlighted solutions, large/red eliminated answer choices, and
-  responsive review layouts. AI one-click/manual-override browser verification is
-  included in the checkpoint test run.
-- Still pending before claiming all 31 fully finished: expanded outage/refresh
-  browser scenarios; request-count and large-editor performance benchmarks (13–14);
-  larger simultaneous-class/fault testing (16); selected-student and question-at-a-
-  time grading UI walkthroughs (19, 21); complete keyboard/screen-reader and physical
-  iPad checks (20); reconciliation of every older label/document (24); richer
-  correction-grade audit comparisons (26); and browser round trips for sections,
-  staff grants and imported media (27, 30–31).
-- The SQLite evidence store is a backup-format change. Take a coherent backup and
-  test restoration with legacy and externalized records before deploying to a live
-  class. No production data was migrated by this development session.
+- [x] Combined UTF-8 answer capacity rejects oversized writes without replacing saved work.
+- [x] Successive accepted-answer corrections retain earlier accepted alternatives.
+- [x] Authoring save race: edits typed while a save is in flight stay in the draft.
+- [x] Account-scoped authoring recovery survives a browser refresh.
+- [x] Browser loads critical libraries with all external origins blocked.
+- [x] Lazy editor measurement: 2 initial CodeMirror instances for 35 coding items;
+  scrolling to the last item mounts its editor.
+- [x] Roster polling adds zero redundant analytics requests in an eight-second sample.
+- [x] Selected-student time extension and classroom incident pause/resume walkthrough.
+- [x] Question filter clears correctly; unsaved feedback blocks attempt switching.
+- [x] Rubric grading and feedback saving; feedback edits revoke release controls.
+- [x] Keyboard highlighting exposes pressed state and supports arrow navigation.
+- [x] Grouped sections round trip through the builder and select balanced quotas;
+  instruction blocks are excluded from numbered question navigation.
+- [x] Package/gradebook browser round trips and authenticated image-package tests.
+- [x] Rich correction audit retains old/new grades; large detail is loaded on demand
+  through an exam-authorized endpoint instead of bloating the audit list.
+- [x] Audit outbox retries once after storage failure, without duplicating events.
+- [x] Sixteen concurrent grade requests at one revision produce one successful
+  mutation and fifteen conflicts. Failed JSON publication retains previous evidence.
+- [x] Three metadata summaries of 1,601 attempts hydrate no historical question or
+  response objects; the regression enforces a generous 15-second aggregate bound.
+- [x] Coherent SQLite backup plus assignment JSON restores all 81 student histories.
+- [x] Earlier score/review/timer documentation reconciled with policy controls.
 
-Exact checkpoint test results are recorded in the PR description.
+Validation: 846 Python tests run successfully (2 skipped); 396 JavaScript tests pass.
+`tests/exam_system_browser_checks.mjs` exercises the added workflows in Chromium
+and WebKit. The earlier review/AI walkthrough remains a separate regression.
+These synthetic measurements describe the fixture, not production capacity.
+
+Deployment/manual acceptance remains:
+
+- [ ] Physical iPad Safari with device keyboard, page suspension and speech voices.
+- [ ] Human VoiceOver/NVDA walkthrough; automated keyboard/ARIA checks do not replace it.
+- [ ] School-sized sustained load measurements on the actual deployment hardware.
+- [ ] Operator backup/restore rehearsal against a private deployment copy, including
+  report media. The automated coherent-backup regression covers synthetic evidence.
+
+The evidence database and WAL must be backed up coherently with assignment JSON
+and media. No live classroom data was migrated or modified during development.

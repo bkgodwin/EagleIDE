@@ -292,6 +292,14 @@ def register(app, eagle):
         except (PermissionError, ValueError, OSError) as exc:
             return failure(exc)
 
+    @app.get('/api/lab-exams/<identity>/audit/<int:event_id>')
+    def audit_detail(identity,event_id):
+        try:
+            with eagle._assignment_lock:
+                _,assignment=load(identity)
+                return jsonify(ok=True,detail=exam_records.store(eagle.ASSIGNMENTS_DIR).audit_detail(assignment['id'],event_id))
+        except (PermissionError,ValueError,OSError) as exc:return failure(exc)
+
     def student(identity):
         import lab_exams
         user=eagle._require_user(request)
@@ -597,11 +605,13 @@ def register(app, eagle):
                             if q['type'] != 'fill_blank':
                                 raise ValueError('Additional accepted answers apply only to fill-in questions')
                             response = next(r for r in a['responses'] if r['questionId'] == qid)
-                            matches = {v.strip().casefold() for v in [*q.get('acceptedAnswers', []), *accepted]}
+                            prior=[v for c in assignment.get('examCorrections',[]) if c['questionId']==qid and (not c.get('variant') or c['variant']==variant(q)) for v in c.get('acceptedAnswers',[])]
+                            matches = {v.strip().casefold() for v in [*q.get('acceptedAnswers', []), *prior, *accepted]}
                             response.update(pointsEarned=q['points'] if str(response.get('answer', '')).strip().casefold() in matches else 0, manualScore=None)
                         recalculate(a)
                         sync_submission(assignment, a)
                         changes.append({'email': email, 'attemptId': a['id'], 'before': before, 'after': {'score': a['score'], 'maximum': a['effectiveTotalPoints']}})
+                        if len(changes)>5000:raise ValueError('Correction affects more than 5,000 attempts. Select a specific variant to reduce its scope.')
                 if not changes:
                     raise ValueError('No completed attempts match this question')
                 if data.get('preview', True) is not False:
@@ -611,7 +621,7 @@ def register(app, eagle):
                 correction = {'id': uuid.uuid4().hex, 'questionId': qid, 'variant': selected_variant, 'void': void, 'acceptedAnswers': accepted, 'reason': reason.strip(), 'at': time.time()}
                 assignment.setdefault('examCorrections', []).append(correction)
                 assignment['correctionRevision'] = assignment.get('correctionRevision', 0) + 1
-                audit(eagle, assignment, 'correction', {**correction, 'affectedAttempts': len(changes)})
+                audit(eagle, assignment, 'correction', {**correction, 'affectedAttempts': len(changes), 'changes':changes})
                 save(assignment)
                 return jsonify(ok=True, changed=len(changes), revision=assignment['correctionRevision'])
         except (PermissionError, ValueError, OSError, StopIteration) as exc:

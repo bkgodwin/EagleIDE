@@ -46,7 +46,7 @@
     const $ = selector => root.querySelector(selector);
     const message = (text,error=false) => { if(!isCurrent())return; $('[data-status]').textContent=text; $('[data-status]').classList.toggle('is-error',error); };
     function close(force=false,restore=true) {
-      if(!force&&pendingGrades){message('Wait for scores to finish saving before closing.');return false;}
+      if(!force&&(pendingGrades||selected?.unsaved.size)){message('Wait for scores to finish saving before closing.');return false;}
       if(closed)return;
       releaseDialog?.close('cancel');closed=true;clearTimeout(timer);clearTimeout(analyticsTimer);extras?.dispose();document.removeEventListener('visibilitychange',visibilityChanged);abort.abort();reviewMount?.();root.remove();
       backgrounds.forEach(({el,inert})=>{if(el.isConnected){el.inert=inert;el.classList.remove('exam-monitor-background');}});
@@ -255,7 +255,7 @@
       finally{mutation=false;if(isCurrent()){render();syncReleaseButton();}schedule();}
     }
     async function review(email,attemptId) {
-      if(pendingGrades){message('Wait for scores to finish saving before switching attempts.');return;}
+      if(pendingGrades||selected?.unsaved.size){message('Save or correct scores and feedback before switching attempts.');return;}
       const student=data.students.find(s=>s.email===email);if(!student)return;
       const ticket=++selectionTicket;message('Loading attempt…');
       try {
@@ -324,7 +324,7 @@
     root.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();close();}
     });
-    extras=window.ExamMonitorTools?.mount(root,{api,endpoint,reload:load,message,selection:()=>selected,review,data:()=>data,pending:()=>pendingGrades>0});
+    extras=window.ExamMonitorTools?.mount(root,{api,endpoint,reload:load,message,selection:()=>selected,review,filterReview:applyManualFilter,gradeChanged:syncReleaseButton,data:()=>data,pending:()=>pendingGrades>0});
     const actions=$('.exam-monitor-session-actions');for(const [title,selectors] of [['Class access','[data-exam-action=open],[data-exam-action=close],[data-preview-exam]'],['Results & review release','[data-exam-action=release_scores],[data-exam-action=release_test],[data-exam-action=hide_test]']]){const group=document.createElement('details');group.className='exam-control-group';group.open=title==='Class access';const heading=document.createElement('summary');heading.textContent=title;group.append(heading);actions.querySelectorAll(selectors).forEach(el=>group.append(el));actions.append(group);}
     $('[data-close]').focus();await load();
     return current;

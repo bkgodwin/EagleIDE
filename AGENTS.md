@@ -1872,3 +1872,13 @@ absolute deadline, including normal security pauses; only an explicit classroom
 incident pause protects time. Score visibility and test/solution release are
 independent. Corrections preserve original questions and answers. Read
 `docs/EXAM_SYSTEM_IMPROVEMENTS.md` for the current checkpoint and remaining checks.
+
+
+`tests/exam_system_browser_checks.mjs` extends the synthetic EAGLE_LAB_* browser
+fixture with save races, refresh recovery, blocked external dependencies, lazy
+editors, selected operations, incident time, rubric/feedback and keyboard checks,
+section quotas, packages and gradebook export. Run it with Chromium and
+`EAGLE_LAB_TEST_ENGINE=webkit`. `test_exam_system.py` also covers 1,601-attempt
+metadata reads, revision contention, publication failures, audit retries and a
+coherent SQLite backup/restore. Large audit details are immutable evidence;
+`/api/lab-exams/<id>/audit/<event>` checks current grading access and exam identity.
