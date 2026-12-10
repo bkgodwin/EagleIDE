@@ -206,6 +206,10 @@
       form.elements.referenceLanguage.value=existing.codeLanguage||'python';
       form.elements.shellEnabled.checked=!!existing.shellEnabled;
       const solution=document.createElement('label');solution.innerHTML='<span>Solution/explanation</span><textarea name="solutionExplanation" rows="7" maxlength="20000" spellcheck="false"></textarea><small>Visible while grading, and to students only when solutions are released for review. For coding, enter solution code; Markdown fences can combine code and explanation.</small>';reference.before(solution);form.elements.solutionExplanation.value=existing.solutionExplanation||'';solution.hidden=!['written','coding_response'].includes(type.value);
+      const metadata=document.createElement('section');metadata.className='exam-question-metadata';metadata.innerHTML=`<label>Section<select name="examSectionId"><option value="">Unassigned pool</option>${(examContext.sections||[]).map(s=>`<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('')}</select></label><label>Topic / bank filter<input name="examTopic" maxlength="120"></label><label>Question difficulty<input name="examDifficulty" type="number" min="1" max="10" step="1"></label>${['written','coding_response'].includes(type.value)?'<label>Grading rubric · optional<textarea name="gradingRubric" rows="4" placeholder="Correct behavior | 2\nHandles edge cases | 1"></textarea><small>One criterion per line: label | points. The total must equal the question weight. Teachers can override rubric scores manually.</small></label>':''}`;reference.before(metadata);
+      form.elements.examSectionId.value=existing.sectionId||'';form.elements.examTopic.value=existing.topic||'';form.elements.examDifficulty.value=existing.difficulty||5;
+      if(form.elements.gradingRubric)form.elements.gradingRubric.value=(existing.gradingRubric||[]).map(r=>r.label+' | '+r.points).join('\n');
+      if(type.value==='procedure'){const note=document.createElement('p');note.className='exam-checklist-warning';note.textContent='Completion-only scoring: checking every box earns full credit. This does not verify that a procedure was performed. Use written, coding, image or diagram evidence for teacher-verified work.';metadata.append(note);}
       const length=document.createElement('label');length.innerHTML='<span>Response length</span><select name="responseLength"><option value="long">Long response</option><option value="short">Short response</option></select>';reference.before(length);form.elements.responseLength.value=existing.responseLength||'long';length.hidden=type.value!=='written';
       if(type.value==='multiple_choice'){
         form.elements.options.closest('label').hidden=true;
@@ -247,7 +251,7 @@
       ...existing, type:type.value,
       starterCode:type.value==='coding_response'?form.elements.starterCode.value:undefined,
       codeLanguage:exam&&type.value!=='coding_response'?form.elements.referenceLanguage.value:form.elements.codeLanguage.value,
-      ...(exam?{...(['written','coding_response'].includes(type.value)?{solutionExplanation:form.elements.solutionExplanation.value}:{}),responseLength:form.elements.responseLength.value,codeSnippet:form.elements.codeSnippet.value,shellEnabled:form.elements.shellEnabled.checked}:{}),
+      ...(exam?{sectionId:form.elements.examSectionId.value||undefined,topic:form.elements.examTopic.value,difficulty:Number(form.elements.examDifficulty.value),gradingRubric:form.elements.gradingRubric?form.elements.gradingRubric.value.split('\n').filter(v=>v.trim()).map(line=>{const parts=line.split('|');return {label:parts.slice(0,-1).join('|').trim(),points:Number(parts.at(-1))};}):[],...(['written','coding_response'].includes(type.value)?{solutionExplanation:form.elements.solutionExplanation.value}:{}),responseLength:form.elements.responseLength.value,codeSnippet:form.elements.codeSnippet.value,shellEnabled:form.elements.shellEnabled.checked}:{}),
       options:type.value==='multiple_choice'?lines(form.elements.options):[],
       multiSelect:form.elements.multiSelect.checked,
       correctAnswers:form.elements.correctAnswers.value.split(/[ ,]+/).filter(Boolean).map(v=>Number(v)-1),
@@ -306,7 +310,7 @@
     const changed = () => { if (original !== JSON.stringify(content().headers())) close(); };
     window.addEventListener('eagle-context-updated', changed);
     function close() {
-      clearTimeout(timer);
+      clearTimeout(timer);clearTimeout(questionJournalTimer);window.removeEventListener('pagehide',questionJournal);
       preview.dispose();
       modal.remove();
       document.removeEventListener('keydown', key);
@@ -335,6 +339,17 @@
       render();
       return 'Image inserted. Move its marker to place it anywhere in the text.';
     });
+    const questionJournalId=classId+':'+(assignmentId||'draft')+':'+(questions[index]?.id||type.value);
+    let questionJournalTimer;
+    const questionJournal=()=>{if(exam&&modal.isConnected&&original===JSON.stringify(content().headers()))window.ExamRecovery?.write('question',questionJournalId,{question:getQuestion(),assignmentId,type:type.value});};
+    const recoveredQuestion=exam?window.ExamRecovery?.read('question',questionJournalId):null;
+    if(recoveredQuestion?.question&&recoveredQuestion.assignmentId===assignmentId&&recoveredQuestion.type===type.value){
+      const notice=document.createElement('section');notice.className='exam-recovery-notice';notice.innerHTML='<p>An unfinished question draft is available on this device.</p><button type="button" class="btn secondary" data-question-restore>Restore unfinished draft</button><button type="button" class="btn secondary" data-question-discard>Discard recovery</button>';form.prepend(notice);
+      notice.querySelector('[data-question-discard]').onclick=()=>{window.ExamRecovery.remove('question',questionJournalId);notice.remove();};
+      notice.querySelector('[data-question-restore]').onclick=()=>{const q=recoveredQuestion.question;question.value=q.question||'';points.value=q.points||1;answers.value=(q.acceptedAnswers||[]).join('\n');steps.value=(q.steps||[]).join('\n');form.elements.starterCode.value=q.starterCode||'';form.elements.codeLanguage.value=q.codeLanguage||'python';form.elements.referenceLanguage.value=q.codeLanguage||'python';form.elements.codeSnippet.value=q.codeSnippet||'';form.elements.shellEnabled.checked=!!q.shellEnabled;form.elements.solutionExplanation.value=q.solutionExplanation||'';form.elements.responseLength.value=q.responseLength||'long';form.elements.examSectionId.value=q.sectionId||'';form.elements.examTopic.value=q.topic||'';form.elements.examDifficulty.value=q.difficulty||5;if(form.elements.gradingRubric)form.elements.gradingRubric.value=(q.gradingRubric||[]).map(r=>r.label+' | '+r.points).join('\n');mediaId=q.mediaId||'';diagram=q.diagram||diagram;modal.applyAIChoices?.(q);notice.remove();render();};
+    }
+    form.addEventListener('input',()=>{clearTimeout(questionJournalTimer);questionJournalTimer=setTimeout(questionJournal,120);});
+    window.addEventListener('pagehide',questionJournal,{once:true});
     form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 180); });
     type.onchange = () => {mediaId=type.value===existing.type?existing.mediaId||'':'';render();};
     form.elements.mediaAlt.value=existing.mediaAlt||'';
@@ -364,6 +379,8 @@
       event.preventDefault();
       if(mediaBusy){status.textContent='Wait for the upload to finish.';return;}
       const q = getQuestion();
+      if(exam&&(q.gradingRubric.some(r=>!r.label||!Number.isFinite(r.points)||r.points<=0)||q.gradingRubric.length>12||q.gradingRubric.length&&Math.abs(q.gradingRubric.reduce((n,r)=>n+r.points,0)-q.points)>.00001)){status.textContent='Rubric criteria need positive points that total the question weight.';return;}
+
       if(exam&&type.value==='multiple_choice'&&[...form.querySelectorAll('[data-choice-text]')].some(field=>!field.value.trim())){status.textContent='Fill every answer option or remove the empty option.';return;}
       if (['image','video'].includes(q.type)&&!mediaId){status.textContent='Upload a file for this item.';return;}
       if ((!q.question.trim()&&!['image','video'].includes(q.type)) || q.question.length > 20000) {
@@ -383,6 +400,7 @@
         q.id = 'q' + Date.now() + '_' + counter.value++;
         questions.push(q);
       } else questions[index] = q;
+      if(exam)window.ExamRecovery?.remove('question',questionJournalId);
       close();
       onChange();
     };

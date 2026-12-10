@@ -50,7 +50,7 @@ class ExamReportTests(unittest.TestCase):
         text=reports.csv_bytes(reports.build(assignment,students)).decode('utf-8-sig')
         rows=list(csv.reader(io.StringIO(text)))
         self.assertEqual(rows[1][2],"'=2+2, \"name\"")
-        self.assertEqual(rows[1][8],'85.0')
+        self.assertEqual(rows[1][rows[0].index('Percent')],'85.0')
         self.assertIn('Population SD',rows[0])
 
     def test_pdf_is_portrait_with_register_and_embedded_fonts(self):

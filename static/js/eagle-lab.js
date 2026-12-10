@@ -634,16 +634,17 @@
       const questions=quizData.quiz?.questions||[], saved=Object.fromEntries((quizData.savedResponses||[]).map(item=>[item.questionId,item.answer])), drafted=Object.fromEntries((draft.responses||[]).map(item=>[item.questionId,item.answer]));
       const embedded=fullPage&&!!$('eagleLabReportWorkspace')&&!quizData.examMode&&!assignment.examMode;
       if(embedded){showMode();await selectTab('reports');}
+      assignment.name=quizData.name||assignment.name;assignment.task=quizData.task??assignment.task;
       const answers={...saved,...drafted},overlay=document.createElement('div');overlay.className='lab-report-overlay';
       const content=window.LabReportContent, prose=value=>content?.render(value)||`<div class="lab-report-prose">${esc(value)}</div>`;
       overlay.className='lab-report-overlay'+(quizData.examReview?' exam-review-document':'')+(fullPage?' lab-report-fullscreen':'')+(embedded?' lab-report-embedded':'');
-      overlay.innerHTML=`${fullPage&&!embedded?reportNavigation(assignmentId):''}
+      overlay.innerHTML=`${fullPage&&!embedded&&!quizData.examReview?reportNavigation(assignmentId):''}
         <section class="lab-report-window ${fullPage?'lab-report-document':'has-report-drag'}" role="${fullPage?'region':'dialog'}" tabindex="0" aria-label="${esc(assignment.name)}">
-          <header><div><span class="lab-report-eyebrow">${assignment.examMode?'EXAM':'LAB REPORT'} · ${quizData.examReview?'RELEASED EXAM RESULTS':quizData.examMode?'EXAM MODE':teacherPreview?'TEACHER PRACTICE':'AUTOSAVE'}</span><h2>${esc(assignment.name)}</h2><span class="lab-report-save-state" role="status">${esc(readOnly?quizData.readOnlyReason||(quizData.examReview&&quizData.percent!=null?quizData.percent.toFixed(1)+'% · '+quizData.letterGrade:quizData.examReview?quizData.score+' / '+quizData.totalPoints+' points':'Submitted report'):draft.updated_at?'Draft restored':'Ready')}</span></div>
-          <div class="lab-report-window-tools">${fullPage&&!embedded?'<button class="btn secondary lab-report-nav-toggle" data-report-nav-toggle type="button" aria-label="Toggle report sidebar" aria-controls="labReportNavigation">☰ <span>Reports</span></button>':''}${fullPage?reportButtons(fullPage,teacherPreview&&!examPreview,readOnly):'<button class="btn secondary" data-report-close type="button" aria-label="Close report">✕</button>'}${fullPage?'':'<button class="btn secondary lab-report-minimize" data-float-minimize type="button" aria-label="Minimize report" title="Minimize report" aria-expanded="true"><span aria-hidden="true">▤</span></button>'}</div></header>
+          <header><div><span class="lab-report-eyebrow">${assignment.examMode?'EXAM':'LAB REPORT'} · ${quizData.examReview?'RELEASED EXAM RESULTS':quizData.examMode?'EXAM MODE':teacherPreview?'TEACHER PRACTICE':'AUTOSAVE'}</span><h2>${esc(assignment.name)}</h2><span class="lab-report-save-state" role="status">${esc(readOnly?quizData.readOnlyReason||(quizData.examReview&&quizData.scoreVisible===false?'Scores are hidden until teacher release':quizData.examReview&&quizData.percent!=null?quizData.percent.toFixed(1)+'% · '+quizData.letterGrade:quizData.examReview?quizData.score+' / '+quizData.totalPoints+' points':'Submitted report'):draft.updated_at?'Draft restored':'Ready')}</span></div>
+          <div class="lab-report-window-tools">${fullPage&&!embedded&&!quizData.examReview?'<button class="btn secondary lab-report-nav-toggle" data-report-nav-toggle type="button" aria-label="Toggle report sidebar" aria-controls="labReportNavigation">☰ <span>Reports</span></button>':''}${fullPage?reportButtons(fullPage,teacherPreview&&!examPreview,readOnly):'<button class="btn secondary" data-report-close type="button" aria-label="Close report">✕</button>'}${fullPage?'':'<button class="btn secondary lab-report-minimize" data-float-minimize type="button" aria-label="Minimize report" title="Minimize report" aria-expanded="true"><span aria-hidden="true">▤</span></button>'}</div></header>
           ${teacherPreview&&assignment.examMode&&!examPreview?'<button class="btn run" type="button" data-exam-dashboard>Exam dashboard · access and attempts</button>':''}${fullPage?'<p class="lab-report-top-status" data-report-status-top aria-hidden="true"></p>':''}
           <div class="lab-report-progress"><span data-report-progress-text></span><progress max="100" value="0" aria-label="Report completion"></progress></div>
-          <div class="lab-report-page">${fullPage?'':'<p class="lab-report-hint">Drag to move. On touch screens, use two fingers to scroll.</p>'}<div class="lab-report-description">${prose(assignment.task||'')}</div>${content.sections(questions,{answers,readOnly,scores:quizData.examReview?Object.fromEntries(quizData.savedResponses.map(r=>[r.questionId,r])):null,studentReview:!!quizData.examReview})}</div>
+          <div class="lab-report-page">${fullPage?'':'<p class="lab-report-hint">Drag to move. On touch screens, use two fingers to scroll.</p>'}<div class="lab-report-description">${prose(assignment.task||'')}</div>${content.sections(questions,{answers,readOnly,scores:quizData.examReview&&quizData.scoreVisible!==false?Object.fromEntries(quizData.savedResponses.map(r=>[r.questionId,r])):null,studentReview:!!quizData.examReview})}</div>
           <div class="lab-report-actions"><p data-report-status role="status"></p><span data-copy-status role="status" aria-live="polite"></span>${reportButtons(fullPage,teacherPreview&&!examPreview,readOnly)}</div>
           ${fullPage?'':`<button type="button" class="lab-report-resize" data-float-resize aria-label="Resize report with arrow keys" title="Drag or use arrow keys to resize">◢</button><button type="button" class="lab-report-restore" data-float-restore aria-label="Restore ${esc(assignment.name)}" title="Restore report"><span aria-hidden="true">▤</span></button>`}
         </section>`;
@@ -654,8 +655,10 @@
       (embedded?$('eagleLabReportWorkspace'):document.body).append(overlay);if(embedded)$('labReportPlaceholder').hidden=true;let revision=Number(draft.revision||0),timer=null,saveChain=Promise.resolve(),conflicted=false;const saveState=overlay.querySelector('.lab-report-save-state');
       const disposeDocument=fullPage&&!embedded?content.documentView(overlay):null;
       const disposeContent=content?.mount(overlay,{assignmentId,classId:assignment.targetClassId||state.classId,student:!teacherPreview,teacherPreview,uploads:!readOnly}),floating=!fullPage&&content?.floating(overlay,{topRightOffset:()=> (state.workspace?.root.querySelector('.eagle-lab-workspace-toolbar')?.getBoundingClientRect().bottom || 0) + 8});
-      let disposeExam;
-      const dispose=()=>{overlay.querySelector('[data-incomplete-confirm]')?.cancelIncomplete?.();clearTimeout(timer);disposeExam?.();disposeContent?.();disposeNavigation?.();disposeDocument?.();floating?.dispose?.();overlay.remove();if(embedded&&$('labReportPlaceholder'))$('labReportPlaceholder').hidden=false;};
+      let disposeExam,recovery,submissionReceipt=null;
+      if(quizData.examReview){overlay.querySelectorAll('[data-report-close] span').forEach(el=>el.textContent='Close review');overlay.querySelectorAll('[data-report-print]').forEach(el=>el.textContent='Print responses');}
+      let progressFrame=0;
+      const dispose=()=>{if(!submissionReceipt)recovery?.journal();recovery?.dispose();cancelAnimationFrame(progressFrame);overlay.querySelector('[data-incomplete-confirm]')?.cancelIncomplete?.();clearTimeout(timer);disposeExam?.();disposeContent?.();disposeNavigation?.();disposeDocument?.();floating?.dispose?.();overlay.remove();if(embedded&&$('labReportPlaceholder'))$('labReportPlaceholder').hidden=false;};
       let savedOkay=true,submitting=false,editVersion=0,savedVersion=0;
       const conflictMessage = teacherPreview ? 'Practice changed in another session. Reset my practice starts again.'
         : 'Draft changed in another session. You can submit the answers shown here.';
@@ -699,6 +702,7 @@
       const submitButtons = [...overlay.querySelectorAll('[data-report-submit]')];
       const submitStatus = overlay.querySelector('[data-report-status]');
       const setReportStatus=value=>{submitStatus.textContent=value;const top=overlay.querySelector('[data-report-status-top]');if(top)top.textContent=value;};
+
       const updateProgress=()=>{
         const result=reportResponses(questions,overlay,false),total=result.responses.length,done=total-result.missing.length,percent=total?Math.round(done*100/total):100;
         progress.querySelector('progress').value=percent;progress.querySelector('[data-report-progress-text]').textContent=`${done} of ${total} responses complete · ${percent}%`;
@@ -712,7 +716,7 @@
       });
       function edited(delay) {
         if(readOnly)return;
-        updateProgress();
+        cancelAnimationFrame(progressFrame);progressFrame=requestAnimationFrame(updateProgress);
         editVersion++;
         savedOkay = false;
         setReportStatus('');
@@ -722,7 +726,9 @@
       }
       page.addEventListener('input', event => {if(event.target.matches('[data-report-question]'))edited(700);});
       page.addEventListener('change', event => {if(event.target.matches('[data-report-question]'))edited(250);});
-      const close=async()=>{if(submitting)return false;if(quizData.examMode&&!readOnly&&!await window.LabExams.confirmAction('pause'))return false;if(examPreview){await save();dispose();state.report=null;window.LabExams.finished();return true;}if(quizData.examMode&&!readOnly){await window.LabExams.pause('leave');dispose();if(state.report?.root===overlay)state.report=null;renderReports();return true;}if(disposeContent?.pendingUploads?.()){setReportStatus('Wait for your image upload to finish.');return false;}if(!await save()||!savedOkay)return false;dispose();if(state.report?.root===overlay)state.report=null;renderReports();return true;};overlay.querySelectorAll('[data-report-close],[data-report-back]').forEach(button=>button.onclick=close);
+      const close=async()=>{if(submitting)return false;if(quizData.examMode&&!readOnly&&!await window.LabExams.confirmAction('pause'))return false;if(examPreview){if(!await save())return false;try{await window.LabExams.finished();}catch(error){setReportStatus(error.message);return false;}dispose();state.report=null;return true;}if(quizData.examMode&&!readOnly){await window.LabExams.pause('leave');dispose();if(state.report?.root===overlay)state.report=null;renderReports();return true;}if(disposeContent?.pendingUploads?.()){setReportStatus('Wait for your image upload to finish.');return false;}if(!await save()||!savedOkay)return false;dispose();if(state.report?.root===overlay)state.report=null;renderReports();return true;};overlay.querySelectorAll('[data-report-close],[data-report-back]').forEach(button=>button.onclick=close);
+      const submissionId=quizData.examMode?[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,'0')).join(''):'';
+
       submitButtons.forEach(button=>button.onclick = async () => {
         if (submitting || reportSession !== sessionKey()) return;
         if(quizData.examMode&&!await window.LabExams.confirmAction('submit'))return;
@@ -735,6 +741,7 @@
           if(!await confirmIncompleteExam(overlay,numbers)||window.LabExams.isPaused()||reportSession!==sessionKey())return;
         }
         if (!quizData.examMode && !confirm('Submit the answers shown in this lab report?')) return;
+        if(quizData.examMode&&window.ExamRecovery?.bytes(responses)>508000){setReportStatus('Answers are too close to the 512 KB storage limit. Shorten a response before submitting.');return;}
         // Give autosave a chance to preserve the latest edits if final submission fails.
         // A draft conflict or failed draft write must never veto an explicit submission.
         const pendingSave = save();
@@ -745,17 +752,18 @@
         try {
           await pendingSave;
           if (!overlay.isConnected || reportSession !== sessionKey()) return;
-          if(examPreview){const result=await api(draftUrl,{method:'POST',body:JSON.stringify({action:'submit',clientId:window.LabExams.clientId(),revision,responses})});disposeExam?.();disposeExam=null;dispose();state.report=null;window.LabExams.finished();alert('Preview submitted · '+Number(result.percent).toFixed(1)+'% · '+(result.gradingPending?'Pending teacher grading':'Final')+'. Preview answers do not create student grades.');return;}
-          await api('/api/quiz/submit', {method:'POST', body:JSON.stringify({assignmentId,quizResponses:responses,closedByStudent:false})});
+          if(examPreview){const result=await api(draftUrl,{method:'POST',body:JSON.stringify({action:'submit',clientId:window.LabExams.clientId(),revision,responses})});disposeExam?.();disposeExam=null;dispose();state.report=null;await window.LabExams.finished();alert('Preview submitted · '+Number(result.percent).toFixed(1)+'% · '+(result.gradingPending?'Pending teacher grading':'Final')+'. Preview answers do not create student grades.');return;}
+          const submitted=await api('/api/quiz/submit',{method:'POST',body:JSON.stringify({assignmentId,quizResponses:responses,closedByStudent:false,...(quizData.examMode?{submissionId}:{})})});submissionReceipt=submitted.receipt;
         } catch (error) {
           if (!overlay.isConnected || reportSession !== sessionKey()) return;
+          if(quizData.examMode){try{const confirmed=await api('/api/lab-exams/'+assignmentId+'/receipt?attemptId='+encodeURIComponent(window.LabExams.attempt()?.id||''));if(confirmed.receipt){submissionReceipt=confirmed.receipt;recovery?.confirmed();dispose();state.report=null;await window.LabExams.finished();await refreshAfterExam();if(reportSession===sessionKey())window.ExamRecovery?.receipt(submissionReceipt);return;}}catch{}}
           submitting = false;
           fields.forEach(field => field.disabled = false);
           setReportStatus(`Could not submit. ${error.message}`);
           if (!savedOkay && !conflicted) timer = setTimeout(save, 700);
           return;
         }
-        if(quizData.examMode){disposeExam?.();disposeExam=null;window.LabExams.finished();dispose();state.report=null;await refreshAfterExam();return;}
+        if(quizData.examMode){recovery?.confirmed();disposeExam?.();disposeExam=null;await window.LabExams.finished();dispose();state.report=null;await refreshAfterExam();if(reportSession===sessionKey())window.ExamRecovery?.receipt(submissionReceipt);return;}
         submitting=false;readOnly=true;savedOkay=true;savedVersion=editVersion;
         overlay.querySelectorAll('textarea,input,[data-upload-image]').forEach(field=>field.disabled=true);
         submitButtons.forEach(button=>button.remove());
@@ -791,7 +799,8 @@
         } catch (error) { setReportStatus(error.message); }
         finally { submitting=false; fields.forEach(field => field.disabled=false); }
       });
-      if(quizData.examMode&&(!teacherPreview||examPreview))disposeExam=window.LabExams.mount(overlay,()=>({revision,responses:reportResponses(questions,overlay,true).responses}));
+      if(quizData.examMode&&(!teacherPreview||examPreview))disposeExam=window.LabExams.mount(overlay,()=>({revision,responses:reportResponses(questions,overlay,true).responses}),{save});
+      if(quizData.examMode&&!examPreview){const attempt=window.LabExams.attempt();recovery=window.ExamRecovery?.mount(overlay,{assignmentId,attemptId:attempt.id,responses:()=>reportResponses(questions,overlay,true).responses,revision:()=>revision,save,status:setReportStatus});}
       const resume=async()=>{
         if(!quizData.examMode||readOnly||reportSession!==sessionKey())return false;
         await saveChain;

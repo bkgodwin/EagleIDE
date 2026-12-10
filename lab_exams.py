@@ -14,6 +14,8 @@ import threading
 import time
 import uuid
 import exam_builder
+import exam_system
+import exam_records
 
 from flask import jsonify, request, Response
 
@@ -93,11 +95,12 @@ def randomize_attempt(attempt, assignment):
     rng = secrets.SystemRandom()
     questions = attempt['quiz']['questions']
     if assignment.get('assignmentType') == 'exam':
-        positions = [i for i, q in enumerate(questions) if q.get('type') not in DISPLAY_TYPES]
-        responses = [questions[i] for i in positions]
-        rng.shuffle(responses)
-        for i, question in zip(positions, responses):
-            questions[i] = question
+        sections=attempt['quiz'].get('sections',[])
+        for section in (sections + [{'id':'','shuffle':True}]) if sections else [{'id':None,'shuffle':True}]:
+            if not section.get('shuffle',True):continue
+            positions=[i for i,q in enumerate(questions) if q.get('type') not in DISPLAY_TYPES and (section['id'] is None or q.get('sectionId','')==section['id'])]
+            responses=[questions[i] for i in positions];rng.shuffle(responses)
+            for i,question in zip(positions,responses):questions[i]=question
     elif assignment.get('examRandomizeQuestions', True):
         start = 0
         for end in range(len(questions) + 1):
@@ -124,7 +127,7 @@ def projected_quiz(attempt, *, keys=False):
             if isinstance(question.get('correctAnswers'), list):
                 question['correctAnswers'] = sorted(order.index(i) for i in question['correctAnswers'])
         if not keys:
-            for key in ('correctAnswer', 'correctAnswers', 'acceptedAnswers', 'solutionExplanation', 'versions'):
+            for key in ('correctAnswer', 'correctAnswers', 'acceptedAnswers', 'solutionExplanation', 'gradingRubric', 'versions'):
                 question.pop(key, None)
     return quiz
 
@@ -169,9 +172,9 @@ def has_attempts(assignment):
 
 def access_error(assignment, email, client=None):
     state, attempt = record(assignment, email), current(assignment, email)
-    if attempt and attempt.get('deadlineAt') and time.time() >= attempt['deadlineAt']:
+    if attempt and not attempt.get('incidentSince') and attempt.get('deadlineAt') and time.time() >= attempt['deadlineAt']:
         return 'Exam time has expired.'
-    if state.get("access") == "locked" or not (state.get("access") == "unlocked" or assignment.get("examOpen")):
+    if state.get('access')=='locked' or not (state.get('access')=='unlocked' or assignment.get('examOpen')):
         return "Exam access is closed. Ask your teacher to unlock it."
     if not attempt or attempt.get("status") not in {"active", "paused"}:
         return "Start a new exam attempt first."
@@ -187,7 +190,7 @@ def access_error(assignment, email, client=None):
 def settle(attempt, now=None):
     now = time.time() if now is None else now
     if attempt.get("status") == "active":
-        end = min(now, heartbeat_at(attempt) + LEASE_SECONDS)
+        end = min(now, heartbeat_at(attempt) + LEASE_SECONDS, attempt.get('deadlineAt') or now)
         attempt["durationSeconds"] = round(attempt.get("durationSeconds", 0) + max(0, end - attempt.get("activeSince", end)), 2)
         attempt["activeSince"] = end
 
@@ -205,7 +208,7 @@ def expire(assignment, eagle=None):
     changed = False
     for email, state in (assignment.get("examStudents") or {}).items():
         attempts = state.get("attempts") or []
-        if attempts and attempts[-1].get('status') in {'active', 'paused'} and attempts[-1].get('deadlineAt') and time.time() >= attempts[-1]['deadlineAt'] and eagle:
+        if attempts and not attempts[-1].get('incidentSince') and attempts[-1].get('status') in {'active', 'paused'} and attempts[-1].get('deadlineAt') and time.time() >= attempts[-1]['deadlineAt'] and eagle:
             attempt = attempts[-1]
             close_saved_attempt(assignment, email, eagle)
             attempt['timeExpired'] = True
@@ -240,6 +243,8 @@ def finish(assignment, email, submission):
     submission["examAttemptId"] = attempt["id"]
     submission["examDurationSeconds"] = attempt["durationSeconds"]
     sync_grade(assignment, submission)
+    exam_system.apply_corrections(assignment, attempt)
+    exam_system.sync_submission(assignment, attempt)
 
 
 def student_summary(assignment, email):
@@ -249,17 +254,23 @@ def student_summary(assignment, email):
     dedicated = assignment.get('assignmentType') == 'exam'
     # Dedicated exams show only normalized scores; the legacy release workflow
     # remains available for report exams and detailed answer reviews.
-    visible = [a for a in completed if not a.get('gradingPending')] if dedicated else results
+    visible = [a for a in completed if not a.get('gradingPending') and not a.get('gradingExcluded') and (exam_system.settings(assignment)['scorePolicy']=='automatic' or a.get('scoresReleasedAt'))] if dedicated else results
     best = max(reversed(visible), key=exam_builder.percent if dedicated else lambda a: a.get('score', 0), default=None)
     reviewed = max(reversed(results), key=exam_builder.percent if dedicated else lambda a: a.get('score', 0), default=None)
     state = record(assignment, email)
     latest = completed[-1] if completed else None
-    return {"enabled": True, "pauseOnViolation": pauses_enabled(assignment), "open": record(assignment, email).get("access", "inherit") != "locked" and bool(assignment.get("examOpen") or record(assignment, email).get("access") == "unlocked"),
+    policy = exam_system.settings(assignment)['attemptPolicy']
+    chosen = visible[-1] if visible and policy == 'latest' else best
+    recorded_score = round(sum(exam_builder.percent(a) for a in visible)/len(visible), 1) if visible and policy == 'average' else exam_builder.percent(chosen) if chosen else None
+    if not dedicated:recorded_score=best.get('score') if best else None
+    score_visible = exam_system.settings(assignment)['scorePolicy']=='automatic' or bool(latest and latest.get('scoresReleasedAt'))
+    return {"enabled": True, "pauseOnViolation": pauses_enabled(assignment), "open": exam_system.access_open(assignment, state),
             "status": attempts[-1]["status"] if attempts else "not_started",
             "bestScore": (exam_builder.percent(best) if dedicated else best.get('score')) if best else None,
-            'percent': exam_builder.percent(best) if best else None, 'letterGrade': exam_builder.letter(exam_builder.percent(best)) if best else None,
+            'percent': recorded_score if dedicated else exam_builder.percent(best) if best else None, 'letterGrade': exam_builder.letter(recorded_score) if dedicated and recorded_score is not None else exam_builder.letter(exam_builder.percent(best)) if best else None,
             'bestAttemptId': best['id'] if best else None,
-            'latestScore': exam_builder.percent(latest) if dedicated and latest else None,
+            'latestScore': exam_builder.percent(latest) if dedicated and latest and score_visible and not latest.get('gradingExcluded') else None,
+            'recordedScore': recorded_score, 'attemptPolicy': policy, 'scorePolicy': exam_system.settings(assignment)['scorePolicy'],
             'latestGradingPending': bool(latest and latest.get('gradingPending')),
             'makeupRequest': {k: state['makeupRequest'].get(k) for k in ('id', 'status', 'requestedAt')} if state.get('makeupRequest') else None,
             "totalPoints": 100 if dedicated else (assignment.get("quiz") or {}).get("totalPoints", 0),
@@ -354,10 +365,11 @@ def register(app, eagle):
             return jsonify(ok=False, error='Authentication required'), 401
         try:
             data = request.get_json(silent=True) if request.method == 'POST' else None
-            if request.method == 'POST' and (not isinstance(data, dict) or set(data) != {'font', 'size'} or
+            if request.method == 'POST' and (not isinstance(data, dict) or (not {'font','size'} <= set(data) or set(data)-{'font','size','responseSize','codeSize'}) or
                     not isinstance(data.get('font'), str) or data.get('font') not in {'arial', 'verdana', 'times', 'georgia', 'trebuchet'} or
                     type(data.get('size')) is not int or data['size'] not in {16, 18, 20, 22, 24, 28}):
                 raise ValueError('Choose a supported reading font and size')
+            if request.method=='POST' and any(k in data and (type(data[k]) is not int or data[k] not in allowed) for k,allowed in [('responseSize',{16,18,20,22,24,28}),('codeSize',{12,14,16,18,20,22,24,28})]):raise ValueError('Choose a supported response/code text size')
             with eagle._users_lock:
                 users = eagle._load_users()
                 owner = next((u for u in users['users'] if u.get('email', '').lower() == actor['email'].lower()), None)
@@ -423,7 +435,7 @@ def register(app, eagle):
         with eagle._assignment_lock:
             assignment = active_for(eagle, user['email'])
             attempt = current(assignment, user['email']) if assignment else None
-            return jsonify(ok=True, exam=None if not assignment else {'assignmentId': assignment['id'], 'name': assignment['name'], 'attemptId': attempt['id'], 'status': attempt['status'], 'reason': attempt.get('reason', ''), 'resumeAllowed': attempt.get('resumeAllowed', False), 'pauseOnViolation': pauses_enabled(assignment)})
+            return jsonify(ok=True, serverNow=time.time(), exam=None if not assignment else {'assignmentId': assignment['id'], 'name': assignment['name'], 'attemptId': attempt['id'], 'status': attempt['status'], 'reason': attempt.get('reason', ''), 'resumeAllowed': attempt.get('resumeAllowed', False), 'incidentSince':attempt.get('incidentSince'), 'deadlineAt':attempt.get('deadlineAt'), 'timeLimitSeconds':attempt.get('timeLimitSeconds'), 'pauseOnViolation': pauses_enabled(assignment)})
 
     @app.post('/api/lab-exams/<assignment_id>/session')
     def transition(assignment_id):
@@ -440,10 +452,14 @@ def register(app, eagle):
                 state = assignment.setdefault('examStudents', {}).setdefault(email, {'access': 'inherit', 'attempts': []})
                 attempt = current(assignment, email)
                 if action == 'start':
+                    if exam_system.window_error(assignment) and not pending(assignment,email):
+                        raise PermissionError(exam_system.window_error(assignment))
                     other = active_for(eagle, email)
                     if other and other['id'] != assignment_id:
                         raise PermissionError('Finish your current exam first')
                     if pending(assignment, email):
+                        if attempt.get('incidentSince'):
+                            raise PermissionError('The teacher classroom incident pause is still active')
                         if attempt.pop('resumeAllowed', False):
                             attempt.update(clientId=client, status='active', reason='', activeSince=time.time(), heartbeatAt=time.time())
                             attempt.setdefault('events', []).append({'reason': 'Student resumed with teacher approval', 'at': time.time()})
@@ -451,14 +467,15 @@ def register(app, eagle):
                             pause(attempt, 'Exam opened in a different tab or reloaded')
                         save(assignment)
                     else:
-                        if state.get('access') == 'locked' or not (state.get('access') == 'unlocked' or assignment.get('examOpen')):
+                        if not exam_system.access_open(assignment, state):
                             raise PermissionError('Your teacher has not opened this exam')
                         source = next((a for a in state['attempts'] if a['id'] == state.get('reopenFrom') and a.get('status') in {'submitted', 'closed'}), None)
                         if len(state['attempts']) >= assignment.get('examAttemptLimit', 1) and not state.get('retest') and not source:
                             raise PermissionError('Ask your teacher to grant a retest')
                         now = time.time()
-                        quiz = source['quiz'] if source else exam_builder.select_quiz(assignment) if assignment.get('assignmentType') == 'exam' else assignment['quiz']
+                        quiz = source['quiz'] if source else exam_builder.select_quiz(assignment, previous=state.get('attempts', [])) if assignment.get('assignmentType') == 'exam' else assignment['quiz']
                         attempt = {'id': uuid.uuid4().hex, 'clientId': client, 'status': 'active', 'startedAt': now, 'heartbeatAt': now, 'activeSince': now, 'durationSeconds': 0, 'events': [], 'quiz': copy.deepcopy(quiz)}
+                        exam_system.snapshot(assignment, attempt)
                         attempt.update(exam_builder.timing(eagle, assignment, email))
                         attempt['deadlineAt'] = now + attempt['timeLimitSeconds'] if attempt['timeLimitSeconds'] else None
                         if source:
@@ -473,7 +490,9 @@ def register(app, eagle):
                         eagle.app.extensions['lab_report_drafts'].delete(assignment_id, email)
                         if source:
                             from lab_reports import _clean_responses
-                            responses = _clean_responses({**assignment, 'quiz': attempt['quiz']}, [{'questionId': r['questionId'], 'answer': r.get('answer')} for r in source.get('responses', [])])
+                            recovery_ref = state.pop('approvedRecoveryRef', None)
+                            source_responses = exam_records.store(eagle.ASSIGNMENTS_DIR).read(recovery_ref) if recovery_ref else source.get('responses', [])
+                            responses = _clean_responses({**assignment, 'quiz': attempt['quiz']}, [{'questionId': r['questionId'], 'answer': r.get('answer')} for r in source_responses])
                             eagle.app.extensions['lab_report_drafts'].save(assignment_id, email, responses, 0)
                         save(assignment)
                         # Stop any pre-existing IDE/notebook/queued execution.
@@ -519,11 +538,11 @@ def register(app, eagle):
                         save(assignment)
                 else:
                     raise ValueError('Unknown exam action')
-                result = dict(ok=True, serverNow=time.time(), attempt={**{k: attempt.get(k) for k in ('id', 'status', 'reason', 'durationSeconds', 'deadlineAt', 'timeLimitSeconds', 'timeMultiplier', 'readAloud', 'resumeAllowed')}, 'pauseOnViolation': pauses_enabled(assignment)})
+                result = dict(ok=True, serverNow=time.time(), attempt={**{k: attempt.get(k) for k in ('id', 'status', 'reason', 'durationSeconds', 'deadlineAt', 'timeLimitSeconds', 'timeMultiplier', 'readAloud', 'resumeAllowed', 'incidentSince')}, 'pauseOnViolation': pauses_enabled(assignment)})
                 if action == 'start' and attempt['status'] == 'active':
                     draft = app.extensions['lab_report_drafts'].get(assignment_id, email)
                     draft['responses'] = mapped_responses(attempt, draft['responses'], display=True)
-                    result.update(quiz=projected_quiz(attempt), draft=draft, examMode=True, name=assignment['name'], task=assignment.get('task', ''))
+                    result.update(quiz=projected_quiz(attempt), draft=draft, examMode=True, name=attempt.get('name', assignment['name']), task=attempt.get('task', assignment.get('task', '')))
                 return jsonify(**result)
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
@@ -538,11 +557,11 @@ def register(app, eagle):
                 eagle._cancel_queued_execution(sid=sid)
                 eagle._stop_active_execution(sid)
 
-    def teacher_assignment(assignment_id):
+    def teacher_assignment(assignment_id, owner=True):
         actor = eagle._assignment_actor(request)
         assignment = eagle._load_assignment(assignment_id)
-        if not actor or not assignment or not enabled(assignment) or not eagle._assignment_access(actor, assignment, owner_only=True):
-            raise PermissionError('Class owner access required')
+        if not actor or not assignment or not enabled(assignment) or not (eagle._assignment_access(actor, assignment, owner_only=True) if owner else exam_system.can_grade(eagle, actor, assignment)):
+            raise PermissionError('Class owner access required' if owner else 'Exam grading access required')
         return assignment
 
     def teacher_students(assignment, cls, metadata=False):
@@ -554,19 +573,22 @@ def register(app, eagle):
             if metadata or request.args.get('summary') == '1':
                 summaries = []
                 for attempt in state.get('attempts', []):
-                    questions = [q for q in attempt['quiz']['questions'] if q.get('type') not in DISPLAY_TYPES]
-                    responses = attempt.get('responses', [])
-                    if attempt['status'] in {'active', 'paused'}:
-                        responses = app.extensions['lab_report_drafts'].get(assignment['id'], email)['responses']
-                    answers = {r['questionId']: r.get('answer') for r in responses}
-                    progress = [answered(q, answers.get(q['id'])) for q in questions]
-                    summary = {key: attempt.get(key) for key in ('id', 'status', 'reason', 'startedAt', 'submittedAt', 'endedAt', 'heartbeatAt', 'elapsedSeconds', 'durationSeconds', 'score', 'gradingPending', 'gradingRevision', 'resumeAllowed', 'scoresReleasedAt', 'testReleasedAt', 'solutionsReleased', 'returnedFromAttemptId')}
-                    if attempt['status'] == 'active':
-                        summary['durationSeconds'] = round((attempt.get('durationSeconds') or 0) + max(0, min(time.time(), attempt['heartbeatAt'] + LEASE_SECONDS) - attempt['activeSince']), 2)
-                    summary.update(totalPoints=attempt['quiz'].get('totalPoints', 0), questionCount=len(questions), answeredCount=sum(progress), progress=progress, pauseCount=len(pause_events(attempt)))
+                    complete=attempt['status'] in {'submitted','closed'}
+                    if complete and 'questionCount' in attempt and 'progress' in attempt:
+                        progress=attempt['progress'];question_count=attempt['questionCount'];total=attempt.get('effectiveTotalPoints',attempt.get('totalPoints',0))
+                    else:
+                        questions=[q for q in attempt['quiz']['questions'] if q.get('type') not in DISPLAY_TYPES]
+                        responses=attempt.get('responses',[]) if complete else app.extensions['lab_report_drafts'].get(assignment['id'],email)['responses']
+                        answers={r['questionId']:r.get('answer') for r in responses}
+                        progress=[answered(q,answers.get(q['id'])) for q in questions];question_count=len(questions);total=attempt.get('effectiveTotalPoints',attempt['quiz'].get('totalPoints',0))
+                    summary={key:attempt.get(key) for key in ('id','status','reason','startedAt','submittedAt','endedAt','elapsedSeconds','durationSeconds','score','gradingPending','gradingRevision','resumeAllowed','scoresReleasedAt','testReleasedAt','solutionsReleased','returnedFromAttemptId','incidentSince','recoveryPending','gradingExcluded')}
+                    summary['heartbeatAt']=heartbeat_at(attempt)
+                    if attempt['status']=='active':summary['durationSeconds']=round((attempt.get('durationSeconds') or 0)+max(0,min(time.time(),heartbeat_at(attempt)+LEASE_SECONDS)-attempt['activeSince']),2)
+                    summary.update(totalPoints=total,questionCount=question_count,answeredCount=sum(progress),progress=progress,pauseCount=len(pause_events(attempt)))
                     summaries.append(summary)
                 state['attempts'] = summaries
-            rows.append({'email': email, 'name': (eagle._find_user(email) or {}).get('name', email), 'enrolled': email in enrolled, **state})
+            user=eagle._find_user(email) or {}
+            rows.append({'email':email,'name':user.get('name',email),'first_name':user.get('first_name',user.get('name','')),'last_name':user.get('last_name',''),'student_id':user.get('student_id',''),'enrolled':email in enrolled,**state})
         return rows
 
     def report_data(assignment, cls, students=None, options=None):
@@ -601,7 +623,7 @@ def register(app, eagle):
     def teacher_analytics(assignment_id):
         try:
             with eagle._assignment_lock:
-                assignment = teacher_assignment(assignment_id)
+                assignment = teacher_assignment(assignment_id, owner=False)
                 cls = eagle._find_class_by_id(assignment['targetClassId']) or {}
                 report = report_data(assignment, cls, options=report_options())
             report.pop('rows', None)
@@ -617,7 +639,7 @@ def register(app, eagle):
     def teacher_pause_log(assignment_id):
         try:
             with eagle._assignment_lock:
-                assignment = teacher_assignment(assignment_id)
+                assignment = teacher_assignment(assignment_id, owner=False)
                 attempts = record(assignment, str(request.args.get('student_email') or '').lower()).get('attempts', [])
                 events = [{'attempt': index, 'at': e.get('at'), 'reason': e.get('reason', '')} for index, a in enumerate(attempts, 1) for e in pause_events(a)]
                 return jsonify(ok=True, events=events[-2000:], total=len(events), truncated=max(0, len(events)-2000))
@@ -632,7 +654,7 @@ def register(app, eagle):
             if format not in {'csv', 'pdf'}:
                 return jsonify(ok=False, error='Choose CSV or PDF'), 400
             with eagle._assignment_lock:
-                assignment = teacher_assignment(assignment_id)
+                assignment = teacher_assignment(assignment_id, owner=False)
                 cls = eagle._find_class_by_id(assignment['targetClassId']) or {}
                 report = report_data(assignment, cls, options=report_options())
             from lab_exam_reports import csv_bytes, pdf_bytes
@@ -660,7 +682,7 @@ def register(app, eagle):
     def teacher_attempt(assignment_id, attempt_id):
         try:
             with eagle._assignment_lock:
-                assignment = teacher_assignment(assignment_id)
+                assignment = teacher_assignment(assignment_id, owner=False)
                 email = str(request.args.get('student_email') or '').strip().lower()
                 attempt = next((a for a in record(assignment, email).get('attempts', []) if a['id'] == attempt_id), None)
                 if not attempt:
@@ -669,6 +691,9 @@ def register(app, eagle):
                 if attempt['status'] in {'active', 'paused'}:
                     result['responses'] = app.extensions['lab_report_drafts'].get(assignment_id, email)['responses']
                 result['quiz'] = projected_quiz(attempt, keys=True)
+                for q in result['quiz'].get('questions',[]):
+                    q['variantHash']=exam_system.variant(q)
+                    if q['id'] in attempt.get('voidedQuestions',[]):q.update(points=0,voided=True)
                 result['responses'] = mapped_responses(attempt, result.get('responses', []), display=True)
                 result.pop('choiceOrder', None)
                 result['pauseEvents'] = pause_events(attempt)
@@ -730,16 +755,20 @@ def register(app, eagle):
                     if solutions and question.get('type') in {'multiple_choice', 'multiple_choice_code'}:
                         question['reviewCorrectOptions'] = question.get('correctAnswers', []) if question.get('multiSelect') else [question['correctAnswer']] if type(question.get('correctAnswer')) is int else []
                     if solutions and question.get('type') == 'fill_blank':
-                        question['reviewAcceptedAnswers'] = question.get('acceptedAnswers', [])
+                        question['reviewAcceptedAnswers'] = list(dict.fromkeys([*question.get('acceptedAnswers', []),*[v for c in assignment.get('examCorrections',[]) if c['questionId']==question['id'] and (not c.get('variant') or c['variant']==exam_system.variant(next(q for q in attempt['quiz']['questions'] if q['id']==question['id']))) for v in c.get('acceptedAnswers',[])]]))
                     if not solutions:
                         question.pop('solutionExplanation', None)
-                    for key in ('correctAnswer', 'correctAnswers', 'acceptedAnswers', 'versions'):
+                    for key in ('correctAnswer', 'correctAnswers', 'acceptedAnswers', 'versions', *(['gradingRubric'] if not solutions else [])):
                         question.pop(key, None)
-                responses = [{key: r.get(key) for key in ('questionId', 'questionType', 'answer', 'pointsEarned')} for r in mapped_responses(attempt, attempt.get('responses', []), display=True)]
-                return jsonify(ok=True, quiz=quiz, name=assignment.get('name'), task=assignment.get('task'), readOnly=True, examMode=False,
-                               examReview=True, solutionsReleased=solutions, percent=exam_builder.percent(attempt) if dedicated else None, letterGrade=exam_builder.letter(exam_builder.percent(attempt)) if dedicated else None,
-                               savedResponses=responses, score=exam_builder.percent(attempt) if dedicated else attempt.get('score'), totalPoints=100 if dedicated else quiz.get('totalPoints', 0), attemptId=attempt['id'],
-                               attempts=[{'id': a['id'], 'score': exam_builder.percent(a) if dedicated else a.get('score'), 'submittedAt': a.get('submittedAt') or a.get('endedAt')} for a in attempts])
+                score_visible = not dedicated or exam_system.settings(assignment)['scorePolicy']=='automatic' or bool(attempt.get('scoresReleasedAt'))
+                responses = [{key: r.get(key) for key in ('questionId','questionType','answer','teacherComment', *(['pointsEarned'] if score_visible else []), *(['rubricScores'] if solutions and score_visible else []))} for r in mapped_responses(attempt, attempt.get('responses', []), display=True)]
+                for q in quiz.get('questions', []):
+                    q['variantHash'] = exam_system.variant(q) if solutions else ''
+                    if q['id'] in attempt.get('voidedQuestions', []):q.update(points=0,voided=True)
+                return jsonify(ok=True, quiz=quiz, name=attempt.get('name', assignment.get('name')), task=attempt.get('task', assignment.get('task')), scoreVisible=score_visible, readOnly=True, examMode=False,
+                               examReview=True, solutionsReleased=solutions, percent=exam_builder.percent(attempt) if dedicated and score_visible else None, letterGrade=exam_builder.letter(exam_builder.percent(attempt)) if dedicated and score_visible else None,
+                               savedResponses=responses, score=(exam_builder.percent(attempt) if dedicated else attempt.get('score')) if score_visible else None, totalPoints=100 if dedicated else quiz.get('totalPoints', 0), attemptId=attempt['id'],
+                               attempts=[{'id': a['id'], 'score': (exam_builder.percent(a) if dedicated else a.get('score')) if (exam_system.settings(assignment)['scorePolicy']=='automatic' or a.get('scoresReleasedAt')) else None, 'submittedAt': a.get('submittedAt') or a.get('endedAt')} for a in attempts])
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
         except (OSError, ValueError):
@@ -749,7 +778,7 @@ def register(app, eagle):
     def teacher_control(assignment_id):
         try:
             with eagle._assignment_lock:
-                assignment = teacher_assignment(assignment_id)
+                assignment = teacher_assignment(assignment_id, owner=request.method == 'POST')
                 if expire(assignment, eagle):
                     save(assignment)
                 cls = eagle._find_class_by_id(assignment['targetClassId']) or {}
@@ -789,6 +818,10 @@ def register(app, eagle):
                     elif action in {'open', 'close'}:
                         assignment['examOpen'] = action == 'open'
                         if action == 'open':
+                            for member_state in (assignment.get('examStudents') or {}).values():
+                                if member_state.pop('classClosedLock', False):
+                                    member_state['access'] = 'inherit'
+                        if action == 'open':
                             reason = quiz_error(assignment.get('quiz'))
                             if reason:
                                 raise ValueError(reason)
@@ -797,7 +830,9 @@ def register(app, eagle):
                         else:
                             for member in (assignment.get('examStudents') or {}):
                                 close_attempt(assignment, member)
-                                record(assignment, member)['access'] = 'locked'
+                                member_state = record(assignment, member)
+                                member_state['classClosedLock'] = member_state.get('access') != 'locked' or member_state.get('classClosedLock', False)
+                                member_state['access'] = 'locked'
                     else:
                         if email not in roster and (action not in {'lock', 'close_student'} or email not in (assignment.get('examStudents') or {})):
                             raise ValueError('Student is not in this class')
@@ -816,6 +851,7 @@ def register(app, eagle):
                         elif action in {'lock', 'close_student'}:
                             close_attempt(assignment, email)
                             state['access'] = 'locked'
+                            state.pop('classClosedLock', None)
                         elif action == 'unlock':
                             state['access'] = 'unlocked'
                         elif action == 'retest':
@@ -836,6 +872,7 @@ def register(app, eagle):
                             state['access'] = 'unlocked'
                         else:
                             raise ValueError('Unknown exam control')
+                    exam_system.audit(eagle, assignment, action, {'email':email, 'attemptId':data.get('attemptId'), 'includeSolutions':data.get('includeSolutions'), 'attemptLimit':data.get('attemptLimit')})
                     save(assignment, notify=True)
                     if action == 'close':
                         for member in roster:
@@ -845,7 +882,8 @@ def register(app, eagle):
                 students = teacher_students(assignment, cls)
                 analytics = report_data(assignment, cls, students)
                 analytics.pop('rows', None)
-                return jsonify(ok=True, open=bool(assignment.get('examOpen')), attemptLimit=assignment.get('examAttemptLimit', 1), questionCount=sum(q.get('type') not in DISPLAY_TYPES for q in (assignment.get('quiz') or {}).get('questions', [])), students=students, analytics=analytics)
+                actor = eagle._assignment_actor(request)
+                return jsonify(ok=True, owner=eagle._assignment_access(actor, assignment, owner_only=True), scorePolicy=exam_system.settings(assignment)['scorePolicy'], attemptPolicy=exam_system.settings(assignment)['attemptPolicy'], open=bool(assignment.get('examOpen')), attemptLimit=assignment.get('examAttemptLimit', 1), questionCount=sum(q.get('type') not in DISPLAY_TYPES for q in (assignment.get('quiz') or {}).get('questions', [])), students=students, analytics=analytics)
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
         except ValueError as exc:
@@ -860,7 +898,7 @@ def register(app, eagle):
     def grade_attempt(assignment_id):
         try:
             with eagle._assignment_lock:
-                assignment = teacher_assignment(assignment_id)
+                assignment = teacher_assignment(assignment_id, owner=False)
                 data = payload()
                 attempt = next((a for a in record(assignment, str(data.get('email') or '')).get('attempts', []) if a['id'] == data.get('attemptId')), None)
                 if not attempt or attempt['status'] not in {'submitted', 'closed'}:
@@ -872,14 +910,16 @@ def register(app, eagle):
                 if not q or type(score) not in {int, float} or not math.isfinite(score) or not 0 <= score <= q.get('points', 0):
                     raise ValueError('Score must be between zero and the question maximum')
                 response = next(r for r in attempt['responses'] if r['questionId'] == q['id'])
-                response.update(manualScore=score, pointsEarned=score)
+                comment, rubric_scores = exam_system.feedback(q, data)
+                exam_system.audit(eagle, assignment, 'manual_grade', {'attemptId':attempt['id'],'questionId':q['id'],'before':response.get('pointsEarned'),'after':score,'commentChanged':comment != response.get('teacherComment','')})
+                response.update(manualScore=score, pointsEarned=score, teacherComment=comment, rubricScores=rubric_scores, gradingSource='manual')
                 attempt.pop('scoresReleasedAt', None)
                 attempt.pop('testReleasedAt', None)
                 attempt.pop('solutionsReleased', None)
-                attempt['score'] = sum(r.get('pointsEarned', 0) for r in attempt['responses'])
+                attempt['score'] = sum(r.get('pointsEarned', 0) for r in attempt['responses'] if r['questionId'] not in attempt.get('voidedQuestions', []))
                 attempt['gradingRevision'] = attempt.get('gradingRevision', 0) + 1
                 scored = {r['questionId']: r for r in attempt['responses']}
-                attempt['gradingPending'] = any(q['type'] in MANUAL_TYPES and scored.get(q['id'], {}).get('manualScore') is None for q in attempt['quiz']['questions'])
+                attempt['gradingPending'] = any(q['type'] in MANUAL_TYPES and q['id'] not in attempt.get('voidedQuestions', []) and scored.get(q['id'], {}).get('manualScore') is None for q in attempt['quiz']['questions'])
                 sub = next((s for s in assignment.get('submissions', []) if s.get('examAttemptId') == attempt['id']), None)
                 if sub:
                     sub.update(quizResponses=copy.deepcopy(attempt['responses']), quizScore=attempt['score'], totalScore=attempt['score'])
@@ -911,6 +951,7 @@ def close_saved_attempt(assignment, email, eagle):
         responses.append(response)
     attempt.update(status='closed', endedAt=time.time(), elapsedSeconds=round(time.time()-attempt['startedAt'], 2), responses=responses, score=score, gradingRevision=0,
                    gradingPending=any(q['type'] in MANUAL_TYPES for q in attempt['quiz']['questions']))
+    exam_system.apply_corrections(assignment, attempt)
 
 
 

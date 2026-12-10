@@ -38,6 +38,15 @@ QUESTION_LENGTHS={
     4:'Use a compact paragraph, at most 110 words.',
     5:'Use a full paragraph when needed, at most 180 words.',
 }
+QUESTION_WORD_LIMITS={1:20,2:40,3:70,4:110,5:180}
+
+
+def validate_proposal(question, length):
+    wording=re.sub(r'```[\s\S]*?```','',question.get('question',''))
+    if len(wording.split())>QUESTION_WORD_LIMITS[length]:
+        raise ValueError(f'This proposal exceeds the selected {QUESTION_WORD_LIMITS[length]}-word question length. Request a shorter revision.')
+    if question['type'] in {'written','coding_response'} and not question.get('solutionExplanation','').strip():
+        raise ValueError('The proposal needs a nonempty Solution/explanation. Request a revised proposal.')
 def schema(kind, code=False, remix=False):
     """Only request fields this format uses. Point weight stays in the teacher form."""
     properties={'question':{'type':'string'}}
@@ -336,6 +345,7 @@ def register(app,eagle):
                 for item in rows:
                     try:
                         question=clean_question(item,kind,code,eagle)
+                        validate_proposal(question,question_length)
                         guide=item.get('answerGuide','')
                         if not isinstance(guide,str) or not guide.strip() or len(guide)>2000:raise ValueError('This question is missing concise teacher answer guidance.')
                         signature=tuple(answer_text(question.get(k,'')) for k in ('question','codeSnippet','starterCode'))
@@ -347,6 +357,7 @@ def register(app,eagle):
                 return jsonify(ok=True,proposals=proposals,thinkingNote=result.get('thinking_note',''))
             if source:raw=apply_remix_changes(source,raw)
             question=clean_question(raw,kind,code,eagle,source)
+            validate_proposal(question,question_length)
             remix_answers=validate_remix(source,question,raw) if source else None
             guide=raw.get('answerGuide','')
             if not isinstance(guide,str) or len(guide)>2000:raise ValueError('Answer guidance must fit within 2,000 characters.')

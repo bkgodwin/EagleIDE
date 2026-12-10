@@ -15,7 +15,7 @@ Required runtime components:
 - Python 3.12+ and the packages in `requirements.txt` (including `simple-websocket` for threaded Socket.IO and Matplotlib/NumPy for charts).
 - Linux Landlock ABI 3+ for native student modules (`sqlite3`, `inspect`, NumPy, and Matplotlib); those modules fail closed on unsupported hosts.
 - Node.js 18+ for running student JavaScript.
-- A modern browser with internet access at page load for CDN-hosted CodeMirror, Socket.IO client, DOMPurify, marked, highlight.js, and fonts.
+- A modern browser. Critical CodeMirror, Socket.IO, DOMPurify, marked and highlight.js assets are pinned under `static/vendor/` with integrity hashes and licenses. Optional fonts may use the internet; exams use default platform font stacks.
 - Ollama or an administrator-connected OpenRouter account for AI features; local Ollama remains the default.
 
 ## Repository Map
@@ -1833,3 +1833,42 @@ Before handing work back:
 3. Exercise the affected browser flow for UI or Socket.IO changes.
 4. Confirm authorization and path boundaries for new server behavior.
 5. Update this file if the repository map, startup process, tests, or architectural boundaries changed.
+
+
+## Exam system checkpoint (December 2026)
+
+`exam_system.py` registers policies, trusted staff grading grants, private audit,
+recovery proposals, incident pauses/extensions, correction previews, item analysis,
+gradebook and explicit one-click AI grading. Graders must be enabled global
+teacher accounts explicitly granted by the owner; student CoTeachers are excluded.
+Only owners control access/releases/policies. AI uses the shared dispatcher and
+question + teacher solution + student work, validates bounded scores, releases the
+assignment lock while waiting, and checks the grading revision and authorization
+again before saving. Manual grading remains available and takes precedence over
+an older AI request. No student or generated code is executed by the grader.
+
+`exam_records.py` stores immutable questions, answers, instructions and submission
+history in private `assignments/.exam-records.sqlite3`; assignment JSON publishes
+content references atomically after object commits. Legacy inline records migrate
+on an ordinary save. Include this database and its WAL in coherent backups with
+assignment JSON and report media; never copy only assignment JSON after migration.
+The SQLite audit uses a retryable private outbox in the assignment. Completed
+summary polling must not hydrate historical questions or answers. The production
+entry point starts deadline maintenance; unchanged files use stat/due-time checks.
+
+`exam_archive.py` owns the separate bank search lock and derived SQLite/FTS index.
+Bank failures cannot veto authoritative exam state saves. `exam_packages.py`
+exports/imports bounded exam/media JSON without student records. Its media writes
+use new IDs and rollback on import failure. `exam-recovery.js` journals only the
+current account's drafts/answers, preserves divergent device recovery separately,
+and never applies late answers without teacher approval. `exam-studio.js` owns
+authoring policies/sections/packages; lazy `exam-monitor-tools.js` adds teacher
+operations and grading tools. Critical vendor assets retain upstream bytes/SRI;
+update `static/vendor/manifest.json` and licenses together. `spa_assets.py` also
+fingerprints the local vendor URLs.
+
+Availability windows gate new starts. An admitted attempt keeps its allotted
+absolute deadline, including normal security pauses; only an explicit classroom
+incident pause protects time. Score visibility and test/solution release are
+independent. Corrections preserve original questions and answers. Read
+`docs/EXAM_SYSTEM_IMPROVEMENTS.md` for the current checkpoint and remaining checks.

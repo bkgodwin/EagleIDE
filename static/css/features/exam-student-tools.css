@@ -67,3 +67,23 @@ body.light-mode .exam-student-choice-row.is-eliminated label > span { color:#b71
 .lab-exam-document .CodeMirror,.lab-exam-document .lab-report-prose code { font-family:"Courier New",Courier,monospace!important; }
 .lab-exam-document .lab-report-options label,.exam-review-document .lab-report-options label { min-height:52px; padding:10px 12px; align-items:center; gap:14px; cursor:pointer; box-sizing:border-box; }
 .lab-exam-document .lab-report-options input:is([type=radio],[type=checkbox]),.exam-review-document .lab-report-options input:is([type=radio],[type=checkbox]) { appearance:auto; -webkit-appearance:auto; flex:0 0 30px; width:30px; height:30px; min-width:30px; min-height:30px; margin:0; padding:0; cursor:pointer; accent-color:#297fd0; }
+
+/* Navigation state remains legible without color. */
+.exam-question-nav button.is-current { outline:3px solid var(--lab-blue,#54a8ff); outline-offset:1px; }
+.exam-question-nav button.is-answered::after { content:' ✓'; }
+.exam-question-nav button.is-unanswered { border-style:dashed; }
+.exam-question-nav button.is-tagged::before { content:'⚑ '; }
+.lab-exam-document .lab-report-question > textarea { font-size:var(--exam-response-size,16px); }
+.lab-exam-document .lab-coding .CodeMirror,.lab-exam-document .lab-coding textarea { font-size:var(--exam-code-size,14px); }
+[data-exam-word]:focus-visible { outline:3px solid #459fff; outline-offset:2px; }
+.exam-answer-capacity { display:block; padding:8px 0; overflow-wrap:anywhere; }
+.exam-answer-capacity.is-warning,.exam-timer.is-warning { color:#efb83c; font-weight:700; }
+.exam-answer-capacity.is-error { color:#f36c78; }
+.exam-recovery-notice { border:2px solid #b38215; padding:10px; overflow-wrap:anywhere; }
+.exam-review-document .lab-report-window { display:flex; flex-direction:column; }
+.exam-review-document .lab-report-page { flex:1; min-height:0; overflow:auto; }
+.exam-review-code { border:1px solid var(--lab-line,#657182); padding:12px; }
+.exam-review-code pre { max-height:480px; overflow:auto; }
+.exam-receipt-dialog { max-width:min(540px,90vw); color:var(--lab-text,#eff4fa); background:var(--lab-panel,#192330); border:1px solid var(--lab-line,#657182); padding:24px; }
+.exam-receipt-dialog small { display:block; overflow-wrap:anywhere; margin:12px 0; }
+body.light-mode .exam-answer-capacity.is-warning,body.light-mode .exam-timer.is-warning { color:#805900; }

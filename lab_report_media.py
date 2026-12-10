@@ -21,6 +21,7 @@ MAX_UPLOAD = 5 * 1024 * 1024
 
 def register(app, eagle, *, base_dir: Path):
     base = Path(base_dir).resolve()
+    app.extensions['lab_report_media_base'] = base
     lock = threading.Lock()
     image_slots = threading.BoundedSemaphore(2)
 
@@ -105,7 +106,7 @@ def register(app, eagle, *, base_dir: Path):
             class_id = assignment.get('targetClassId')
             teacher = eagle._require_teacher(request, allow_coteacher=True)
             student = eagle._require_user(request)
-            allowed = eagle._require_admin(request) or (teacher and eagle._class_dashboard_access(teacher['email'], class_id)) or (student and (assignment.get('releasedAt') or assignment.get('active')) and eagle._user_in_class(eagle._find_user(student['email']) or {}, class_id))
+            allowed = eagle._require_admin(request) or (teacher and (eagle._class_dashboard_access(teacher['email'], class_id) or __import__('exam_system').can_grade(eagle, teacher, assignment))) or (student and (assignment.get('releasedAt') or assignment.get('active')) and eagle._user_in_class(eagle._find_user(student['email']) or {}, class_id))
             if not allowed:
                 return jsonify(ok=False, error='Report access required'), 403
             import lab_exams

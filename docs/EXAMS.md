@@ -224,3 +224,35 @@ choices are red, faded and struck through in both themes.
 fixture settings to check authoring, preview refresh/resume/exit, class attempts,
 both review releases, syntax highlighting and larger choice controls in Chromium
 and WebKit. AI responses are synthetic; no paid generation is performed.
+
+
+### Policies, recovery and grading checkpoint
+
+Availability times govern new starts after the teacher opens the exam. Already
+admitted students keep their allotted deadline. Highest, latest or average of
+fully graded attempts can determine the recorded grade. Score visibility can be
+automatic or require teacher release, independently of releasing questions and
+responses or questions, responses and solutions. Review-release dialogs warn
+about students with unused or ongoing attempts.
+
+The dashboard separates class access from result releases. Class operations can
+target selected students or the enrolled class. Extra time adds to pending timed
+attempts. A classroom incident pause protects time until the owner ends it;
+ordinary focus/security pauses continue using the original deadline.
+
+Written/coding questions support an optional point rubric and teacher feedback.
+The teacher can request AI grading with one click for an attempt or individual
+question. It uses the question, solution and student response and saves a score.
+Manual scoring remains available. A concurrent teacher edit prevents an older AI
+result from overwriting it. A solution is required for AI grading. AI failures do
+not change grades. Trusted grading access can be granted to existing enabled
+teacher accounts, separately from student CoTeacher status.
+
+Device recovery retains account/attempt-scoped unsaved work and warns if device
+storage is unavailable. Divergent recovered answers require a teacher decision.
+Submission receipts confirm the server-saved attempt. Exported exam packages
+contain questions, settings and referenced media, with no student records. Import
+replaces the authoring draft after confirmation; review it before saving.
+
+This is a draft implementation checkpoint. The detailed item-by-item status and
+remaining browser/load checks are in `EXAM_SYSTEM_IMPROVEMENTS.md`.

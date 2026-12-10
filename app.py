@@ -58,6 +58,8 @@ from eagle_lab_features import register as register_eagle_lab_features
 from lab_reports import register as register_lab_reports, MAX_DRAFT_BYTES as MAX_LAB_REPORT_RESPONSE_BYTES
 import lab_exams
 import exam_builder
+import exam_records
+import exam_system
 import openrouter_ai
 import exam_question_ai
 import lab_diagrams
@@ -10214,8 +10216,9 @@ def _normalize_assignment_schema(assignment: dict) -> dict:
     for sub in (normalized.get("submissions") or []):
         if not isinstance(sub, dict):
             continue
-        sub_n = dict(sub)
-        sub_n["history"] = [s for s in (sub_n.get("history") if isinstance(sub_n.get("history"), list) else []) if isinstance(s, dict)][:assignment_workflow.HISTORY_LIMIT]
+        sub_n = copy.copy(sub)
+        if normalized["assignmentType"] != "exam":
+            sub_n["history"] = [s for s in (sub_n.get("history") if isinstance(sub_n.get("history"), list) else []) if isinstance(s, dict)][:assignment_workflow.HISTORY_LIMIT]
         sub_n["teacherFeedback"] = str(sub_n.get("teacherFeedback") or "").strip()[:MAX_ASSIGNMENT_RUBRIC_CHARS]
         try:
             sub_n["fileSubmissionCount"] = max(0, int(sub_n.get("fileSubmissionCount", 1 if sub_n.get("submissionPath") or sub_n.get("code") else 0)))
@@ -10541,7 +10544,7 @@ def _migrate_assignment_submission_files(assignment: dict) -> bool:
 def _load_assignment_file(path: Path, *, migrate: bool = True) -> Optional[Dict[str, Any]]:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        assignment = _normalize_assignment_schema(raw)
+        assignment = exam_records.load(ASSIGNMENTS_DIR, _normalize_assignment_schema(raw))
         changed = False
         if not str(assignment.get("createdAt") or "").strip():
             assignment["createdAt"] = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="milliseconds")
@@ -10582,6 +10585,7 @@ def _load_assignment(reference: str, class_id: Optional[str] = None) -> Optional
 def _save_assignment(assignment: Dict[str, Any]) -> bool:
     """Save an assignment"""
     with _assignment_lock:
+        source_assignment = assignment
         name = assignment.get("name", "").strip()
         if not name:
             return False
@@ -10596,8 +10600,24 @@ def _save_assignment(assignment: Dict[str, Any]) -> bool:
         try:
             assignment = _normalize_assignment_schema(assignment)
             assignment["storageVersion"] = 2
-            exam_builder.archive(sys.modules[__name__], assignment)
-            _write_json_file_atomic(path, assignment)
+            archive_requested = assignment.pop('_archiveRequested', False) or not path.exists()
+            pending_audit = assignment.get('_examAuditPending', [])
+            if archive_requested:
+                try:
+                    exam_builder.archive(sys.modules[__name__], assignment)
+                except (OSError, ValueError, TypeError):
+                    app.logger.warning("Question archive unavailable; exam state remains independently saved")
+            _write_json_file_atomic(path, exam_records.compact(ASSIGNMENTS_DIR, assignment))
+            if pending_audit:
+                try:
+                    for actor, action, detail in pending_audit:
+                        exam_records.store(ASSIGNMENTS_DIR).audit(assignment['id'], actor, action, detail)
+                    assignment.pop('_examAuditPending',None)
+                    _write_json_file_atomic(path,exam_records.compact(ASSIGNMENTS_DIR,assignment))
+                    source_assignment.pop('_examAuditPending',None)
+                except Exception:
+                    app.logger.warning('Exam action saved; private audit outbox will retry')
+            source_assignment.pop('_archiveRequested', None)
             assignment_development.invalidate_policy()
             return True
         except Exception as e:
@@ -10639,6 +10659,8 @@ def _student_assignment_payload(assignment: dict, student_email: str, *, include
             payload["fileControlError"] = str(exc) if isinstance(exc, ValueError) else "Could not create your assignment file. Refresh or tell your teacher."
     payload.pop("submissions", None)
     payload.pop("examStudents", None)
+    for private in ("examGraders", "examCorrections", "examSettings", "examSections", "_examAuditPending", "_archiveRequested"):
+        payload.pop(private, None)
     if lab_exams.enabled(assignment):
         payload["exam"] = {**lab_exams.student_summary(assignment, student_email), **exam_builder.timing(sys.modules[__name__], assignment, student_email)}
     for teacher_only_field in (
@@ -10893,7 +10915,7 @@ def _create_assignment_locked(data=None, *, prepare_only=False):
         "task": task,
         "assignmentType": assignment_type,
         "examMode": assignment_type == "exam" or (assignment_type == "lab_report" and data.get("examMode") is True),
-        **{key: data.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ("examAttemptLimit", 1), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []))},
+        **{key: data.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ("examAttemptLimit", 1), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []), ('examSettings', {}), ('examSections', []))},
         "examOpen": False,
         "examPauseOnViolation": data.get('examPauseOnViolation', True),
         "examRandomizeQuestions": data.get('examRandomizeQuestions', True) is True,
@@ -10958,6 +10980,11 @@ def _update_assignment_locked(data=None, *, prepare_only=False):
         return jsonify(ok=False, error="Assignment not found"), 404
     if not _assignment_access(actor, assignment):
         return jsonify(ok=False, error="You can only edit your own assignments"), 403
+    if assignment.get('assignmentType') == 'exam' and 'expectedRevision' in data and data['expectedRevision'] != assignment.get('examRevision', 0):
+        return jsonify(ok=False, error='This exam changed in another session. Your draft is retained; reopen and compare before saving.', revision=assignment.get('examRevision', 0)), 409
+    if assignment.get('assignmentType') == 'exam':
+        assignment['examRevision'] = assignment.get('examRevision', 0) + 1
+        assignment['_archiveRequested'] = 'quiz' in data
     try:
         assignment_development.validate_options(data, assignment)
     except ValueError as exc:
@@ -11003,7 +11030,7 @@ def _update_assignment_locked(data=None, *, prepare_only=False):
         return jsonify(ok=False, error="Copy the exam to change questions after attempts have started"), 409
     if lab_exams.enabled(assignment) and lab_exams.has_attempts(assignment) and data.get("classId", assignment.get("targetClassId")) != assignment.get("targetClassId"):
         return jsonify(ok=False, error="Copy the exam to change its class after attempts have started"), 409
-    for option in ('examTopics', 'examDefaultPoints', 'examStudyMaterials'):
+    for option in ('examTopics', 'examDefaultPoints', 'examStudyMaterials', 'examSettings', 'examSections'):
         if option in data:
             assignment[option] = data[option]
     for option in ("examDate", "examQuestionCount", "examTimeLimitMinutes"):
@@ -11197,7 +11224,7 @@ def _copy_assignment_to_class_locked():
         "examRandomizeQuestions": source.get('examRandomizeQuestions', True),
         "examRandomizeChoices": source.get('examRandomizeChoices', True),
         "examOpen": False,
-        **{key: source.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ("examAttemptLimit", 1), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []))},
+        **{key: source.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ("examAttemptLimit", 1), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []), ('examSettings', {}), ('examSections', []))},
         "allowSubmissionAnyTime": bool(source.get("allowSubmissionAnyTime", False)),
         "maxFileSubmissions": source.get("maxFileSubmissions", 0),
         "fileControl": False,
@@ -13220,11 +13247,11 @@ def get_student_scores():
             continue
         if lab_exams.enabled(assignment):
             summary = lab_exams.student_summary(assignment, email)
-            if summary['bestScore'] is not None:
+            if summary.get('recordedScore',summary['bestScore']) is not None:
                 best = next(a for a in lab_exams.record(assignment, email).get('attempts', []) if a['id'] == (summary.get('bestAttemptId') or summary['reviewAttemptId']))
                 student_scores.append({'assignmentId': assignment['id'], 'assignmentName': assignment.get('name', ''),
                                        'maxScore': summary['totalPoints'], 'maxTotal': summary['totalPoints'], 'codeScore': None,
-                                       'quizScore': summary['bestScore'], 'totalScore': summary['bestScore'],
+                                       'quizScore': summary.get('recordedScore',summary['bestScore']), 'totalScore': summary.get('recordedScore',summary['bestScore']),
                                        'submittedAt': best.get('submittedAt') or best.get('endedAt'),
                                        'active': assignment_workflow.student_state(sys.modules[__name__], assignment, email)['active']})
             continue
@@ -13344,6 +13371,15 @@ def _submit_quiz_locked():
     assignment = _load_assignment(assignment_name, class_hint)
     if not assignment:
         return jsonify(ok=False, error="Assignment not found"), 404
+    if lab_exams.enabled(assignment):
+        if not _user_in_class(_find_user(student_email) or user, assignment.get('targetClassId')):
+            return jsonify(ok=False,error='Quiz not assigned to your class'),403
+        submission_id=data.get('submissionId')
+        if submission_id is not None and (not isinstance(submission_id,str) or not re.fullmatch('[a-f0-9]{32}',submission_id)):
+            return jsonify(ok=False,error='Invalid submission identifier'),400
+        attempt=lab_exams.current(assignment,student_email)
+        if attempt and submission_id and attempt.get('receipt',{}).get('submissionId')==submission_id:
+            return jsonify(ok=True,receipt=attempt['receipt'],message='Submission already confirmed')
     error = assignment_workflow.submission_error(sys.modules[__name__], assignment, user)
     if error:
         return jsonify(ok=False, error=error), 403
@@ -13499,6 +13535,12 @@ def _submit_quiz_locked():
     assignment["submissions"] = submissions
     if lab_exams.enabled(assignment):
         lab_exams.finish(assignment, student_email, next(sub for sub in submissions if sub.get("email") == student_email))
+        attempt=lab_exams.current(assignment,student_email)
+        attempt['receipt']={'attemptId':attempt['id'],'attemptNumber':len(lab_exams.record(assignment,student_email).get('attempts',[])),
+                            'submissionId':data.get('submissionId') or uuid.uuid4().hex,'submittedAt':attempt['submittedAt'],
+                            'answeredCount':sum(lab_exams.answered(q,next((r.get('answer') for r in clean_responses if r['questionId']==q['id']),None)) for q in attempt['quiz']['questions'] if q['type'] not in lab_exams.DISPLAY_TYPES),
+                            'questionCount':len(questions)}
+        exam_system.audit(sys.modules[__name__],assignment,'submit',{'attemptId':attempt['id'],'submissionId':attempt['receipt']['submissionId']})
     if _save_assignment(assignment):
         if assignment.get("assignmentType") in {"lab_report", "exam"}:
             drafts = globals().get("_lab_report_drafts")
@@ -13513,6 +13555,7 @@ def _submit_quiz_locked():
         return jsonify(
             ok=True,
             message="Quiz submitted successfully",
+            receipt=lab_exams.current(assignment,student_email).get('receipt') if lab_exams.enabled(assignment) else None,
             quizScore=None if lab_exams.enabled(assignment) else quiz_score,
             submissionCount=(current_count + 1),
             remainingSubmissions=remaining,
@@ -13546,8 +13589,8 @@ def get_student_quiz_report(assignment_reference: str):
         if not summary['reviewAvailable']:
             return jsonify(ok=False, error='Your teacher has not released these results'), 403
         return jsonify(ok=True, report={'assignmentId': assignment['id'], 'assignmentName': assignment.get('name'),
-                       'quizScore': summary['bestScore'], 'totalScore': summary['bestScore'], 'quizMax': summary['totalPoints'],
-                       'maxTotal': summary['totalPoints'], 'assignmentPercent': _score_percent(summary['bestScore'], summary['totalPoints']), 'skillScores': {}})
+                       'quizScore': summary.get('recordedScore',summary['bestScore']), 'totalScore': summary.get('recordedScore',summary['bestScore']), 'quizMax': summary['totalPoints'],
+                       'maxTotal': summary['totalPoints'], 'assignmentPercent': _score_percent(summary.get('recordedScore',summary['bestScore']), summary['totalPoints']), 'skillScores': {}})
 
     assignment_max_total = _assignment_total_max_score(assignment)
     quiz_max = int(((assignment.get("quiz") or {}).get("totalPoints")) or 0)
@@ -14354,6 +14397,7 @@ lab_exams.register(app, sys.modules[__name__])
 import exam_preview
 exam_preview.register(app, sys.modules[__name__])
 exam_builder.register(app, sys.modules[__name__])
+exam_system.register(app, sys.modules[__name__])
 openrouter_ai.register(app, sys.modules[__name__])
 exam_question_ai.register(app, sys.modules[__name__])
 _lab_diagrams = lab_diagrams.register(app, sys.modules[__name__], EAGLE_LAB_DATA_DIR / "diagrams")
@@ -14408,6 +14452,7 @@ if __name__ == "__main__":
                 workspace_history.schedule_cleanup(sys.modules[__name__], assignment["id"], assignment["gradingCompletedAt"])
             except (OSError, sqlite3.Error):
                 _append_server_log("Legacy assignment history cleanup could not be scheduled.", level="WARN")
+    exam_system.start_maintenance(sys.modules[__name__])
     workspace_history.start_maintenance(sys.modules[__name__])
     group_projects.start_maintenance(sys.modules[__name__])
     try:

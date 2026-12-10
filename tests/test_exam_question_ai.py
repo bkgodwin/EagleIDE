@@ -75,7 +75,7 @@ class QuestionReliabilityTests(unittest.TestCase):
         self.assertEqual(list(eagle.ASSIGNMENTS_DIR.glob('*.json')),[])
 
     def test_known_json_wrappers_prose_trailing_commas_and_literal_code_newlines(self):
-        raw={'question':'Write a function.','starterCode':'def total(values):\n    pass','codeLanguage':'python'}
+        raw={'solutionExplanation':'def total(values): return sum(values)','question':'Write a function.','starterCode':'def total(values):\n    pass','codeLanguage':'python'}
         for text in ('```json\n'+json.dumps(raw)+'\n```','Here is the question:\n'+json.dumps(raw)+'\nEnd.',
                      json.dumps({'question':raw}),json.dumps({'questions':[raw]}),
                      json.dumps(raw)[:-1]+',}',json.dumps(raw).replace('\\n','\n')):

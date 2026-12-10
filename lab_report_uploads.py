@@ -109,7 +109,7 @@ def register(app, eagle, base_dir):
         if not assignment or assignment.get("assignmentType") not in {"lab_report", "exam"}:
             return None, None, None, (jsonify(ok=False, error="Lab report not found"), 404)
         teacher = eagle._require_teacher(request, allow_coteacher=True)
-        staff = bool(eagle._require_admin(request) or (teacher and eagle._class_dashboard_access(teacher["email"], assignment.get("targetClassId"))))
+        staff = bool(eagle._require_admin(request) or (teacher and (eagle._class_dashboard_access(teacher["email"], assignment.get("targetClassId")) or __import__("exam_system").can_grade(eagle, teacher, assignment))))
         student = eagle._require_user(request)
         enrolled = bool(student and eagle._user_in_class(eagle._find_user(student["email"]) or {}, assignment.get("targetClassId")))
         if not staff and not enrolled:

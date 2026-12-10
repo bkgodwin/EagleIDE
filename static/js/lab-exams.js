@@ -8,6 +8,10 @@
   const clientId = [...bytes].map(value=>value.toString(16).padStart(2,'0')).join(''); // tab marker, never an authentication credential
   let active = null, gate = null, checking = false, mounted = null, snapshot = null, identity = '', lastPoll = 0, ownsFullscreen = false, viewportTimer, timerInterval, serverOffset=0;
   const surfaces = new Map();
+  const monotonic=()=>window.performance?.now?.()??Date.now();
+  let clock={server:Date.now()/1000,local:monotonic()};
+  const serverTime=()=>clock.server+(monotonic()-clock.local)/1000;
+  const syncClock=result=>{if(Number.isFinite(result.serverNow))clock={server:result.serverNow,local:monotonic()};};
   let opening=null,focusTimer,nativeUntil=0,sessionEpoch=0,pauseRecord=null,recoveredPreviewToken='';
   const pausesEnabled=()=>active?.pauseOnViolation!==false;
   const studentToken = () => context().currentTeacher?.is_coteacher ? context().TEACHER_TOKEN : context().USER_TOKEN;
@@ -51,7 +55,7 @@
   async function api(path, data, teacher=false) {
     const auth = teacher ? window.LabReportContent.headers() : headers();
     const response = await fetch(path, {method:data?'POST':'GET', headers:{...auth,'Content-Type':'application/json'}, ...(data?{body:JSON.stringify(data)}:{}), cache:'no-store', signal:AbortSignal.timeout(12000), keepalive:!!data && JSON.stringify(data).length < 60000});
-    const result = await response.json();
+    const result = await response.json();syncClock(result);
     if (!response.ok || !result.ok) {const error=Error(result.error || 'Exam request failed');error.status=response.status;throw error;}
     return result;
   }
@@ -60,22 +64,26 @@
     if (!active) {gate?.remove();gate=null;mounted?.classList.remove('lab-exam-paused');return;}
     fit();
     if (!gate) {
-      gate=document.createElement('section');gate.className='lab-exam-gate';gate.setAttribute('role','alertdialog');gate.setAttribute('aria-label','Exam access');
+      gate=document.createElement('section');gate.className='lab-exam-gate';gate.setAttribute('role','alertdialog');gate.setAttribute('aria-label','Exam access');gate.setAttribute('aria-modal','true');gate.tabIndex=-1;gate.hidden=true;
       gate.innerHTML='<div><span class="lab-report-eyebrow">EXAM MODE</span><h2></h2><p role="status"></p><button class="btn run" type="button">Return to exam / check teacher approval</button><small>Keep this tab focused. Changing tabs, leaving this page, or losing connection pauses your attempt. Your teacher must approve resuming.</small></div>';
       gate.querySelector('button').onclick=async()=>{
         try {await window.EagleFeatures.load('eagleLab');await window.EagleLab.openReportById(active.assignmentId,{id:active.assignmentId,name:active.name,examMode:true,preview:active.preview,examPauseOnViolation:active.pauseOnViolation});}
         catch(e){gate.querySelector('p').textContent=e.message;}
       };
-      document.body.append(gate);
+      gate.addEventListener('keydown',event=>{if(event.key==='Tab'){const buttons=[...gate.querySelectorAll('button')].filter(b=>!b.disabled&&!b.hidden);if(!buttons.length)return;const index=buttons.indexOf(document.activeElement),next=(index+(event.shiftKey?-1:1)+buttons.length)%buttons.length;event.preventDefault();buttons[next].focus();}});document.body.append(gate);
     }
+    const gateWasHidden=gate.hidden;
     gate.querySelector('h2').textContent=active.name || 'Exam in progress';
     gate.querySelector('p').textContent=active.status==='starting'?'Opening your exam…':active.status==='paused' ? active.resumeAllowed?'Your teacher approved resuming. Return when ready.':'Paused · '+(active.reason || 'Ask your teacher to allow you to resume.') : 'Your exam must be completed before using other resources.';
-    gate.querySelector('button').disabled=active.status==='starting';
+    gate.querySelector('button').disabled=['starting','ending'].includes(active.status);
     gate.querySelector('button').textContent=active.preview?'Resume preview / test security':active.resumeAllowed?'Resume exam · teacher approved':'Return to exam / check teacher approval';
     gate.querySelector('small').textContent=active.preview?'Security triggered in this teacher preview. Resume to continue testing. Student attempts require teacher approval.':'Keep this tab focused. Changing tabs, leaving this page, or losing connection pauses your attempt. Your teacher must approve resuming.';
-    let exit=gate.querySelector('[data-end-preview]');if(active.preview&&!exit){exit=document.createElement('button');exit.type='button';exit.dataset.endPreview='';exit.className='btn secondary';exit.textContent='End preview';exit.onclick=()=>{const state=window.EagleLab?.getState();state?.report?.cancel();if(state)state.report=null;finished();};gate.firstElementChild.append(exit);}else if(!active.preview)exit?.remove();
+    let exit=gate.querySelector('[data-end-preview]');if(active.preview&&!exit){exit=document.createElement('button');exit.type='button';exit.dataset.endPreview='';exit.className='btn secondary';exit.textContent='End preview';exit.onclick=async()=>{try{await finished();const state=window.EagleLab?.getState();state?.report?.cancel();if(state)state.report=null;}catch(error){gate.querySelector('p').textContent=error.message;}};gate.firstElementChild.append(exit);}else if(!active.preview)exit?.remove();
+    if(exit)exit.disabled=active.status==='ending';
     gate.hidden=!!mounted?.isConnected && active.status==='active';
+    if(!gate.hidden&&gateWasHidden)requestAnimationFrame(()=>gate?.querySelector('button:not(:disabled)')?.focus());
     mounted?.classList.toggle('lab-exam-paused', active.status!=='active');
+    window.dispatchEvent(new Event('eagle-exam-state-changed'));
     for(const [root] of surfaces){root.inert=active.status!=='active';root.classList.toggle('lab-exam-paused',active.status!=='active');}
   }
   function fit(){const v=window.visualViewport;if(v)for(const [key,value] of Object.entries({top:v.offsetTop,left:v.offsetLeft,width:v.width,height:v.height}))document.body.style.setProperty('--exam-view-'+key,value+'px');}
@@ -85,7 +93,8 @@
     const previous=active;active={assignmentId:assignment.id,name:assignment.name,status:'starting',preview:!!assignment.preview};draw();
     const path=sessionPath(),pendingPause=pauseRecord?.assignmentId===assignment.id?pauseRecord:null;
     let result;
-    try{await prepareDisplay(assignment.examPauseOnViolation!==false);if(pendingPause&&!await pendingPause.promise)await api(path,pendingPause.payload);if(epoch!==sessionEpoch||token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;result=await api(path,{action:'start',clientId});}
+    try{await prepareDisplay(assignment.examPauseOnViolation!==false);if(!assignment.preview&&!previous){const ready=await api('/api/lab-exams/'+assignment.id+'/preflight');if(!ready.ready)throw Error(ready.checks.filter(c=>!c.ok).map(c=>c.name+' unavailable').join('; '));if(ready.coding&&!window.CodeMirror)throw Error('The code editor did not load. Refresh before starting; no attempt has been used.');}
+      if(pendingPause&&!await pendingPause.promise)await api(path,pendingPause.payload);if(epoch!==sessionEpoch||token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;result=await api(path,{action:'start',clientId});}
     catch(error){if(epoch===sessionEpoch&&token===(assignment.preview?context().TEACHER_TOKEN:studentToken())){active=previous;draw();if(!active)releaseDisplay();}throw error;}
     if(epoch!==sessionEpoch||token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;
     identity=token;active={assignmentId:assignment.id,name:assignment.name,preview:!!assignment.preview,...result.attempt};
@@ -155,7 +164,7 @@
     }
     finally{checking=false;}
   }
-  function mount(root, getSnapshot) {
+  function mount(root,getSnapshot,{save=()=>Promise.resolve(true)}={}) {
     mounted=root;snapshot=getSnapshot;root.classList.add('lab-exam-document');draw();
     root.querySelectorAll('[data-report-print],[data-report-nav-toggle],[data-float-minimize],[data-float-restore],.lab-report-navigation').forEach(b=>b.remove());
     root.querySelectorAll('[data-report-close] span').forEach(label=>label.textContent='Pause and exit');
@@ -165,7 +174,18 @@
     if(active?.deadlineAt){
       const timer=document.createElement('div');timer.className='exam-timer';timer.setAttribute('role','timer');timer.setAttribute('aria-label','Time remaining');
       (root.querySelector('[data-exam-timer-host]')||root.querySelector('.lab-report-page')).prepend(timer);
-      const tick=()=>{if(!active||!root.isConnected)return;const left=Math.max(0,Math.ceil(active.deadlineAt-(Date.now()+serverOffset)/1000));timer.textContent=`Time remaining · ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}${active.timeMultiplier>1?' · time ×'+active.timeMultiplier:''}`;timer.classList.toggle('is-low',left<=60);if(left===0){root.querySelectorAll('[data-report-question],[data-code-run],[data-code-send]').forEach(el=>el.disabled=true);poll();}};
+      let locked=false;const flushed=new Set(),announced=new Set();
+      const warning=document.createElement('span');warning.className='sr-only';warning.setAttribute('role','status');timer.after(warning);
+      const tick=()=>{
+        if(!active||!root.isConnected)return;
+        const now=active.incidentSince||serverTime(),left=Math.max(0,Math.ceil(active.deadlineAt-now));
+        timer.textContent=active.incidentSince?'Classroom incident pause · time protected':`Time remaining · ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}${active.timeMultiplier>1?' · time ×'+active.timeMultiplier:''}`;
+        timer.classList.toggle('is-low',left<=60&&!active.incidentSince);
+        for(const threshold of [300,60,10])if(left<=threshold&&!announced.has(threshold)){announced.add(threshold);warning.textContent=left>=60?Math.ceil(left/60)+' minutes remaining':left+' seconds remaining';}
+        for(const threshold of [10,5,2])if(left<=threshold&&left>0&&!flushed.has(threshold)&&active.status==='active'){flushed.add(threshold);save();}
+        if(!active.incidentSince&&left===0){locked=true;root.querySelectorAll('[data-report-question]').forEach(el=>el.disabled=true);poll();}
+        else if(locked&&active.status==='active'){locked=false;root.querySelectorAll('[data-report-question]').forEach(el=>el.disabled=false);window.dispatchEvent(new Event('eagle-exam-state-changed'));}
+      };
       clearInterval(timerInterval);timerInterval=setInterval(tick,1000);tick();
     }
     if(active?.readAloud){
@@ -181,7 +201,16 @@
     return()=>{disposeTools?.();clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
   async function restoreStudyAccess(){await context().refreshClassSelection?.();if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
-  function finished() {sessionEpoch++;if(active?.preview){const id=active.assignmentId;fetch(`/api/exams/preview/${id}`,{method:'DELETE',headers:headers(),cache:'no-store'}).catch(()=>{});window.LabExams.onPreviewClosed?.();}clearTimeout(focusTimer);opening=null;pauseRecord=null;clearInterval(timerInterval);window.speechSynthesis?.cancel();const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}
+  async function finished({abandon=false}={}) {
+    sessionEpoch++;
+    if(active?.preview&&!abandon){
+      const id=active.assignmentId,previous=active.status;active.status='ending';draw();
+      try{const response=await fetch(`/api/exams/preview/${id}`,{method:'DELETE',headers:headers(),cache:'no-store',signal:AbortSignal.timeout(12000)});if(!response.ok&&![403,404].includes(response.status))throw Error('Could not end the preview. Keep this page open and try End preview again.');}
+      catch(error){if(active?.assignmentId===id){active.status=previous;draw();}throw error;}
+      window.LabExams.onPreviewClosed?.();
+    }
+    clearTimeout(focusTimer);opening=null;pauseRecord=null;clearInterval(timerInterval);window.speechSynthesis?.cancel();const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);
+  }
   function registerSurface(root,config){
     if(!active||active.status!=='active'||config.assignmentId!==active.assignmentId||!mounted?.isConnected)throw Error('Reopen this diagram from the active exam question.');
     root.classList.add('lab-exam-surface');surfaces.set(root,config);
@@ -232,11 +261,11 @@
   },true);
   window.addEventListener('eagle-context-updated',()=>{
     const next=(active?.preview?context().TEACHER_TOKEN:studentToken())||'';
-    if(next!==identity){identity=next;finished();if(next)poll();}
+    if(next!==identity){identity=next;finished({abandon:true});if(next)poll();}
   });
   setInterval(poll,2000);
   setTimeout(poll,0);
 
   const teacherReview = assignment => window.EagleFeatures.openExamDashboard(assignment);
-  window.LabExams={recoverPreview,autocompleteEnabled,setAutocompleteEnabled,prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,takeOpening:()=>{const value=opening;opening=null;return value;},confirm:message=>window.ExamStudentTools.confirm(mounted,message),confirmAction:action=>window.ExamStudentTools.confirmTagged(mounted,action),headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
+  window.LabExams={attempt:()=>active?{id:active.id,assignmentId:active.assignmentId,status:active.status,deadlineAt:active.deadlineAt}:null,recoverPreview,autocompleteEnabled,setAutocompleteEnabled,prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,takeOpening:()=>{const value=opening;opening=null;return value;},confirm:message=>window.ExamStudentTools.confirm(mounted,message),confirmAction:action=>window.ExamStudentTools.confirmTagged(mounted,action),headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
 })();
