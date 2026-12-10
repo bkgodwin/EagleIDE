@@ -205,6 +205,7 @@
       form.elements.codeSnippet.value=existing.codeSnippet||'';
       form.elements.referenceLanguage.value=existing.codeLanguage||'python';
       form.elements.shellEnabled.checked=!!existing.shellEnabled;
+      const solution=document.createElement('label');solution.innerHTML='<span>Solution/explanation</span><textarea name="solutionExplanation" rows="7" maxlength="20000" spellcheck="false"></textarea><small>Visible while grading, and to students only when solutions are released for review. For coding, enter solution code; Markdown fences can combine code and explanation.</small>';reference.before(solution);form.elements.solutionExplanation.value=existing.solutionExplanation||'';solution.hidden=!['written','coding_response'].includes(type.value);
       const length=document.createElement('label');length.innerHTML='<span>Response length</span><select name="responseLength"><option value="long">Long response</option><option value="short">Short response</option></select>';reference.before(length);form.elements.responseLength.value=existing.responseLength||'long';length.hidden=type.value!=='written';
       if(type.value==='multiple_choice'){
         form.elements.options.closest('label').hidden=true;
@@ -231,7 +232,7 @@
           question.value=proposal.question;
           form.elements.codeLanguage.value=proposal.codeLanguage||'python';form.elements.referenceLanguage.value=proposal.codeLanguage||'python';
           form.elements.codeSnippet.value=proposal.codeSnippet||'';form.elements.starterCode.value=proposal.starterCode||'';
-          form.elements.responseLength.value=proposal.responseLength||'long';form.elements.shellEnabled.checked=false;
+          form.elements.solutionExplanation.value=proposal.solutionExplanation||'';form.elements.responseLength.value=proposal.responseLength||'long';form.elements.shellEnabled.checked=false;
           answers.value=(proposal.acceptedAnswers||[]).join('\n');steps.value=(proposal.steps||[]).join('\n');
           modal.applyAIChoices?.(proposal);render();
         }});
@@ -246,7 +247,7 @@
       ...existing, type:type.value,
       starterCode:type.value==='coding_response'?form.elements.starterCode.value:undefined,
       codeLanguage:exam&&type.value!=='coding_response'?form.elements.referenceLanguage.value:form.elements.codeLanguage.value,
-      ...(exam?{responseLength:form.elements.responseLength.value,codeSnippet:form.elements.codeSnippet.value,shellEnabled:form.elements.shellEnabled.checked}:{}),
+      ...(exam?{...(['written','coding_response'].includes(type.value)?{solutionExplanation:form.elements.solutionExplanation.value}:{}),responseLength:form.elements.responseLength.value,codeSnippet:form.elements.codeSnippet.value,shellEnabled:form.elements.shellEnabled.checked}:{}),
       options:type.value==='multiple_choice'?lines(form.elements.options):[],
       multiSelect:form.elements.multiSelect.checked,
       correctAnswers:form.elements.correctAnswers.value.split(/[ ,]+/).filter(Boolean).map(v=>Number(v)-1),

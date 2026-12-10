@@ -72,7 +72,9 @@ const {chromium,webkit}=require('playwright');
       // synthetic screen dimensions aligned with each requested device width.
       await page.evaluate(width=>{Object.defineProperty(screen,'width',{configurable:true,value:width});},width);
       await page.setViewportSize({width,height:1000});
-      for(const light of [false,true]){await page.evaluate(light=>document.body.classList.toggle('light-mode',light),light);const box=await root.locator('.lab-report-window').boundingBox();assert.ok(box.y<2&&box.height>=998,'Exam fills height');assert.ok(box.x<2&&box.width<=width+1);assert.ok(await root.locator('.lab-report-page').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Question page has no horizontal overflow');}
+      await page.waitForFunction(()=>Math.abs(parseFloat(getComputedStyle(document.body).getPropertyValue('--exam-view-height'))-visualViewport.height)<1);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      for(const light of [false,true]){await page.evaluate(light=>document.body.classList.toggle('light-mode',light),light);const box=await root.locator('.lab-report-window').boundingBox();assert.ok(box.y<2&&box.height>=998,'Exam fills height '+JSON.stringify({width,box}));assert.ok(box.x<2&&box.width<=width+1);assert.ok(await root.locator('.lab-report-page').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Question page has no horizontal overflow');}
     }
     if(process.env.EAGLE_LAB_SCREENSHOT_DIR){mkdirSync(process.env.EAGLE_LAB_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:join(process.env.EAGLE_LAB_SCREENSHOT_DIR,`exam-tools-${touch?'webkit':'chrome'}-narrow.png`)});}
     // Return to a full viewport, submit, grade and release exact own-answer review.
@@ -83,7 +85,7 @@ const {chromium,webkit}=require('playwright');
     await page.waitForFunction(()=>!LabExams.isActive());
     const roster=await api(`/api/lab-exams/${assignment.id}/teacher?summary=1`),attempt=roster.students.find(s=>s.email==='student@example.test').attempts.at(-1);
     let revision=attempt.gradingRevision||0;for(const [questionId,score] of [['written',2],['code',3]]){const grade=await api(`/api/lab-exams/${assignment.id}/grade`,{email:'student@example.test',attemptId:attempt.id,questionId,score,revision});revision=grade.revision;}
-    await api(`/api/lab-exams/${assignment.id}/teacher`,{action:'release_test',email:'student@example.test',attemptId:attempt.id});
+    await api(`/api/lab-exams/${assignment.id}/teacher`,{action:'release_test',includeSolutions:true,email:'student@example.test',attemptId:attempt.id});
     await page.evaluate(a=>EagleFeatures.openLabReport(a.id,{id:a.id,name:a.name,examMode:true},{review:true}),assignment);
     const review=page.locator('.lab-report-overlay');await review.locator('.exam-review-correct').first().waitFor();assert.match(await review.locator('[data-report-section="written"]').innerText(),/2 \/ 3/);assert.equal(await review.locator('[data-report-section="written"] textarea').inputValue(),'The example demonstrates a clear process.');assert.equal(await review.locator('[data-report-submit]').count(),0);
     await review.locator('[data-report-close]').first().click();

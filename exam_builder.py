@@ -72,6 +72,8 @@ def validate(data, eagle):
             if version.get('shellEnabled') and (version.get('type') not in {'written', 'multiple_choice', 'fill_blank'} or not version.get('codeSnippet', '').strip()):
                 raise ValueError('Shell requires reference code on a response question')
         response_count += question.get('type') not in DISPLAY
+    if type(data.get('examAttemptLimit', 1)) is not int or not 1 <= data.get('examAttemptLimit', 1) <= 100:
+        raise ValueError('Class attempts must be a whole number from 1 to 100')
     count = data.get('examQuestionCount', 0)
     if type(count) is not int or not 0 <= count <= response_count:
         raise ValueError('Questions per attempt must fit within the response pool (0 means all)')

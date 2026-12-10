@@ -256,6 +256,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           USER_TOKEN = null;
           TEACHER_TOKEN = null;
         }
+        if (role === 'teacher') await window.LabExams?.recoverPreview();
         saveAuthSession();
         return true;
       } catch (err) {
@@ -3399,6 +3400,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         currentStudentClassId = null;
         document.body.classList.add('admin-mode');
         saveAuthSession();
+        await window.LabExams?.recoverPreview();
         if (!restored) await loadTeacherClasses();
         renderClassSelector();
         setTeacherStreamingEnabled(false);

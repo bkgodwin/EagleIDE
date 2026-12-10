@@ -212,6 +212,7 @@ def register(app, eagle, *, base_dir: Path):
             quiz = lab_exams.projected_quiz(lab_exams.current(assignment, student['email']))
         for question in quiz.get("questions", []):
             question.pop("acceptedAnswers", None)
+            question.pop("solutionExplanation", None)
             question.pop("correctAnswer", None)
             question.pop("correctAnswers", None)
         email = student["email"].strip().lower()
@@ -308,6 +309,7 @@ def register(app, eagle, *, base_dir: Path):
                     quiz = copy.deepcopy(assignment.get("quiz") or {})
                     for question in quiz.get("questions", []):
                         question.pop("acceptedAnswers", None)
+                        question.pop("solutionExplanation", None)
                         question.pop("correctAnswer", None)
                         question.pop("correctAnswers", None)
                     return jsonify(ok=True, quiz=quiz, draft=store.get(assignment["id"], account),

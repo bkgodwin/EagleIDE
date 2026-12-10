@@ -83,6 +83,8 @@ def register(app, eagle):
                 assignment = resolve(eagle, identity, teacher['email'])
                 if not assignment or check(assignment, eagle=eagle)['status'] not in {'active', 'paused'}:
                     continue
+                if attempt(assignment).get('detached') and attempt(assignment)['status'] == 'paused':
+                    continue
                 path = request.path
                 allowed = path.startswith('/api/exams/preview') or path in {'/api/auth/me', '/api/auth/logout', '/api/config', '/api/logout', '/api/autocomplete/catalog', '/api/lab-exams/preferences'}
                 own = f'/api/lab-reports/{identity}/'
@@ -110,6 +112,31 @@ def register(app, eagle):
         if not teacher or (eagle._find_user(teacher['email']) or {}).get('role') != 'teacher':
             raise PermissionError('Teacher access required')
         return teacher
+
+    @app.get('/api/exams/preview/session')
+    def recover():
+        try:
+            with eagle._assignment_lock:
+                teacher = actor()
+                client = request.headers.get('X-Exam-Client', '')
+                if not re.fullmatch(r'[a-zA-Z0-9_-]{16,80}', client):
+                    raise ValueError('Invalid preview tab identifier')
+                assignment = active_for(eagle, teacher['email'])
+                if not assignment:
+                    return jsonify(ok=True, exam=None)
+                a = attempt(assignment)
+                if client != a['clientId']:
+                    lab_exams.pause(a, 'Preview page reloaded or opened in another tab')
+                    a['detached'] = True
+                    a['events'] = a['events'][-200:]
+                    check(assignment, eagle=eagle)
+                return jsonify(ok=True, exam={**{k: a.get(k) for k in ('id', 'status', 'reason', 'deadlineAt', 'timeLimitSeconds')},
+                                             'assignmentId': assignment['id'], 'name': assignment['name'], 'preview': True,
+                                             'pauseOnViolation': lab_exams.pauses_enabled(assignment)})
+        except PermissionError as exc:
+            return jsonify(ok=False, error=str(exc)), 403
+        except ValueError as exc:
+            return jsonify(ok=False, error=str(exc)), 400
 
     @app.post('/api/exams/preview')
     def create():
@@ -171,15 +198,20 @@ def register(app, eagle):
                 data = request.get_json(silent=True) or {}
                 if not isinstance(data, dict):
                     raise ValueError('Provide preview settings')
-                a = check(assignment, data.get('clientId') or request.headers.get('X-Exam-Client', ''), eagle=eagle)
                 action = data.get('action')
+                client = data.get('clientId') or request.headers.get('X-Exam-Client', '')
+                if action == 'start' and request.method == 'POST' and attempt(assignment).get('detached') and attempt(assignment)['status'] == 'paused':
+                    if not isinstance(client, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{16,80}', client):
+                        raise ValueError('Invalid preview tab identifier')
+                    attempt(assignment)['clientId'] = client
+                a = check(assignment, client, eagle=eagle)
                 if request.method in {'POST', 'PUT'}:
                     if a['status'] not in {'active', 'paused'} and action != 'heartbeat':
                         raise PermissionError('This preview has ended')
                     if action == 'start':
-                        a.update(status='active', heartbeatAt=time.time(), activeSince=time.time(), reason='')
+                        a.update(status='active', heartbeatAt=time.time(), activeSince=time.time(), reason='', detached=False)
                     elif action == 'pause':
-                        if lab_exams.pauses_enabled(assignment) or data.get('reason') == 'leave':
+                        if lab_exams.pauses_enabled(assignment) or data.get('reason') in {'leave', 'pagehide'}:
                             lab_exams.pause(a, 'Security test: '+str(data.get('reason', 'focus lost'))[:80])
                         a['events'] = a['events'][-200:]
                         for sid, info in list(eagle._socket_sid_info.items()):

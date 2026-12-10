@@ -293,6 +293,14 @@ agenda, IDE assignments Exams tab, and student dashboard Exams menu. Dedicated
 mastery remain fully graded only. `testReleasedAt` separately authorizes detailed
 review/media; `scoresReleasedAt` alone must never unlock dedicated questions.
 Grade changes revoke both flags. Legacy report-exam releases stay compatible.
+Dedicated test releases also store an explicit `solutionsReleased` boolean per
+attempt. Question/response-only review must strip every answer key and
+`solutionExplanation` server-side. Opt-in solution review projects shuffled MC
+indices, accepted fill answers and the selected immutable written/coding solution;
+teacher grading always receives that solution. Grade edits and hiding test review
+revoke solution release. `examAttemptLimit` (1–100, default 1) is a total per-student
+class allowance enforced on start; lowering it never removes or stops attempts,
+and individual retest/returned-work approvals remain independent.
 
 `/api/exams/save` validates 1–50 owned class IDs before preparing any writes via
 the existing create/update validators (`prepare_only`). Each class gets an
@@ -320,6 +328,11 @@ rechecks current teacher/class, tab, status, lease, absolute deadline and exact
 selected reference code. They use the regular renderer, restricted runner,
 security gate and clipboard/focus/fullscreen controls, with self-resume and exit
 only for preview sessions. Cleanup removes only generated preview response images.
+Authenticated `/api/exams/preview/session` recovery pauses a preview on a new
+document's client ID without disclosing questions or responses. Detached paused
+previews permit auth/class initialization; only explicit owner resume rebinds the
+tab. Restore this state before teacher class loads, once per browser auth identity.
+Pagehide pauses previews even with practice focus pauses disabled.
 The admission catalog caches per-file signatures and pending identities, never
 questions/answers; changed files invalidate immediately without reparsing every
 other assignment on each heartbeat. `tests/test_exam_workflows.py` covers these
@@ -1057,6 +1070,12 @@ validated proposals only. The eager `exam-question-ai.js` supports build/revisio
 accept/decline and optional-description remix; existing form save/archive and
 version limits still own persistence. Exclude upload/diagram formats, never run
 generated code, and treat descriptions/source/proposals as untrusted data.
+Single/bulk/revision requests validate `questionLength` (1–5, default 2), separately
+from cognitive rigor and response length. Written/coding schemas request a bounded
+`solutionExplanation`, retained through ordinary pool/archive/version acceptance.
+`tests/test_exam_review_updates.py`, `exam_review_updates.test.js` and optional
+`exam_review_updates_browser_checks.mjs` cover release privacy, class attempts,
+preview refresh recovery and the associated UI with synthetic data only.
 Use per-format schemas and selected-level cognitive-demand guidance (1–10);
 focus controls never change the question format. Remix retains source difficulty
 and asks for a small meaningful task change requiring a different correct answer.

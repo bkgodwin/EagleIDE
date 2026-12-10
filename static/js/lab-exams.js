@@ -8,7 +8,7 @@
   const clientId = [...bytes].map(value=>value.toString(16).padStart(2,'0')).join(''); // tab marker, never an authentication credential
   let active = null, gate = null, checking = false, mounted = null, snapshot = null, identity = '', lastPoll = 0, ownsFullscreen = false, viewportTimer, timerInterval, serverOffset=0;
   const surfaces = new Map();
-  let opening=null,focusTimer,nativeUntil=0,sessionEpoch=0,pauseRecord=null;
+  let opening=null,focusTimer,nativeUntil=0,sessionEpoch=0,pauseRecord=null,recoveredPreviewToken='';
   const pausesEnabled=()=>active?.pauseOnViolation!==false;
   const studentToken = () => context().currentTeacher?.is_coteacher ? context().TEACHER_TOKEN : context().USER_TOKEN;
   const student = () => !!studentToken() && (!context().TEACHER_TOKEN || context().currentTeacher?.is_coteacher);
@@ -97,7 +97,7 @@
   }
   async function pause(reason) {
     if(!active || active.status!=='active')return;
-    if(!pausesEnabled()&&reason!=='leave')return;
+    if(!pausesEnabled()&&reason!=='leave'&&!(active.preview&&reason==='pagehide'))return;
     sessionEpoch++;
     window.speechSynthesis?.cancel();
     for(const [root,config] of surfaces)if(root.isConnected)config.beforePause?.();
@@ -109,12 +109,24 @@
     record.promise=api(sessionPath(),record.payload).then(()=>true,()=>false);pauseRecord=record;
     await record.promise; // An immediate resume waits until the pause is durable.
   }
+  async function recoverPreview() {
+    const token=context().TEACHER_TOKEN;
+    if(!token||context().currentTeacher?.is_coteacher||active||recoveredPreviewToken===token)return;
+    const epoch=sessionEpoch;
+    const response=await fetch('/api/exams/preview/session',{headers:{'X-Teacher-Token':token,'X-Exam-Client':clientId},cache:'no-store',signal:AbortSignal.timeout(12000)});
+    const result=await response.json();
+    if(!response.ok||!result.ok)throw Error(result.error||'Could not restore preview');
+    if(epoch!==sessionEpoch||token!==context().TEACHER_TOKEN||active)return;
+    recoveredPreviewToken=token;
+    if(!result.exam)return;
+    identity=token;active=result.exam;lastPoll=Date.now();draw();
+  }
   async function poll() {
     if(checking || active?.status==='starting')return;
     if((!active||active.status==='active')&&Date.now()-lastPoll<7500)return;
     const epoch=sessionEpoch;
     if(active?.preview){checking=true;try{const result=await api(sessionPath(),{action:'heartbeat',clientId});if(epoch!==sessionEpoch||!active?.preview)return;lastPoll=Date.now();Object.assign(active,result.attempt);if(!['active','paused'].includes(active.status)){const state=window.EagleLab?.getState();state?.report?.cancel();if(state)state.report=null;finished();alert('Preview time ended. Score: '+Number(result.percent||0).toFixed(1)+'%'+(result.gradingPending?' · pending teacher grading':''));}else draw();}catch{if(epoch===sessionEpoch&&active?.status==='active')pause('offline');}finally{checking=false;}return;}
-    if(!student())return;
+    if(!student()){if(context().TEACHER_TOKEN&&!active){checking=true;try{await recoverPreview();lastPoll=Date.now();}catch{}finally{checking=false;}}return;}
     checking=true;const token=studentToken();
     try {
       if(active?.status==='active' && mounted?.isConnected && (!pausesEnabled() || document.visibilityState==='visible' && (document.hasFocus()||Date.now()<nativeUntil))) {
@@ -226,5 +238,5 @@
   setTimeout(poll,0);
 
   const teacherReview = assignment => window.EagleFeatures.openExamDashboard(assignment);
-  window.LabExams={autocompleteEnabled,setAutocompleteEnabled,prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,takeOpening:()=>{const value=opening;opening=null;return value;},confirm:message=>window.ExamStudentTools.confirm(mounted,message),confirmAction:action=>window.ExamStudentTools.confirmTagged(mounted,action),headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
+  window.LabExams={recoverPreview,autocompleteEnabled,setAutocompleteEnabled,prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,takeOpening:()=>{const value=opening;opening=null;return value;},confirm:message=>window.ExamStudentTools.confirm(mounted,message),confirmAction:action=>window.ExamStudentTools.confirmTagged(mounted,action),headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
 })();

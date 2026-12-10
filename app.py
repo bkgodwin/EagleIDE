@@ -10247,6 +10247,8 @@ def _lab_report_quiz_error(quiz: object) -> str:
     for question in quiz.get("questions", []):
         if not isinstance(question, dict) or str(question.get("type") or "written") not in allowed:
             return "Unsupported lab report item type"
+        if not isinstance(question.get('solutionExplanation', ''), str) or len(question.get('solutionExplanation', '')) > 20000:
+            return "Solution/explanation must fit within 20,000 characters"
         if question.get("type") in {"coding_response", "multiple_choice"}:
             if not isinstance(question.get("question"), str) or not question["question"].strip() or len(question["question"]) > 20000:
                 return "Every question needs instructions of at most 20,000 characters"
@@ -10658,6 +10660,7 @@ def _student_assignment_payload(assignment: dict, student_email: str, *, include
                 question.pop("correctAnswer", None)
                 question.pop("correctAnswers", None)
                 question.pop("acceptedAnswers", None)
+                question.pop("solutionExplanation", None)
     payload["quiz"] = None if lab_exams.enabled(assignment) else quiz_copy
     submission = next(
         (row for row in (assignment.get("submissions") or []) if (row.get("email") or "").lower() == student_email.lower()),
@@ -10804,6 +10807,8 @@ def _create_assignment_locked(data=None, *, prepare_only=False):
         return jsonify(ok=False, error="Invalid assignment type"), 400
     if type(data.get('examPauseOnViolation', True)) is not bool:
         return jsonify(ok=False, error='Pause on security violations must be true or false'), 400
+    if type(data.get('examAttemptLimit', 1)) is not int or not 1 <= data.get('examAttemptLimit', 1) <= 100:
+        return jsonify(ok=False, error='Class attempts must be a whole number from 1 to 100'), 400
     if data.get("examMode") is True and assignment_type not in {"lab_report", "exam"}:
         return jsonify(ok=False, error="Exam mode is available only for lab reports"), 400
     if assignment_type in {"lab_report", "exam"}:
@@ -10888,7 +10893,7 @@ def _create_assignment_locked(data=None, *, prepare_only=False):
         "task": task,
         "assignmentType": assignment_type,
         "examMode": assignment_type == "exam" or (assignment_type == "lab_report" and data.get("examMode") is True),
-        **{key: data.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []))},
+        **{key: data.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ("examAttemptLimit", 1), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []))},
         "examOpen": False,
         "examPauseOnViolation": data.get('examPauseOnViolation', True),
         "examRandomizeQuestions": data.get('examRandomizeQuestions', True) is True,
@@ -11192,7 +11197,7 @@ def _copy_assignment_to_class_locked():
         "examRandomizeQuestions": source.get('examRandomizeQuestions', True),
         "examRandomizeChoices": source.get('examRandomizeChoices', True),
         "examOpen": False,
-        **{key: source.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []))},
+        **{key: source.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ("examAttemptLimit", 1), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []))},
         "allowSubmissionAnyTime": bool(source.get("allowSubmissionAnyTime", False)),
         "maxFileSubmissions": source.get("maxFileSubmissions", 0),
         "fileControl": False,
@@ -13302,6 +13307,7 @@ def get_quiz(assignment_reference: str):
             question.pop("correctAnswers", None)
         if question.get("type") == "fill_blank":
             question.pop("acceptedAnswers", None)
+        question.pop("solutionExplanation", None)
     max_submissions = assignment_workflow.attempt_limit(sys.modules[__name__], assignment, user.get("email", ""), "quiz")
     remaining = None if max_submissions <= 0 else max(0, max_submissions - submission_count)
     return jsonify(

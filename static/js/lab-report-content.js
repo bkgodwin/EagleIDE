@@ -79,7 +79,7 @@
   function responseImage(id) {
     return /^[a-f0-9]{32}$/.test(id || '') ? `<figure class="lab-report-image" data-response-image="${id}"><span role="status">Image loading…</span><img alt="Student uploaded image" hidden decoding="async"></figure>` : '';
   }
-  function sections(questions, {answers={}, preview=false, previewId="preview", readOnly=false, scores=null, studentReview=false}={}) {
+  function sections(questions, {answers={}, preview=false, previewId="preview", readOnly=false, scores=null, studentReview=false, showSolutions=false}={}) {
     const labels = {written:'Written response', fill_blank:'Short answer', procedure:'Checklist', image_upload:'Image response',diagram_response:'Diagram response',coding_response:'Coding response · manually graded',multiple_choice:'Multiple choice'};
     return questions.map((question, index) => {
       if (question.type === 'text_box') {
@@ -120,11 +120,20 @@
         const reference=question.shellEnabled?`<div class="lab-coding lab-reference-code" data-language="${question.codeLanguage==='javascript'?'javascript':'python'}" data-preview="${preview||readOnly}"><header><strong>Reference code · read only</strong><button class="btn run" type="button" data-code-run ${preview||readOnly?'disabled':''}>Run</button><button class="btn secondary" type="button" data-code-stop disabled>Stop</button></header><textarea data-reference-question="${esc(question.id)}" aria-label="Reference code" readonly spellcheck="false">\n${esc(question.codeSnippet)}</textarea><section class="lab-coding-shell" aria-label="Reference code Shell"><header><strong>Shell</strong><button type="button" data-code-clear>Clear</button></header><pre aria-live="polite" tabindex="0"></pre><form><input aria-label="Program input" maxlength="8000" autocomplete="off" disabled><button type="submit" data-code-send disabled>Send</button></form></section></div>`:`<div class="exam-reference"><small>Reference code · read only</small>${codeBlock(question.codeSnippet,question.codeLanguage)}</div>`;
         control=reference+control;
       }
+      const solutionVisible=readOnly&&(studentReview||showSolutions);
+      let solution='';
+      if(solutionVisible&&question.solutionExplanation){
+        const text=question.solutionExplanation;
+        solution=`<section class="exam-review-solution"><h4>Solution/explanation</h4>${question.type==='coding_response'&&!text.includes('```')?codeBlock(text,question.codeLanguage):render(text,question.codeLanguage)}</section>`;
+      }
+      if(solutionVisible&&question.reviewAcceptedAnswers?.length)solution+=`<section class="exam-review-solution"><h4>Accepted answers</h4>${question.reviewAcceptedAnswers.map(value=>`<p>${esc(value)}</p>`).join('')}</section>`;
+      if(solutionVisible&&showSolutions&&question.type==='multiple_choice')solution+=`<section class="exam-review-solution"><h4>Correct answer${question.multiSelect?'s':''}</h4>${(question.multiSelect?question.correctAnswers||[]:[question.correctAnswer]).map(i=>`<p>${esc(question.options?.[i])}</p>`).join('')}</section>`;
+      if(solutionVisible&&showSolutions&&question.type==='fill_blank')solution+=`<section class="exam-review-solution"><h4>Accepted answers</h4>${(question.acceptedAnswers||[]).map(value=>`<p>${esc(value)}</p>`).join('')}</section>`;
       const score = scores && Object.hasOwn(scores, question.id) ? scores[question.id] : null;
       const grading = scores && studentReview ? `<div class="lab-report-score lab-report-released-score" data-question-score="${esc(question.id)}">Score: <strong>${esc(score?.pointsEarned ?? 0)} / ${Number(question.points)||0}</strong></div>` : scores ? `<div class="lab-report-score"><label>Score for section ${index+1}<input type="number" class="quiz-manual-score" data-question-id="${esc(question.id)}" data-max="${Number(question.points)||0}" value="${esc(['written','written_code','coding_response','image_upload','diagram_response'].includes(question.type)&&score?.manualScore===null?'':score?.manualScore ?? score?.pointsEarned ?? '')}" min="0" max="${Number(question.points)||0}" step="any"></label><span> / ${Number(question.points)||0} points</span><span class="quiz-score-save-status" data-question-id="${esc(question.id)}" role="status"></span></div>` : '';
       return `<section class="lab-report-question" data-report-section="${esc(question.id)}">
         <div class="lab-report-question-meta"><span>Section ${index+1} · ${labels[question.type] || labels.written}</span><span>${Number(question.points) || 0} points</span></div>
-        <div class="lab-report-prompt" id="${label}">${render(question.question,question.codeLanguage)}</div>${control}${grading}
+        <div class="lab-report-prompt" id="${label}">${render(question.question,question.codeLanguage)}</div>${control}${solution}${grading}
       </section>`;
     }).join('');
   }

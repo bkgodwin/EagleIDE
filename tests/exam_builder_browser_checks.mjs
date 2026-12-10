@@ -96,7 +96,8 @@ try{
   await teacher.evaluate(a=>EagleFeatures.openExamDashboard(a),a);
   const monitor=teacher.locator('.lab-exam-dashboard');await monitor.waitFor();
   await monitor.locator('[data-preview-exam]').click();await rehearsal.waitFor();
-  await rehearsal.locator('[data-report-close]').first().click();
+  const previewEnded=teacher.waitForResponse(response=>response.request().method()==='DELETE'&&response.url().includes('/api/exams/preview/'));
+  await rehearsal.locator('[data-report-close]').first().click();await previewEnded;
   await teacher.waitForFunction(()=>!LabExams.isActive());await monitor.waitFor();
   const accommodations=await tc.request.post(base+'/api/teacher/classes/agenda-class/accommodations',{headers:th,data:{studentEmail:'student@example.test',accommodations:{extendedWeekdays:1,examTimeMultiplier:1.5,examReadAloud:true}}});assert.equal(accommodations.status(),200);
   const {page:student,context:sc}=await account(false);currentPage=student;

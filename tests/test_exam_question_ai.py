@@ -26,6 +26,29 @@ class QuestionReliabilityTests(unittest.TestCase):
             response=self.proposal(**data)
         return response,post.call_args.kwargs['json']
 
+    def test_question_length_guides_single_bulk_and_revision_without_changing_rigor(self):
+        for level in questions.QUESTION_LENGTHS:
+            response, payload = self.local(json.dumps(self.question()), questionLength=level, rigor=8)
+            self.assertEqual(response.status_code, 200, response.json)
+            context = json.loads(payload['prompt'].split('\n')[-1])
+            self.assertEqual(context['questionLength']['level'], level)
+            self.assertEqual(context['questionLength']['guidance'], questions.QUESTION_LENGTHS[level])
+            self.assertEqual(context['difficulty']['level'], 8)
+        for invalid in (True, 0, 6, '2'):
+            self.assertEqual(self.proposal(questionLength=invalid).status_code, 400)
+
+    def test_ai_solutions_are_retained_in_proposals_but_never_student_facing_starters(self):
+        for kind, solution in (('written', 'Multiplication gives 42.'), ('coding_response', 'print(6 * 7)')):
+            response, payload = self.local(json.dumps({**self.question(), 'solutionExplanation': solution}), type=kind, includeCode=False)
+            self.assertEqual(response.status_code, 200, response.json)
+            self.assertEqual(response.json['question']['solutionExplanation'], solution)
+            self.assertEqual(response.json['question'].get('starterCode'), '')
+            self.assertIn('solutionExplanation', payload['format']['required'])
+            self.assertIn('even when includeCode is false', payload['prompt'])
+            self.assertNotIn('solutionExplanation', questions.schema('multiple_choice')['properties'])
+            invalid, _ = self.local(json.dumps({**self.question(), 'solutionExplanation': 42}), type=kind, includeCode=False)
+            self.assertEqual(invalid.status_code, 422)
+
     def test_coding_handles_irrelevant_blank_fields_and_language_aliases(self):
         raw={**self.question(),'question':'Write a function that combines a loop and a condition.',
              'starterCode':'def select(values):\n    pass','codeLanguage':'Python 3','responseLength':'','options':None}
