@@ -4,25 +4,49 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 
 function setup(platform='iPad',touchPoints=platform==='iPad'?5:0,preferences=new Map()) {
-  const events={},timers=new Map(),requests=[];let clock=0,entries=0,exits=0;
-  const element=()=>({classList:{toggle(){},remove(){}},style:{setProperty(){}},remove(){},setAttribute(){},querySelector(){return element();}});
-  const document={body:{...element(),append(){}},createElement:element,addEventListener:(type,fn)=>events[type]=fn,fullscreenEnabled:platform==='Win32',fullscreenElement:null};
+  const events={},timers=new Map(),requests=[],intervals=[];let clock=0,entries=0,exits=0;
+  const element=()=>({classList:{add(){},toggle(){},remove(){}},style:{setProperty(){}},remove(){},setAttribute(){},querySelector(){return element();},querySelectorAll:()=>[]});
+  const document={body:{...element(),append(){}},hasFocus:()=>true,visibilityState:'visible',hidden:false,createElement:element,addEventListener:(type,fn)=>events[type]=fn,fullscreenEnabled:platform==='Win32',fullscreenElement:null};
   document.documentElement={requestFullscreen:async()=>{entries++;document.fullscreenElement=document.documentElement;events.fullscreenchange();}};
   document.exitFullscreen=async()=>{exits++;document.fullscreenElement=null;events.fullscreenchange();};
   const context={USER_TOKEN:'student'};
   const window={EagleIDE:{getContext:()=>context},addEventListener:(type,fn)=>events[type]=fn,innerWidth:820,orientation:0,visualViewport:{width:820,height:1180,addEventListener(){}}};
   window.dispatchEvent=event=>events[event.type]?.(event);
   const screen={width:820,height:1180,orientation:{angle:0,type:'portrait-primary'}};
-  vm.runInNewContext(fs.readFileSync(require.resolve('../static/js/lab-exams.js'),'utf8'),{
+  const sandbox={
     window,document,screen,navigator:{platform,userAgent:platform,maxTouchPoints:touchPoints},Uint8Array,Map,Math,Date,AbortSignal,CustomEvent:class{constructor(type){this.type=type;}},localStorage:{getItem:key=>preferences.get(key),setItem:(key,value)=>preferences.set(key,value)},
-    clearInterval(){},setInterval(){},setTimeout(fn){timers.set(++clock,fn);return clock;},clearTimeout(id){timers.delete(id);},
+    clearInterval(){},setInterval(fn){intervals.push(fn);},setTimeout(fn){timers.set(++clock,fn);return clock;},clearTimeout(id){timers.delete(id);},
     fetch:async(path,options)=>{const data=options.body&&JSON.parse(options.body);requests.push({path,data});return{ok:true,json:async()=>({ok:true,attempt:{status:'active'}})};}
-  });
+  };vm.runInNewContext(fs.readFileSync(require.resolve('../static/js/lab-exams.js'),'utf8'),sandbox);
   timers.clear(); // The account-restoration poll is outside these interaction tests.
   const fire=event=>{let prevented=false;events[event.type]({...event,preventDefault(){prevented=true;}});return prevented;};
-  return{api:window.LabExams,window,document,screen,events,requests,fire,entries:()=>entries,exits:()=>exits,flushTimers:()=>{const fns=[...timers.values()];timers.clear();fns.forEach(fn=>fn());}};
+  return{api:window.LabExams,window,document,screen,events,requests,fire,sandbox,intervals,mount:()=>{const root={...element(),isConnected:true,contains:target=>!!target?.owned};return{root,dispose:window.LabExams.mount(root,()=>({responses:[],revision:0}))};},entries:()=>entries,exits:()=>exits,flushTimers:()=>{const fns=[...timers.values()];timers.clear();fns.forEach(fn=>fn());}};
 }
 const assignment={id:'exam',name:'Test'};
+
+test('brief blur and owned native spelling menus do not pause, but hidden and sustained blur do',async()=>{
+  const s=setup();await s.api.begin(assignment);s.mount();
+  s.events.blur();s.flushTimers();assert.equal(s.api.isPaused(),false);
+  s.document.hasFocus=()=>false;
+  s.fire({type:'contextmenu',target:{owned:true,closest:()=>true}});s.events.blur();s.flushTimers();assert.equal(s.api.isPaused(),false);
+  s.document.hidden=true;s.events.visibilitychange();assert.equal(s.api.isPaused(),true,'Hidden pages never inherit the native-menu exemption');
+  const other=setup();await other.api.begin(assignment);other.mount();other.document.hasFocus=()=>false;other.events.blur();other.flushTimers();assert.equal(other.api.isPaused(),true);
+});
+
+test('late heartbeat responses cannot unlock a newer security pause',async()=>{
+  const s=setup();let time=100000;s.sandbox.Date={now:()=>time};await s.api.begin(assignment);s.mount();time+=8000;
+  const original=s.sandbox.fetch;let release;
+  s.sandbox.fetch=(path,options)=>JSON.parse(options.body||'{}').action==='heartbeat'?new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>({ok:true,attempt:{status:'active'}})});}):original(path,options);
+  const pending=s.intervals[0]();assert.equal(typeof release,'function');await s.api.pause('hidden');release();await pending;assert.equal(s.api.isPaused(),true);
+});
+
+test('an immediate return waits for its pause request before claiming resume',async()=>{
+  const s=setup();await s.api.begin(assignment);s.mount();const original=s.sandbox.fetch;let release;
+  s.sandbox.fetch=(path,options)=>JSON.parse(options.body||'{}').action==='pause'?new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>({ok:true})});}):original(path,options);
+  const pausing=s.api.pause('blur'),resuming=s.api.begin(assignment);await Promise.resolve();await Promise.resolve();
+  assert.equal(s.requests.filter(r=>r.data?.action==='start').length,1,'No resume before the pause is durable');
+  release();await pausing;await resuming;assert.equal(s.requests.filter(r=>r.data?.action==='start').length,2);
+});
 
 test('exam autocomplete defaults on, persists per account and leaves other accounts enabled',()=>{
   const preferences=new Map(),s=setup('Linux',0,preferences),context=s.window.EagleIDE.getContext();
@@ -47,7 +71,7 @@ test('exam accepts autocorrect, composition and short clipboard text without acc
   assert.equal(s.fire({type:'drop'}),true);
   assert.equal(s.fire({type:'beforeinput',inputType:'insertFromDrop',data:'word'}),true);
   assert.equal(s.fire({type:'selectstart',target:{closest:()=>null}}),true);
-  assert.equal(s.fire({type:'selectstart',target:{closest:()=>true}}),false);
+  assert.equal(s.fire({type:'selectstart',target:{closest:()=>true}}),true,'Unregistered elements do not bypass selection protection');
   s.api.finished();assert.equal(s.fire({type:'paste',clipboardData:{getData:()=>'a'.repeat(100)}}),false);
 });
 

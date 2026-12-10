@@ -21,7 +21,30 @@ LEASE_SECONDS = 35
 MANUAL_TYPES = {"written", "written_code", "coding_response", "image_upload", "diagram_response"}
 DISPLAY_TYPES = {"text_box", "image", "video", "diagram"}
 _catalog_cache = {}
+_heartbeats = {}
+_checkpoints = {}
+HEARTBEAT_CHECKPOINT_SECONDS = 20
 _pdf_export_slot = threading.BoundedSemaphore(1)
+
+
+def heartbeat_at(attempt):
+    key = (attempt.get('id'), attempt.get('clientId'), attempt.get('startedAt'))
+    return max(attempt.get('heartbeatAt', 0), _heartbeats.get(key, 0))
+
+
+def touch_heartbeat(attempt):
+    now = time.time()
+    if len(_heartbeats) >= 4096:
+        for key, at in list(_heartbeats.items()):
+            if now - at > LEASE_SECONDS:
+                _heartbeats.pop(key, None)
+    if len(_heartbeats) < 4096:
+        _heartbeats[(attempt.get('id'), attempt.get('clientId'), attempt.get('startedAt'))] = now
+    return now
+
+
+def pauses_enabled(assignment):
+    return assignment.get('examPauseOnViolation', True) is not False
 
 
 def enabled(assignment):
@@ -154,7 +177,7 @@ def access_error(assignment, email, client=None):
         return "Start a new exam attempt first."
     if attempt.get("status") == "paused":
         return "Exam paused: " + attempt.get("reason", "Teacher approval required")
-    if time.time() - attempt.get("heartbeatAt", 0) > LEASE_SECONDS:
+    if time.time() - heartbeat_at(attempt) > LEASE_SECONDS:
         return "Exam paused: connection heartbeat expired. Ask your teacher to resume."
     if client is not None and client != attempt.get("clientId"):
         return "This exam is open in another browser tab."
@@ -164,7 +187,7 @@ def access_error(assignment, email, client=None):
 def settle(attempt, now=None):
     now = time.time() if now is None else now
     if attempt.get("status") == "active":
-        end = min(now, attempt.get("heartbeatAt", now) + LEASE_SECONDS)
+        end = min(now, heartbeat_at(attempt) + LEASE_SECONDS)
         attempt["durationSeconds"] = round(attempt.get("durationSeconds", 0) + max(0, end - attempt.get("activeSince", end)), 2)
         attempt["activeSince"] = end
 
@@ -191,7 +214,7 @@ def expire(assignment, eagle=None):
                     eagle._cancel_queued_execution(sid=sid)
                     eagle._stop_active_execution(sid)
             changed = True
-        if attempts and attempts[-1].get("status") == "active" and time.time() - attempts[-1].get("heartbeatAt", 0) > LEASE_SECONDS:
+        if pauses_enabled(assignment) and attempts and attempts[-1].get("status") == "active" and time.time() - heartbeat_at(attempts[-1]) > LEASE_SECONDS:
             pause(attempts[-1], "Connection heartbeat expired")
             changed = True
     return changed
@@ -230,7 +253,7 @@ def student_summary(assignment, email):
     reviewed = max(reversed(results), key=exam_builder.percent if dedicated else lambda a: a.get('score', 0), default=None)
     state = record(assignment, email)
     latest = completed[-1] if completed else None
-    return {"enabled": True, "open": record(assignment, email).get("access", "inherit") != "locked" and bool(assignment.get("examOpen") or record(assignment, email).get("access") == "unlocked"),
+    return {"enabled": True, "pauseOnViolation": pauses_enabled(assignment), "open": record(assignment, email).get("access", "inherit") != "locked" and bool(assignment.get("examOpen") or record(assignment, email).get("access") == "unlocked"),
             "status": attempts[-1]["status"] if attempts else "not_started",
             "bestScore": (exam_builder.percent(best) if dedicated else best.get('score')) if best else None,
             'percent': exam_builder.percent(best) if best else None, 'letterGrade': exam_builder.letter(exam_builder.percent(best)) if best else None,
@@ -295,8 +318,15 @@ def readable_quiz(assignment, email):
 
 def register(app, eagle):
     def save(assignment, notify=False):
+        for state in (assignment.get('examStudents') or {}).values():
+            attempts = state.get('attempts') or []
+            if attempts and attempts[-1].get('status') == 'active':
+                attempts[-1]['heartbeatAt'] = heartbeat_at(attempts[-1])
         if not eagle._save_assignment(assignment):
             raise OSError("Could not save exam state")
+        if len(_checkpoints) > 4096:
+            _checkpoints.clear()
+        _checkpoints[(str(eagle.ASSIGNMENTS_DIR), assignment['id'])] = time.time()
         if notify:
             eagle.socketio.emit('assignment_workflow_updated', {'classId': assignment.get('targetClassId'), 'assignmentId': assignment['id']}, to=f'class_{assignment.get("targetClassId")}_students')
 
@@ -315,6 +345,32 @@ def register(app, eagle):
             raise PermissionError("Exam is unavailable for this class")
         return user, assignment
 
+    @app.route('/api/lab-exams/preferences', methods=['GET', 'POST'])
+    def reading_preferences():
+        actor = eagle._require_user(request) or eagle._require_teacher(request, allow_coteacher=True)
+        if not actor:
+            return jsonify(ok=False, error='Authentication required'), 401
+        try:
+            data = request.get_json(silent=True) if request.method == 'POST' else None
+            if request.method == 'POST' and (not isinstance(data, dict) or set(data) != {'font', 'size'} or
+                    not isinstance(data.get('font'), str) or data.get('font') not in {'arial', 'verdana', 'tahoma', 'georgia', 'trebuchet'} or
+                    type(data.get('size')) is not int or data['size'] not in {16, 18, 20, 22, 24, 28}):
+                raise ValueError('Choose a supported reading font and size')
+            with eagle._users_lock:
+                users = eagle._load_users()
+                owner = next((u for u in users['users'] if u.get('email', '').lower() == actor['email'].lower()), None)
+                if not owner:
+                    return jsonify(ok=False, error='Account unavailable'), 404
+                if data is not None:
+                    owner['exam_reading_preferences'] = data
+                    eagle._save_users(users)
+                stored = owner.get('exam_reading_preferences') or {'font': 'arial', 'size': 18}
+            return jsonify(ok=True, preferences=stored)
+        except ValueError as error:
+            return jsonify(ok=False, error=str(error)), 400
+        except OSError:
+            return jsonify(ok=False, error='Could not save reading settings'), 503
+
     @app.before_request
     def exam_access_guard():
         if not request.path.startswith('/api/'):
@@ -325,6 +381,10 @@ def register(app, eagle):
             if candidate and (eagle._find_user(candidate.get('email')) or {}).get('role') == 'student':
                 user = candidate
         if not user:
+            return
+        # These handlers perform their own fresh identity, exam and tab checks.
+        # Avoid scanning/loading the admission catalog a second time per heartbeat.
+        if request.path == '/api/lab-exams/session' or re.fullmatch(r'/api/lab-exams/[a-f0-9]{32}/session', request.path):
             return
         try:
             with eagle._assignment_lock:
@@ -359,7 +419,7 @@ def register(app, eagle):
         with eagle._assignment_lock:
             assignment = active_for(eagle, user['email'])
             attempt = current(assignment, user['email']) if assignment else None
-            return jsonify(ok=True, exam=None if not assignment else {'assignmentId': assignment['id'], 'name': assignment['name'], 'attemptId': attempt['id'], 'status': attempt['status'], 'reason': attempt.get('reason', '')})
+            return jsonify(ok=True, exam=None if not assignment else {'assignmentId': assignment['id'], 'name': assignment['name'], 'attemptId': attempt['id'], 'status': attempt['status'], 'reason': attempt.get('reason', ''), 'resumeAllowed': attempt.get('resumeAllowed', False), 'pauseOnViolation': pauses_enabled(assignment)})
 
     @app.post('/api/lab-exams/<assignment_id>/session')
     def transition(assignment_id):
@@ -369,9 +429,10 @@ def register(app, eagle):
                 email = user['email'].lower()
                 data = payload()
                 action, client = data.get('action'), data.get('clientId')
+                checkpoint = True
                 if not isinstance(client, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{16,80}', client):
                     raise ValueError('Invalid exam tab identifier')
-                expire(assignment, eagle)
+                expired = expire(assignment, eagle)
                 state = assignment.setdefault('examStudents', {}).setdefault(email, {'access': 'inherit', 'attempts': []})
                 attempt = current(assignment, email)
                 if action == 'start':
@@ -438,16 +499,28 @@ def register(app, eagle):
                             except ValueError:
                                 # Invalid/over-quota work must not suppress a pause.
                                 pass
-                        reasons = {'hidden': 'Browser tab hidden or app switched', 'blur': 'Browser lost focus', 'leave': 'Student left the exam', 'pagehide': 'Page closed or navigated', 'offline': 'Connection lost', 'split_screen': 'Safari window no longer fills the screen (possible split screen)', 'fullscreen': 'Student exited fullscreen'}
-                        pause(attempt, reasons.get(data.get('reason'), 'Exam left focus'))
-                        stop_runs(email)
+                        reasons = {'hidden': 'Browser tab hidden or app switched', 'blur': 'Browser lost focus', 'leave': 'Student left the exam', 'pagehide': 'Page closed or navigated', 'offline': 'Connection lost', 'split_screen': 'Safari window no longer fills the screen (possible split screen)', 'fullscreen': 'Student exited fullscreen', 'navigation': 'Student attempted to leave the exam', 'clipboard': 'Clipboard restriction triggered'}
+                        if pauses_enabled(assignment) or data.get('reason') not in reasons or data.get('reason') == 'leave':
+                            pause(attempt, reasons.get(data.get('reason'), 'Exam left focus'))
+                            stop_runs(email)
+                        elif attempt['status'] == 'active':
+                            attempt['heartbeatAt'] = touch_heartbeat(attempt)
                     elif attempt['status'] == 'active':
                         attempt.pop('resumeAllowed', None)
-                        attempt['heartbeatAt'] = time.time()
-                    save(assignment)
+                        now = touch_heartbeat(attempt)
+                        checkpoint = expired or now - _checkpoints.get((str(eagle.ASSIGNMENTS_DIR), assignment_id), attempt.get('heartbeatAt', 0)) >= HEARTBEAT_CHECKPOINT_SECONDS
+                        if checkpoint:
+                            attempt['heartbeatAt'] = now
+                    if checkpoint:
+                        save(assignment)
                 else:
                     raise ValueError('Unknown exam action')
-                return jsonify(ok=True, serverNow=time.time(), attempt={k: attempt.get(k) for k in ('id', 'status', 'reason', 'durationSeconds', 'deadlineAt', 'timeLimitSeconds', 'timeMultiplier', 'readAloud')})
+                result = dict(ok=True, serverNow=time.time(), attempt={**{k: attempt.get(k) for k in ('id', 'status', 'reason', 'durationSeconds', 'deadlineAt', 'timeLimitSeconds', 'timeMultiplier', 'readAloud', 'resumeAllowed')}, 'pauseOnViolation': pauses_enabled(assignment)})
+                if action == 'start' and attempt['status'] == 'active':
+                    draft = app.extensions['lab_report_drafts'].get(assignment_id, email)
+                    draft['responses'] = mapped_responses(attempt, draft['responses'], display=True)
+                    result.update(quiz=projected_quiz(attempt), draft=draft, examMode=True, name=assignment['name'], task=assignment.get('task', ''))
+                return jsonify(**result)
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
         except ValueError as exc:
@@ -647,14 +720,13 @@ def register(app, eagle):
                 attempt = next((a for a in attempts if a['id'] == reference), None) if reference else max(reversed(attempts), key=exam_builder.percent if dedicated else lambda a: a.get('score', 0), default=None)
                 if not attempt:
                     return jsonify(ok=False, error='Your teacher has not released these results'), 403
-                quiz = projected_quiz(attempt)
+                quiz = projected_quiz(attempt, keys=True)
                 for question in quiz.get('questions', []):
-                    for key in ('correctAnswer', 'correctAnswers', 'acceptedAnswers'):
+                    if question.get('type') in {'multiple_choice', 'multiple_choice_code'}:
+                        question['reviewCorrectOptions'] = question.get('correctAnswers', []) if question.get('multiSelect') else [question['correctAnswer']] if type(question.get('correctAnswer')) is int else []
+                    for key in ('correctAnswer', 'correctAnswers', 'acceptedAnswers', 'versions'):
                         question.pop(key, None)
                 responses = [{key: r.get(key) for key in ('questionId', 'questionType', 'answer', 'pointsEarned')} for r in mapped_responses(attempt, attempt.get('responses', []), display=True)]
-                if dedicated:
-                    for response in responses:
-                        response.pop('pointsEarned', None)
                 return jsonify(ok=True, quiz=quiz, name=assignment.get('name'), task=assignment.get('task'), readOnly=True, examMode=False,
                                examReview=True, percent=exam_builder.percent(attempt) if dedicated else None, letterGrade=exam_builder.letter(exam_builder.percent(attempt)) if dedicated else None,
                                savedResponses=responses, score=exam_builder.percent(attempt) if dedicated else attempt.get('score'), totalPoints=100 if dedicated else quiz.get('totalPoints', 0), attemptId=attempt['id'],

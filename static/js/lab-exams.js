@@ -8,6 +8,8 @@
   const clientId = [...bytes].map(value=>value.toString(16).padStart(2,'0')).join(''); // tab marker, never an authentication credential
   let active = null, gate = null, checking = false, mounted = null, snapshot = null, identity = '', lastPoll = 0, ownsFullscreen = false, viewportTimer, timerInterval, serverOffset=0;
   const surfaces = new Map();
+  let opening=null,focusTimer,nativeUntil=0,sessionEpoch=0,pauseRecord=null;
+  const pausesEnabled=()=>active?.pauseOnViolation!==false;
   const studentToken = () => context().currentTeacher?.is_coteacher ? context().TEACHER_TOKEN : context().USER_TOKEN;
   const student = () => !!studentToken() && (!context().TEACHER_TOKEN || context().currentTeacher?.is_coteacher);
   const headers = () => ({'Content-Type':'application/json', [active?.preview?'X-Teacher-Token':'X-User-Token']:active?.preview?context().TEACHER_TOKEN:studentToken() || '', 'X-Exam-Client':clientId});
@@ -37,7 +39,8 @@
     const width=landscape ? Math.max(screen.width,screen.height) : screen.orientation?.type?.startsWith('portrait') ? Math.min(screen.width,screen.height) : screen.width;
     return width>0 && window.innerWidth>0 && window.innerWidth<width*.9;
   }
-  async function prepareDisplay() {
+  async function prepareDisplay(enforce=true) {
+    if(!enforce)return;
     if(splitScreen())throw Error('Expand Safari to the full screen before starting or resuming this exam.');
     if(fullscreenRequired() && !document.fullscreenElement){
       try {await document.documentElement.requestFullscreen();ownsFullscreen=true;}
@@ -60,15 +63,15 @@
       gate=document.createElement('section');gate.className='lab-exam-gate';gate.setAttribute('role','alertdialog');gate.setAttribute('aria-label','Exam access');
       gate.innerHTML='<div><span class="lab-report-eyebrow">EXAM MODE</span><h2></h2><p role="status"></p><button class="btn run" type="button">Return to exam / check teacher approval</button><small>Keep this tab focused. Changing tabs, leaving this page, or losing connection pauses your attempt. Your teacher must approve resuming.</small></div>';
       gate.querySelector('button').onclick=async()=>{
-        try {await window.EagleFeatures.load('eagleLab');await window.EagleLab.openReportById(active.assignmentId,{id:active.assignmentId,name:active.name,examMode:true,preview:active.preview});}
+        try {await window.EagleFeatures.load('eagleLab');await window.EagleLab.openReportById(active.assignmentId,{id:active.assignmentId,name:active.name,examMode:true,preview:active.preview,examPauseOnViolation:active.pauseOnViolation});}
         catch(e){gate.querySelector('p').textContent=e.message;}
       };
       document.body.append(gate);
     }
     gate.querySelector('h2').textContent=active.name || 'Exam in progress';
-    gate.querySelector('p').textContent=active.status==='starting'?'Opening your exam…':active.status==='paused' ? 'Paused · '+(active.reason || 'Ask your teacher to allow you to resume.') : 'Your exam must be completed before using other resources.';
+    gate.querySelector('p').textContent=active.status==='starting'?'Opening your exam…':active.status==='paused' ? active.resumeAllowed?'Your teacher approved resuming. Return when ready.':'Paused · '+(active.reason || 'Ask your teacher to allow you to resume.') : 'Your exam must be completed before using other resources.';
     gate.querySelector('button').disabled=active.status==='starting';
-    gate.querySelector('button').textContent=active.preview?'Resume preview / test security':'Return to exam / check teacher approval';
+    gate.querySelector('button').textContent=active.preview?'Resume preview / test security':active.resumeAllowed?'Resume exam · teacher approved':'Return to exam / check teacher approval';
     gate.querySelector('small').textContent=active.preview?'Security triggered in this teacher preview. Resume to continue testing. Student attempts require teacher approval.':'Keep this tab focused. Changing tabs, leaving this page, or losing connection pauses your attempt. Your teacher must approve resuming.';
     let exit=gate.querySelector('[data-end-preview]');if(active.preview&&!exit){exit=document.createElement('button');exit.type='button';exit.dataset.endPreview='';exit.className='btn secondary';exit.textContent='End preview';exit.onclick=()=>{const state=window.EagleLab?.getState();state?.report?.cancel();if(state)state.report=null;finished();};gate.firstElementChild.append(exit);}else if(!active.preview)exit?.remove();
     gate.hidden=!!mounted?.isConnected && active.status==='active';
@@ -77,41 +80,51 @@
   }
   function fit(){const v=window.visualViewport;if(v)for(const [key,value] of Object.entries({top:v.offsetTop,left:v.offsetLeft,width:v.width,height:v.height}))document.body.style.setProperty('--exam-view-'+key,value+'px');}
   async function begin(assignment) {
+    const epoch=++sessionEpoch;
     const token=assignment.preview?context().TEACHER_TOKEN:studentToken();
     const previous=active;active={assignmentId:assignment.id,name:assignment.name,status:'starting',preview:!!assignment.preview};draw();
+    const path=sessionPath(),pendingPause=pauseRecord?.assignmentId===assignment.id?pauseRecord:null;
     let result;
-    try{await prepareDisplay();result=await api(sessionPath(),{action:'start',clientId});}
-    catch(error){if(token===(assignment.preview?context().TEACHER_TOKEN:studentToken())){active=previous;draw();if(!active)releaseDisplay();}throw error;}
-    if(token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;
+    try{await prepareDisplay(assignment.examPauseOnViolation!==false);if(pendingPause&&!await pendingPause.promise)await api(path,pendingPause.payload);if(epoch!==sessionEpoch||token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;result=await api(path,{action:'start',clientId});}
+    catch(error){if(epoch===sessionEpoch&&token===(assignment.preview?context().TEACHER_TOKEN:studentToken())){active=previous;draw();if(!active)releaseDisplay();}throw error;}
+    if(epoch!==sessionEpoch||token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;
     identity=token;active={assignmentId:assignment.id,name:assignment.name,preview:!!assignment.preview,...result.attempt};
+    opening=result;
+    if(active.status==='active')pauseRecord=null;
     serverOffset=result.serverNow*1000-Date.now();
+    lastPoll=Date.now();
     draw();checkDisplay();return active.status==='active';
   }
   async function pause(reason) {
     if(!active || active.status!=='active')return;
+    if(!pausesEnabled()&&reason!=='leave')return;
+    sessionEpoch++;
     window.speechSynthesis?.cancel();
     for(const [root,config] of surfaces)if(root.isConnected)config.beforePause?.();
     active.status='paused';active.reason={hidden:'Browser tab hidden or app switched',blur:'Browser lost focus',leave:'Student left the exam',pagehide:'Page closed or navigated',offline:'Connection lost',split_screen:'Safari window no longer fills the screen (possible split screen)',fullscreen:'Student exited fullscreen',clipboard:'Clipboard restriction triggered'}[reason];
     context().stopLabReportRun?.();
     draw();
     releaseDisplay(true);
-    try {await api(sessionPath(),{action:'pause',reason,clientId,...snapshot?.()});}
-    catch { /* Local view stays paused; the server lease also expires. */ }
+    const record={assignmentId:active.assignmentId,payload:{action:'pause',reason,clientId,...snapshot?.()}};
+    record.promise=api(sessionPath(),record.payload).then(()=>true,()=>false);pauseRecord=record;
+    await record.promise; // An immediate resume waits until the pause is durable.
   }
   async function poll() {
     if(checking || active?.status==='starting')return;
-    if(active?.preview){checking=true;try{const result=await api(sessionPath(),{action:'heartbeat',clientId});if(!active?.preview)return;Object.assign(active,result.attempt);if(!['active','paused'].includes(active.status)){const state=window.EagleLab?.getState();state?.report?.cancel();if(state)state.report=null;finished();alert('Preview time ended. Score: '+Number(result.percent||0).toFixed(1)+'%'+(result.gradingPending?' · pending teacher grading':''));}else draw();}catch{if(active?.status==='active')pause('offline');}finally{checking=false;}return;}
+    if((!active||active.status==='active')&&Date.now()-lastPoll<7500)return;
+    const epoch=sessionEpoch;
+    if(active?.preview){checking=true;try{const result=await api(sessionPath(),{action:'heartbeat',clientId});if(epoch!==sessionEpoch||!active?.preview)return;lastPoll=Date.now();Object.assign(active,result.attempt);if(!['active','paused'].includes(active.status)){const state=window.EagleLab?.getState();state?.report?.cancel();if(state)state.report=null;finished();alert('Preview time ended. Score: '+Number(result.percent||0).toFixed(1)+'%'+(result.gradingPending?' · pending teacher grading':''));}else draw();}catch{if(epoch===sessionEpoch&&active?.status==='active')pause('offline');}finally{checking=false;}return;}
     if(!student())return;
     checking=true;const token=studentToken();
     try {
-      if(active?.status==='active' && mounted?.isConnected && document.visibilityState==='visible' && document.hasFocus()) {
+      if(active?.status==='active' && mounted?.isConnected && (!pausesEnabled() || document.visibilityState==='visible' && (document.hasFocus()||Date.now()<nativeUntil))) {
         const result=await api(`/api/lab-exams/${active.assignmentId}/session`,{action:'heartbeat',clientId});
-        if(token!==studentToken())return;
+        if(epoch!==sessionEpoch||token!==studentToken())return;
         active={...active,...result.attempt};
         if(!['active','paused'].includes(active.status)){const previous=active;finished();const state=window.EagleLab?.getState();if(state?.report?.assignmentId===previous.assignmentId){state.report.cancel();state.report=null;}restoreStudyAccess();return;}
       } else {
         const result=await api('/api/lab-exams/session');
-        if(token!==studentToken())return;
+        if(epoch!==sessionEpoch||token!==studentToken())return;
         if(!result.exam){const previous=active;finished();if(previous){const state=window.EagleLab?.getState();if(state?.report?.assignmentId===previous.assignmentId){state.report.cancel();state.report=null;}restoreStudyAccess();}}
         // A teacher resume must be explicitly claimed with start; never unlock
         // a paused editor merely because another tab owns an active lease.
@@ -120,9 +133,9 @@
       }
       lastPoll=Date.now();draw();
     } catch(error) {
-      if(token!==studentToken())return;
+      if(epoch!==sessionEpoch||token!==studentToken())return;
       if(error.status===403||error.status===409){
-        try{const result=await api('/api/lab-exams/session');if(token!==studentToken())return;
+        try{const result=await api('/api/lab-exams/session');if(epoch!==sessionEpoch||token!==studentToken())return;
           if(!result.exam){const previous=active;finished();const state=window.EagleLab?.getState();if(state?.report?.assignmentId===previous?.assignmentId){state.report.cancel();state.report=null;}restoreStudyAccess();}
           else if(result.exam.status==='paused')active={...active,...result.exam};draw();
         }catch{if(active)pause('offline');}
@@ -136,9 +149,10 @@
     root.querySelectorAll('[data-report-close] span').forEach(label=>label.textContent='Pause and exit');
     root.querySelectorAll('[data-report-submit] span').forEach(label=>label.textContent='Submit exam');
     root.querySelectorAll('.lab-report-question-meta>span:first-child').forEach(label=>label.textContent=label.textContent.replace(/^Section /,'Question '));
+    const disposeTools=window.ExamStudentTools?.mount(root,{assignmentId:active.assignmentId,attemptId:active.id,preview:active.preview});
     if(active?.deadlineAt){
       const timer=document.createElement('div');timer.className='exam-timer';timer.setAttribute('role','timer');timer.setAttribute('aria-label','Time remaining');
-      root.querySelector('.lab-report-page').prepend(timer);
+      (root.querySelector('[data-exam-timer-host]')||root.querySelector('.lab-report-page')).prepend(timer);
       const tick=()=>{if(!active||!root.isConnected)return;const left=Math.max(0,Math.ceil(active.deadlineAt-(Date.now()+serverOffset)/1000));timer.textContent=`Time remaining · ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}${active.timeMultiplier>1?' · time ×'+active.timeMultiplier:''}`;timer.classList.toggle('is-low',left<=60);if(left===0){root.querySelectorAll('[data-report-question],[data-code-run],[data-code-send]').forEach(el=>el.disabled=true);poll();}};
       clearInterval(timerInterval);timerInterval=setInterval(tick,1000);tick();
     }
@@ -152,10 +166,10 @@
         target.append(button);
       });
     }
-    return()=>{clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
+    return()=>{disposeTools?.();clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
   async function restoreStudyAccess(){await context().refreshClassSelection?.();if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
-  function finished() {if(active?.preview){const id=active.assignmentId;fetch(`/api/exams/preview/${id}`,{method:'DELETE',headers:headers(),cache:'no-store'}).catch(()=>{});window.LabExams.onPreviewClosed?.();}clearInterval(timerInterval);window.speechSynthesis?.cancel();const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}
+  function finished() {sessionEpoch++;if(active?.preview){const id=active.assignmentId;fetch(`/api/exams/preview/${id}`,{method:'DELETE',headers:headers(),cache:'no-store'}).catch(()=>{});window.LabExams.onPreviewClosed?.();}clearTimeout(focusTimer);opening=null;pauseRecord=null;clearInterval(timerInterval);window.speechSynthesis?.cancel();const wasExam=!!active;active=null;mounted=null;snapshot=null;surfaces.clear();draw();releaseDisplay(wasExam);}
   function registerSurface(root,config){
     if(!active||active.status!=='active'||config.assignmentId!==active.assignmentId||!mounted?.isConnected)throw Error('Reopen this diagram from the active exam question.');
     root.classList.add('lab-exam-surface');surfaces.set(root,config);
@@ -165,7 +179,7 @@
   function blockInput(event) {
     if(!active)return;
     if(['paste','drop','copy','cut','selectstart'].includes(event.type)) {
-      if(['copy','cut','selectstart'].includes(event.type) && event.target.closest?.('.lab-coding,.diagram-source-editor'))return;
+      if(ownsTarget(event.target)&&((event.type==='selectstart'&&event.target.closest?.('input,textarea,[contenteditable]'))||['copy','cut','selectstart'].includes(event.type)&&event.target.closest?.('.lab-coding,.diagram-source-editor')))return;
       if(event.type==='paste' && shortPaste(event.clipboardData?.getData('text/plain')))return;
       event.preventDefault();
       if(active.preview&&['paste','drop'].includes(event.type))pause('clipboard');
@@ -176,12 +190,25 @@
       if(/insertFromDrop/.test(type) || (/insertFromPaste/.test(type) && !shortPaste(event.dataTransfer?.getData('text/plain') ?? event.data) && (event.dataTransfer || event.data!=null))){event.preventDefault();if(active.preview)pause('clipboard');}
     }
   }
-  function checkDisplay(){if(active?.status==='active'){if(splitScreen())pause('split_screen');else if(fullscreenRequired()&&!document.fullscreenElement)pause('fullscreen');}}
+  function checkDisplay(){if(active?.status==='active'&&pausesEnabled()){if(splitScreen())pause('split_screen');else if(fullscreenRequired()&&!document.fullscreenElement)pause('fullscreen');}}
+  function focusLost(){
+    clearTimeout(focusTimer);
+    focusTimer=setTimeout(()=>{
+      if(!active||active.status!=='active'||document.hasFocus())return;
+      if(document.hidden)return pause('hidden');
+      if(Date.now()<nativeUntil){focusLost();return;}
+      pause('blur');
+    },800);
+  }
+  document.addEventListener('pointerdown',event=>{if(ownsTarget(event.target)&&event.target.closest?.('select,input[type=file],[data-upload-image]'))nativeUntil=Date.now()+10000;},true);
+  document.addEventListener('keydown',event=>{if(ownsTarget(event.target)&&event.target.closest?.('select')&&[' ','Enter','ArrowDown','ArrowUp'].includes(event.key))nativeUntil=Date.now()+10000;},true);
+  document.addEventListener('contextmenu',event=>{if(ownsTarget(event.target)&&event.target.closest?.('textarea,input:not([type=checkbox]):not([type=radio]),.CodeMirror'))nativeUntil=Date.now()+10000;else if(active)event.preventDefault();},true);
   ['paste','drop','copy','cut','selectstart','beforeinput'].forEach(type=>document.addEventListener(type,blockInput,true));
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause('hidden');});
-  window.addEventListener('blur',()=>pause('blur'));
+  window.addEventListener('blur',focusLost);
+  window.addEventListener('focus',()=>{clearTimeout(focusTimer);nativeUntil=0;if(active?.status==='paused')poll();});
   window.addEventListener('pagehide',()=>pause('pagehide'));
-  window.addEventListener('offline',()=>pause('offline'));
+  window.addEventListener('offline',()=>{setTimeout(()=>{if(navigator.onLine===false)pause('offline');},4000);});
   window.addEventListener('resize',()=>{clearTimeout(viewportTimer);viewportTimer=setTimeout(checkDisplay,400);});
   window.addEventListener('orientationchange',()=>{clearTimeout(viewportTimer);viewportTimer=setTimeout(checkDisplay,600);});
   document.addEventListener('fullscreenchange',checkDisplay);
@@ -189,15 +216,15 @@
   document.addEventListener('click',event=>{
     if(!active || !mounted?.isConnected || active.status!=='active')return;
     const control=event.target.closest?.('button,a,select,[role=tab]');
-    if(control && !ownsTarget(control) && !control.closest('.eagle-completion-popup')){event.preventDefault();event.stopImmediatePropagation();pause('leave');}
+    if(control && !ownsTarget(control) && !(control.closest('.eagle-completion-popup')&&ownsTarget(document.activeElement))){event.preventDefault();event.stopImmediatePropagation();pause('navigation');}
   },true);
   window.addEventListener('eagle-context-updated',()=>{
     const next=(active?.preview?context().TEACHER_TOKEN:studentToken())||'';
     if(next!==identity){identity=next;finished();if(next)poll();}
   });
-  setInterval(poll,8000);
+  setInterval(poll,2000);
   setTimeout(poll,0);
 
   const teacherReview = assignment => window.EagleFeatures.openExamDashboard(assignment);
-  window.LabExams={autocompleteEnabled,setAutocompleteEnabled,prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
+  window.LabExams={autocompleteEnabled,setAutocompleteEnabled,prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,takeOpening:()=>{const value=opening;opening=null;return value;},confirm:message=>window.ExamStudentTools.confirm(mounted,message),confirmAction:action=>window.ExamStudentTools.confirmTagged(mounted,action),headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
 })();

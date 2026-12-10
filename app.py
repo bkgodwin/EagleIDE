@@ -10802,6 +10802,8 @@ def _create_assignment_locked(data=None, *, prepare_only=False):
     assignment_type = str(data.get("assignmentType") or "standard").strip().lower()
     if assignment_type not in {"standard", "lab_report", "exam"}:
         return jsonify(ok=False, error="Invalid assignment type"), 400
+    if type(data.get('examPauseOnViolation', True)) is not bool:
+        return jsonify(ok=False, error='Pause on security violations must be true or false'), 400
     if data.get("examMode") is True and assignment_type not in {"lab_report", "exam"}:
         return jsonify(ok=False, error="Exam mode is available only for lab reports"), 400
     if assignment_type in {"lab_report", "exam"}:
@@ -10888,6 +10890,7 @@ def _create_assignment_locked(data=None, *, prepare_only=False):
         "examMode": assignment_type == "exam" or (assignment_type == "lab_report" and data.get("examMode") is True),
         **{key: data.get(key, default) for key, default in (("examDate", ""), ("examQuestionCount", 0), ("examTimeLimitMinutes", 0), ('examTopics', ''), ('examDefaultPoints', 1), ('examStudyMaterials', []))},
         "examOpen": False,
+        "examPauseOnViolation": data.get('examPauseOnViolation', True),
         "examRandomizeQuestions": data.get('examRandomizeQuestions', True) is True,
         "examRandomizeChoices": data.get('examRandomizeChoices', True) is True,
         "maxScore": max_score,
@@ -10986,7 +10989,7 @@ def _update_assignment_locked(data=None, *, prepare_only=False):
         if mode != bool(assignment.get("examMode")) and (assignment.get("releasedAt") or assignment.get("submissions") or assignment.get("examStudents")):
             return jsonify(ok=False, error="Copy this report to change exam mode after release"), 409
         assignment["examMode"] = assignment.get("assignmentType") in {"lab_report", "exam"} and mode
-    for option in ('examRandomizeQuestions', 'examRandomizeChoices'):
+    for option in ('examPauseOnViolation', 'examRandomizeQuestions', 'examRandomizeChoices'):
         if option in data:
             if type(data[option]) is not bool:
                 return jsonify(ok=False, error='Randomization settings must be true or false'), 400
@@ -11185,6 +11188,7 @@ def _copy_assignment_to_class_locked():
         "allowMultiFileSubmission": bool(source.get("allowMultiFileSubmission", False)),
         "allowGroupSubmission": bool(source.get("allowGroupSubmission", False)),
         "examMode": lab_exams.enabled(source),
+        "examPauseOnViolation": source.get('examPauseOnViolation', True),
         "examRandomizeQuestions": source.get('examRandomizeQuestions', True),
         "examRandomizeChoices": source.get('examRandomizeChoices', True),
         "examOpen": False,

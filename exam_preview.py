@@ -43,7 +43,7 @@ def check(assignment, client=None, *, eagle=None):
     if a.get('deadlineAt') and time.time() >= a['deadlineAt'] and a['status'] in {'active', 'paused'}:
         finish(assignment)
         a['timeExpired'] = True
-    if a['status'] == 'active' and time.time() - a['heartbeatAt'] > lab_exams.LEASE_SECONDS:
+    if lab_exams.pauses_enabled(assignment) and a['status'] == 'active' and time.time() - a['heartbeatAt'] > lab_exams.LEASE_SECONDS:
         lab_exams.pause(a, 'Connection heartbeat expired')
     if a['status'] != 'active' and eagle:
         for sid, info in list(eagle._socket_sid_info.items()):
@@ -84,7 +84,7 @@ def register(app, eagle):
                 if not assignment or check(assignment, eagle=eagle)['status'] not in {'active', 'paused'}:
                     continue
                 path = request.path
-                allowed = path.startswith('/api/exams/preview') or path in {'/api/auth/me', '/api/auth/logout', '/api/config', '/api/logout', '/api/autocomplete/catalog'}
+                allowed = path.startswith('/api/exams/preview') or path in {'/api/auth/me', '/api/auth/logout', '/api/config', '/api/logout', '/api/autocomplete/catalog', '/api/lab-exams/preferences'}
                 own = f'/api/lab-reports/{identity}/'
                 if path.startswith(own+'responses/') or path in {'/api/lab-diagrams/python/check', '/api/lab-diagrams/python/parse'} or path.startswith(('/api/lab-reports/images/', '/api/lab-reports/videos/')):
                     allowed = attempt(assignment)['clientId'] == request.headers.get('X-Exam-Client', '') and attempt(assignment)['status'] == 'active' and (not path.startswith(('/api/lab-reports/images/', '/api/lab-reports/videos/')) or request.args.get('assignment_id') == identity)
@@ -139,7 +139,7 @@ def register(app, eagle):
                 if len(previews) >= 32:
                     return jsonify(ok=False, error='Preview capacity is full. Try again later.'), 429
                 identity, now = uuid.uuid4().hex, time.time()
-                assignment = {k: copy.deepcopy(draft[k]) for k in ('name', 'task', 'quiz', 'examQuestionCount', 'examTimeLimitMinutes', 'examRandomizeQuestions', 'examRandomizeChoices') if k in draft}
+                assignment = {k: copy.deepcopy(draft[k]) for k in ('name', 'task', 'quiz', 'examQuestionCount', 'examTimeLimitMinutes', 'examPauseOnViolation', 'examRandomizeQuestions', 'examRandomizeChoices') if k in draft}
                 assignment.update(id=identity, assignmentType='exam', examMode=True, targetClassId=source.get('targetClassId') or source.get('classId'), createdByEmail=teacher['email'])
                 a = {'id': uuid.uuid4().hex, 'quiz': exam_builder.select_quiz(assignment), 'status': 'active', 'clientId': client,
                      'startedAt': now, 'heartbeatAt': now, 'activeSince': now, 'durationSeconds': 0, 'events': [], 'responses': [], 'revision': 0,
@@ -179,7 +179,8 @@ def register(app, eagle):
                     if action == 'start':
                         a.update(status='active', heartbeatAt=time.time(), activeSince=time.time(), reason='')
                     elif action == 'pause':
-                        lab_exams.pause(a, 'Security test: '+str(data.get('reason', 'focus lost'))[:80])
+                        if lab_exams.pauses_enabled(assignment) or data.get('reason') == 'leave':
+                            lab_exams.pause(a, 'Security test: '+str(data.get('reason', 'focus lost'))[:80])
                         a['events'] = a['events'][-200:]
                         for sid, info in list(eagle._socket_sid_info.items()):
                             if info.get('email', '').lower() == teacher['email'].lower():
@@ -208,7 +209,7 @@ def register(app, eagle):
                     return jsonify(ok=True, data=draft)
                 if action == 'heartbeat':
                     return jsonify(ok=True, serverNow=time.time(), attempt={k: a.get(k) for k in ('id', 'status', 'reason')}, percent=exam_builder.percent(a) if 'score' in a else None, gradingPending=a.get('gradingPending', False))
-                return jsonify(ok=True, serverNow=time.time(), attempt={k: a.get(k) for k in ('id', 'status', 'reason', 'durationSeconds', 'deadlineAt', 'timeLimitSeconds', 'timeMultiplier', 'readAloud')},
+                return jsonify(ok=True, serverNow=time.time(), attempt={**{k: a.get(k) for k in ('id', 'status', 'reason', 'durationSeconds', 'deadlineAt', 'timeLimitSeconds', 'timeMultiplier', 'readAloud')}, 'pauseOnViolation': lab_exams.pauses_enabled(assignment)},
                                quiz=lab_exams.projected_quiz(a), name=assignment['name'], task=assignment.get('task', ''), examMode=True,
                                draft=draft,
                                percent=exam_builder.percent(a) if 'score' in a else None, gradingPending=a.get('gradingPending', False))

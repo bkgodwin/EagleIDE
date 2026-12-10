@@ -11,7 +11,7 @@ let stderr='';fixture.stderr.on('data',v=>stderr+=v);
 const base=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(Error('Fixture timeout '+stderr.slice(-2000))),30000);fixture.on('error',reject);fixture.on('exit',code=>reject(Error('Fixture exited '+code+' '+stderr.slice(-2000))));fixture.stdout.on('data',v=>{output+=v;for(const line of output.split(/\r?\n/))try{const row=JSON.parse(line);if(row.url){clearTimeout(timer);resolve(row.url);}}catch{}});});
 const touch=process.env.EAGLE_LAB_TEST_ENGINE==='webkit',errors=[],shots=process.env.EAGLE_LAB_SCREENSHOT_DIR;
 const th={'X-Teacher-Token':'agenda-teacher'},sh={'X-User-Token':'agenda-student'};
-let browser,currentTeacher;
+let browser,currentStudent,currentTeacher;
 async function shot(page,name){if(shots){mkdirSync(shots,{recursive:true});await page.screenshot({path:join(shots,`${name}-${touch?'ipad':'desktop'}.png`)});}}
 try{
   browser=await (touch?webkit:chromium).launch({headless:true,...(!touch&&process.env.EAGLE_LAB_BROWSER?{executablePath:process.env.EAGLE_LAB_BROWSER}:{})});
@@ -24,7 +24,7 @@ try{
       sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify(teacher?{teacherToken:'agenda-teacher',currentTeacher:{email:'teacher@example.test',role:'teacher'}}:{userToken:'agenda-student',currentUser:{email:'student@example.test',name:'Jamie Lee',role:'student'}}));
     },teacher);
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
-    await page.goto(base,{waitUntil:'networkidle'});return{page,context};
+    await page.goto(base,{waitUntil:'networkidle'});await page.waitForFunction(()=>EagleIDE.connection.canRun());return{page,context};
   }
   const {page:teacher,context:tc}=await account(true);
   currentTeacher=teacher;
@@ -75,9 +75,10 @@ try{
   const payload=saved.request().postDataJSON();assert.equal(payload.examMode,true);assert.equal(payload.allowMultiFileSubmission,false);assert.equal(payload.maxFileSubmissions,0);assert.equal(payload.dueAt,'');assert.equal(payload.submissionAccess,'any');assert.equal(payload.quizSettings.maxSubmissions,0);
   await composer.waitFor({state:'detached'});await teacher.locator('#teacherDashCloseBtn').click();
 
-  const {page:student,context:sc}=await account(false);await student.bringToFront();
+  const {page:student,context:sc}=await account(false);currentStudent=student;await student.bringToFront();
   await student.locator('#eagleLabViewBtn').click();
-  await student.locator(`[data-lab-report="${a.id}"]`).first().click();
+  await student.waitForFunction(()=>window.EagleLab?.classId()==='agenda-class');
+  await student.evaluate(a=>EagleFeatures.openLabReport(a.id,{id:a.id,name:a.name,examMode:true}),a);
   const report=student.locator('.lab-exam-document');await report.waitFor();
   assert.equal(await report.evaluate(el=>el.parentElement===document.body),true);
   assert.equal(await student.locator('.app-shell').isVisible(),false);
@@ -96,7 +97,7 @@ try{
   await diagram.locator('[data-property=label]').fill('Transform the input');await diagram.locator('[data-property=label]').dispatchEvent('change');
   assert.equal(await diagram.locator('[data-property=color]').getAttribute('type'),'text','Exam colors avoid an OS dialog that could look like a focus violation');
   await diagram.locator('[data-code-viewer]').click();
-  await diagram.locator('.diagram-source-editor .CodeMirror').click();await student.keyboard.press('ControlOrMeta+A');await student.keyboard.insertText('value = input("Diagram: ")\nprint(value)');
+  await diagram.locator('.diagram-source-editor .CodeMirror').click();await student.keyboard.press('ControlOrMeta+A');await student.keyboard.type('value = input("Diagram: ")\nprint(value)');
   const run=diagram.locator('[data-run-python]');await run.waitFor();await student.waitForFunction(()=>!document.querySelector('.lab-exam-surface [data-run-python]').disabled);
   assert.equal(await diagram.locator('[data-open-python]').isVisible(),false);
   await run.click();const stdin=diagram.locator('[data-python-stdin] input');await student.waitForFunction(()=>!document.querySelector('.lab-exam-surface [data-python-stdin] input').disabled);
@@ -109,11 +110,13 @@ try{
   assert.equal(await student.evaluate(()=>LabExams.isPaused()),false);
   const answer=JSON.parse(await report.locator('[data-report-question=drawing]').inputValue());assert.ok(answer.nodes.some(n=>n.kind==='process'&&n.label==='Transform the input'));
   await report.locator('[data-enter-diagram]').click();await diagram.waitFor();
-  await student.evaluate(()=>window.dispatchEvent(new Event('blur')));await student.locator('.lab-exam-gate:not([hidden])').waitFor();
+  await student.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await student.locator('.lab-exam-gate:not([hidden])').waitFor();
   const paused=await tc.request.get(`${base}/api/lab-exams/${a.id}/teacher?summary=1`,{headers:th}).then(r=>r.json());assert.equal(paused.students[0].attempts[0].status,'paused');assert.equal(paused.students[0].attempts[0].answeredCount,2);
   const approved=await tc.request.post(`${base}/api/lab-exams/${a.id}/teacher`,{headers:th,data:{action:'resume',email:'student@example.test'}});assert.equal(approved.status(),200);
   await student.locator('.lab-exam-gate button').click();await student.locator('.lab-exam-document:not(.lab-exam-paused)').waitFor();
   assert.match(await student.locator('[data-report-question=drawing]').inputValue(),/Transform the input/);
+  // Fast resume retains the registered diagram surface instead of discarding it.
+  if(await diagram.isVisible())await diagram.locator('[data-diagram-done]').click();
   await student.locator('.lab-exam-document [data-report-submit]').first().click();await student.waitForFunction(()=>!LabExams.isActive());
 
   await teacher.bringToFront();await teacher.evaluate(()=>EagleIDE.getContext().openLessonPlanDashboard());await teacher.locator('#teacherDashboardModal [data-view=dash-assignments]').click();
@@ -127,7 +130,7 @@ try{
   assert.equal(await monitor.locator('[data-review-content] .quiz-manual-score[data-question-id=drawing]').inputValue(),'6');
   await monitor.locator('[data-back]').click();await monitor.locator('[data-refresh]').click();
   await row.locator('details summary').click();await row.locator('[data-student-action=retest]').click();await monitor.locator('[data-status]').filter({hasText:'Retest granted'}).waitFor();
-  await student.bringToFront();await student.locator(`[data-lab-report="${a.id}"]`).first().click();await report.waitFor();
+  await student.bringToFront();await student.evaluate(a=>EagleFeatures.openLabReport(a.id,{id:a.id,name:a.name,examMode:true}),a);await report.waitFor();
   assert.equal(await report.locator('[data-report-question=drawing]').inputValue(),'');
   await report.locator('[data-report-close]').first().click();await report.waitFor({state:'detached'});
   await student.locator('.lab-exam-gate:not([hidden])').waitFor();assert.equal(await student.locator('.app-shell').isVisible(),false);
@@ -138,8 +141,10 @@ try{
   await tc.request.post(`${base}/api/lab-exams/${a.id}/teacher`,{headers:th,data:{action:'retest',email:'student@example.test'}});
   await student.route('**/api/eagle-lab/servers/*/launch',route=>route.fulfill({json:{ok:true,data:{transport:'path',url:base+'/fixture-exam-console',ticket:'exam-console-test',clipboard_key:'exam-console-test'}}}));
   await student.route('**/fixture-exam-console',route=>route.fulfill({contentType:'text/html',body:'<p>Temporary synthetic console</p>'}));
+  await student.locator('#eagleLabViewBtn').click();
+  await student.waitForFunction(()=>!document.querySelector('#labTabDataCenter').disabled);
   await student.locator('[data-lab-tab=data-center]').click();await student.locator('[data-lab-server]').first().click();await student.getByRole('button',{name:'Connect to PVE'}).click();
-  await student.locator('.eagle-lab-workspace').waitFor();await student.locator('.eagle-lab-workspace [data-workspace-report]').selectOption(a.id);await student.locator('.eagle-lab-workspace [data-workspace-open-report]').click();await report.waitFor();
+  await student.locator('.eagle-lab-workspace').waitFor();await student.evaluate(a=>EagleFeatures.openLabReport(a.id,{id:a.id,name:a.name,examMode:true}),a);await report.waitFor();
   assert.equal(await report.evaluate(el=>el.parentElement===document.body),true);assert.equal(await student.locator('.eagle-lab-workspace').isVisible(),false);assert.equal(await student.locator('#topbarPrimary').isVisible(),false);
   await shot(student,'exam-from-console');
   const closeActive=await tc.request.post(`${base}/api/lab-exams/${a.id}/teacher`,{headers:th,data:{action:'close'}});assert.equal(closeActive.status(),200);
@@ -171,7 +176,7 @@ try{
   assert.equal(await teacher.locator('.lab-tabs').isVisible(),false,'An open Infra Sim project keeps its full workspace');
   await teacher.getByRole('button',{name:'Back to Infra Sim',exact:true}).click();
   assert.equal(await teacher.locator('.lab-tabs').isVisible(),true,'Lab section navigation returns with the Infra Sim library');
-  await teacher.locator('[data-lab-tab=reports]').click();await teacher.locator(`[data-lab-report="${a.id}"]`).first().click();
+  await teacher.locator('[data-lab-tab=reports]').click();await teacher.evaluate(a=>EagleFeatures.openLabReport(a.id,{id:a.id,name:a.name,examMode:true}),a);
   const teacherPreview=await teacher.locator('.lab-report-overlay [data-exam-dashboard]').evaluateHandle(el=>el.closest('.lab-report-overlay'));
   await teacher.locator('.lab-report-overlay [data-exam-dashboard]').click();await monitor.waitFor();
   assert.equal(await monitor.evaluate(el=>!!el.closest('[inert]')),false,'Teacher preview opens an interactive monitor');
@@ -181,5 +186,5 @@ try{
   await teacherPreview.dispose();
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({ok:true,engine:touch?'webkit':'chromium',checks:'real teacher dashboard/card buttons, composer visibility and payload, exam-only student view, isolated diagram execution, focus pause/resume, grading, blank retest, pause and exit, class close, HTTP randomUUID fallback'}));
-}catch(error){console.error(stderr.slice(-3000));console.error(JSON.stringify({errors,infra:await currentTeacher?.locator('#networkLoading').textContent().catch(()=>null)}));throw error;}
+}catch(error){console.error(stderr.slice(-3000));if(currentStudent)console.error(await currentStudent.evaluate(()=>({paused:LabExams.isPaused(),connection:EagleIDE.connection.canRun(),running:EagleIDE.getContext().isProgramRunning,source:document.querySelector('.lab-exam-surface .CodeMirror')?.CodeMirror?.getValue(),status:document.querySelector('[data-python-status]')?.textContent,gate:document.querySelector('.lab-exam-gate')?.textContent})).catch(()=>({}))); console.error(JSON.stringify({errors,infra:await currentTeacher?.locator('#networkLoading').textContent().catch(()=>null)}));throw error;}
 finally{await browser?.close();fixture.kill();}

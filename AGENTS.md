@@ -366,6 +366,32 @@ with authoritative HTTP/runner checks and a 35-second heartbeat lease. See
 `tests/test_lab_exams.py`, `tests/lab_report_coding.test.js`, and the synthetic
 `tests/lab_exams_browser_checks.mjs` Chrome/Edge/WebKit walkthrough.
 
+`exam-student-tools.js` and `features/exam-student-tools.css` provide the
+full-height student exam/sidebar, account reading preferences, scratch calculator,
+local per-attempt highlights/eliminations/tags and in-page confirmations. Move
+the original bound submit/exit/status controls; do not duplicate handlers. Reading
+preferences use `/api/lab-exams/preferences` under the users lock and never modify
+editor/code preferences. Scratch annotations contain question IDs and indices,
+never answer keys or graded responses; they are bounded, account/attempt-scoped
+device storage. Word highlighting keeps selection/copy protection in place.
+
+Window blur has an 800ms sustained-focus check. Owned native select/spelling
+menus have a bounded 10-second visible-page allowance; hidden/pagehide and
+fullscreen/split-screen signals remain enforced. Reset/submit/tag prompts stay
+inside the registered exam document. `examPauseOnViolation` defaults true;
+teacher-disabled practice skips automatic security pauses and fullscreen admission,
+while manual exit, teacher locks, tab ownership, clipboard rules and deadlines
+remain authoritative. Stale polling responses cannot replace newer pause/resume
+state. Start bundles only the admitted keyless quiz and own draft, and matching
+resumes keep editors mounted. In-memory lease timestamps share one full exam
+checkpoint per 20 seconds, under the assignment lock; attempts/answers still use
+immediate durable saves and expired leases still fail closed. No cached answers
+or permissions are used. Released review returns projected correct MC indices
+and own per-question scores only after the separate test-review release.
+`test_exam_student_tools.py`, `exam_student_tools.test.js` and the opt-in
+`exam_student_tools_browser_checks.cjs` cover these paths with the existing
+EAGLE_LAB_* fixture settings; Chrome and WebKit are supported.
+
 Legacy report-exam grades are private until `scoresReleasedAt` is set on a fully graded
 completed attempt. Keep assignment summaries, student score lists, legacy quiz
 reports and student mastery consistent with that rule (including cached teacher
