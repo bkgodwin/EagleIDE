@@ -24,6 +24,7 @@ Required runtime components:
 .
 |-- app.py                       Main Flask/Socket.IO app, APIs, auth, persistence, and runners
 |-- exam_builder.py              Dedicated exam validation, private archive, pool/version selection and grading scale
+|-- exam_curves.py               Reversible class-local score transforms and cohort previews
 |-- openrouter_ai.py             Private provider settings, key-filtered model catalog and bounded OpenRouter transport
 |-- exam_question_ai.py          Authenticated, validated AI question proposals and remix without exam mutations
 |-- spa_assets.py                Content versions for IDE scripts and stylesheet imports
@@ -303,9 +304,12 @@ class allowance enforced on start; lowering it never removes or stops attempts,
 and individual retest/returned-work approvals remain independent.
 
 `/api/exams/save` validates 1–50 owned class IDs before preparing any writes via
-the existing create/update validators (`prepare_only`). Each class gets an
-independent assignment ID, schedule card and dashboard. Editing one copy never
-silently edits another; retain the anchor class. A per-draft `examBatchId` lets
+the existing create/update validators (`prepare_only`). Each class keeps an
+independent assignment ID, schedule card, dashboard and private attempts. The
+`examBatchId` links shared authoring: reopening either class restores all selected
+classes and editing in the builder updates them together. `linkedRevisions` rejects
+a stale edit to any member before writing. Retain the anchor class; deselecting a
+class detaches its retained exam instead of deleting it. A per-draft `examBatchId` lets
 storage-failure retries reuse already-saved copies without resetting their
 attempts or open/release controls. JSON files do not form one atomic transaction;
 partial storage failures explicitly retain the draft for retry. Archive class
@@ -1842,7 +1846,8 @@ recovery proposals, incident pauses/extensions, correction previews, item analys
 gradebook and explicit one-click AI grading. Graders must be enabled global
 teacher accounts explicitly granted by the owner; student CoTeachers are excluded.
 Only owners control access/releases/policies. AI uses the shared dispatcher and
-question + teacher solution + student work, validates bounded scores, releases the
+question + optional teacher solution + student work (including structured diagram
+responses), validates bounded scores, releases the
 assignment lock while waiting, and checks the grading revision and authorization
 again before saving. Manual grading remains available and takes precedence over
 an older AI request. No student or generated code is executed by the grader.
@@ -1882,3 +1887,20 @@ section quotas, packages and gradebook export. Run it with Chromium and
 metadata reads, revision contention, publication failures, audit retries and a
 coherent SQLite backup/restore. Large audit details are immutable evidence;
 `/api/lab-exams/<id>/audit/<event>` checks current grading access and exam identity.
+
+`exam_curves.py` owns reversible class-local percentage curves: additive points,
+scale highest to 100, shift to target mean, square root and removal. The owner-only
+`/api/lab-exams/<id>/curve` endpoint validates revisions and previews the cohort.
+Parameters stay fixed after applying; later grades use the same transform. Raw
+question/attempt scores remain immutable under curve changes, which revoke prior
+releases. Student summaries, teacher cards, analytics and gradebook/CSV/PDF reports
+use the same curve. Analytics cache keys include `curveRevision`.
+
+MC options remain strings; fenced Python/JavaScript blocks preserve multi-line
+code through editor/AI/archive/shuffle/review and render with the shared escaped
+code highlighter. Each option is bounded to 8,000 characters; the pool stays 2 MB.
+`exam-monitor-tools.js` sends one manual question at a time, carries each returned
+grading revision and permits stopping after the current question. Images remain
+for teacher grading. `fullyScored` metadata drives the green Scored roster tag.
+`test_exam_improvements.py` and `exam_improvements_browser_checks.mjs` cover linked
+editing/conflicts, curves, optional solutions, code options and responsive insights.

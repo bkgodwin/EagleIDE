@@ -33,3 +33,5 @@ body.light-mode .agenda-exam-icon{color:#236eae}body.light-mode .agenda-exam-sta
   .exam-review-document .lab-report-window > header > div:first-child { flex:1 1 100%; min-width:0; }
   .exam-review-document .lab-report-window-tools { flex:1 1 100%; flex-wrap:wrap; justify-content:flex-start; }
 }
+
+.lab-report-options label>span{min-width:0;flex:1}.lab-report-options .lab-report-prose{min-width:0}.lab-report-options .lab-code-block{box-sizing:border-box;white-space:pre;margin:4px 0}.lab-report-options label{align-items:flex-start}

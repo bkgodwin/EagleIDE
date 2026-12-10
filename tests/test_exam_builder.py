@@ -167,13 +167,15 @@ class ExamBuilderTests(unittest.TestCase):
         self.assertEqual(retry.json['assignments'][0]['id'],result.json['saved'][0]['id'])
         self.assertEqual(len(list(eagle.ASSIGNMENTS_DIR.glob('*.json'))),2)
 
-    def test_editing_one_class_does_not_modify_its_other_class_copy(self):
+    def test_deselecting_a_linked_class_retains_its_exam_separately(self):
         result=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data())
         a,b=result.json['assignments']
-        changed=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data(assignmentId=a['id'],classIds=[self.class_one],batchId='c'*32,examDate='2026-12-10'))
+        view=self.client.get('/api/exams/'+a['id']+'/authoring',headers=self.teacher_headers).json['assignment']
+        changed=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data(assignmentId=a['id'],classIds=[self.class_one],batchId='c'*32,examDate='2026-12-10',expectedRevision=view['examRevision'],linkedRevisions=view['linkedRevisions']))
         self.assertEqual(changed.status_code,200,changed.json)
         self.assertEqual(eagle._load_assignment(a['id'])['examDate'],'2026-12-10')
         self.assertEqual(eagle._load_assignment(b['id'])['examDate'],'2026-12-09')
+        self.assertNotIn('examBatchId',eagle._load_assignment(b['id']))
         moved=self.client.post('/api/exams/save',headers=self.teacher_headers,json=self.class_exam_data(assignmentId=a['id'],classIds=[self.class_two]))
         self.assertEqual(moved.status_code,409)
 

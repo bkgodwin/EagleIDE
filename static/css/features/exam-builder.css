@@ -38,3 +38,5 @@ body.light-mode .exam-builder{--bg:#f2f5fa;--text:#172941;--muted:#52657c;--pane
 .exam-question-metadata input,.exam-question-metadata select,.exam-question-metadata textarea { width:100%; box-sizing:border-box; min-height:40px; }
 .exam-checklist-warning { padding:12px; border:2px solid #b38215; grid-column:1/-1; }
 .exam-package-tools { display:flex; flex-wrap:wrap; gap:6px; }
+
+.exam-choice-row{align-items:flex-start}.exam-choice-body{flex:1;min-width:0}.exam-choice-body textarea{width:100%;box-sizing:border-box;resize:vertical}.exam-choice-body select{margin-bottom:6px}.exam-choice-body textarea[spellcheck=false]{font-family:monospace;white-space:pre;overflow:auto}

@@ -217,10 +217,14 @@
         const choices=document.createElement('div');choices.className='exam-choice-editor';
         form.querySelector('[data-choice]').prepend(choices);
         let items=(existing.options?.length?existing.options:['','']).map((text,i)=>({text,correct:existing.multiSelect?(existing.correctAnswers||[]).includes(i):i===(existing.correctAnswer??0)}));
-        function sync(){form.elements.options.value=items.map(i=>i.text).join('\n');form.elements.correctAnswers.value=items.flatMap((i,n)=>i.correct?[n+1]:[]).join(', ');form.dispatchEvent(new Event('input',{bubbles:true}));}
+        const codeOption=text=>/^```(python|javascript|py|js)[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/.exec(text);
+        modal.examOptions=()=>items.map(item=>item.text);
+        function sync(){form.elements.correctAnswers.value=items.flatMap((i,n)=>i.correct?[n+1]:[]).join(', ');form.dispatchEvent(new Event('input',{bubbles:true}));}
         function drawChoices(){
-          choices.innerHTML='<strong>Answer options</strong><p>Select the correct answer'+(form.elements.multiSelect.checked?'s':'')+'. Option order is shuffled for students.</p>'+items.map((item,i)=>`<div class="exam-choice-row"><input type="${form.elements.multiSelect.checked?'checkbox':'radio'}" name="examCorrectOption" aria-label="Option ${i+1} is correct" ${item.correct?'checked':''}><input type="text" data-choice-text="${i}" aria-label="Answer option ${i+1}" maxlength="1000" value="${esc(item.text)}" placeholder="Answer option ${i+1}"><button type="button" data-remove-option="${i}" aria-label="Remove option ${i+1}" ${items.length<=2?'disabled':''}>×</button></div>`).join('')+'<button type="button" class="btn secondary" data-add-option '+(items.length>=20?'disabled':'')+'>+ Answer option</button>';
-          choices.querySelectorAll('[data-choice-text]').forEach(field=>field.oninput=()=>{items[Number(field.dataset.choiceText)].text=field.value;sync();});
+          choices.innerHTML='<strong>Answer options</strong><p>Select the correct answer'+(form.elements.multiSelect.checked?'s':'')+'. Choose a code language for a multi-line snippet. Option order is shuffled for students.</p>'+items.map((item,i)=>{const match=codeOption(item.text),language=match?(match[1]==='js'?'javascript':match[1]==='py'?'python':match[1]):'text';return `<div class="exam-choice-row"><input type="${form.elements.multiSelect.checked?'checkbox':'radio'}" name="examCorrectOption" aria-label="Option ${i+1} is correct" ${item.correct?'checked':''}><div class="exam-choice-body"><select data-choice-format="${i}" aria-label="Option ${i+1} format">${[['text','Text'],['python','Python code'],['javascript','JavaScript code']].map(([value,label])=>`<option value="${value}" ${language===value?'selected':''}>${label}</option>`).join('')}</select><textarea data-choice-text="${i}" aria-label="Answer option ${i+1}" maxlength="7900" rows="${match?5:2}" spellcheck="${!match}" placeholder="Answer option ${i+1}">\n${esc(match?match[2]:item.text)}</textarea></div><button type="button" data-remove-option="${i}" aria-label="Remove option ${i+1}" ${items.length<=2?'disabled':''}>×</button></div>`;}).join('')+'<button type="button" class="btn secondary" data-add-option '+(items.length>=20?'disabled':'')+'>+ Answer option</button>';
+          function updateOption(i){const field=choices.querySelector(`[data-choice-text="${i}"]`),language=choices.querySelector(`[data-choice-format="${i}"]`).value;items[i].text=language==='text'?field.value:'```'+language+'\n'+field.value+'\n```';field.rows=language==='text'?2:5;field.spellcheck=language==='text';sync();}
+          choices.querySelectorAll('[data-choice-text]').forEach(field=>field.oninput=()=>updateOption(Number(field.dataset.choiceText)));
+          choices.querySelectorAll('[data-choice-format]').forEach(field=>field.onchange=()=>updateOption(Number(field.dataset.choiceFormat)));
           choices.querySelectorAll('[name=examCorrectOption]').forEach((field,i)=>field.onchange=()=>{if(!form.elements.multiSelect.checked)items.forEach(item=>item.correct=false);items[i].correct=field.checked;sync();});
           choices.querySelector('[data-add-option]').onclick=()=>{items.push({text:'',correct:false});drawChoices();choices.querySelectorAll('[data-choice-text]').item(items.length-1).focus();sync();};
           choices.querySelectorAll('[data-remove-option]').forEach(b=>b.onclick=()=>{items.splice(Number(b.dataset.removeOption),1);drawChoices();sync();});
@@ -252,7 +256,7 @@
       starterCode:type.value==='coding_response'?form.elements.starterCode.value:undefined,
       codeLanguage:exam&&type.value!=='coding_response'?form.elements.referenceLanguage.value:form.elements.codeLanguage.value,
       ...(exam?{sectionId:form.elements.examSectionId.value||undefined,topic:form.elements.examTopic.value,difficulty:Number(form.elements.examDifficulty.value),gradingRubric:form.elements.gradingRubric?form.elements.gradingRubric.value.split('\n').filter(v=>v.trim()).map(line=>{const parts=line.split('|');return {label:parts.slice(0,-1).join('|').trim(),points:Number(parts.at(-1))};}):[],...(['written','coding_response'].includes(type.value)?{solutionExplanation:form.elements.solutionExplanation.value}:{}),responseLength:form.elements.responseLength.value,codeSnippet:form.elements.codeSnippet.value,shellEnabled:form.elements.shellEnabled.checked}:{}),
-      options:type.value==='multiple_choice'?lines(form.elements.options):[],
+      options:type.value==='multiple_choice'?(modal.examOptions?.()||lines(form.elements.options)):[],
       multiSelect:form.elements.multiSelect.checked,
       correctAnswers:form.elements.correctAnswers.value.split(/[ ,]+/).filter(Boolean).map(v=>Number(v)-1),
       correctAnswer:Number(form.elements.correctAnswers.value.split(/[ ,]+/)[0])-1,
@@ -387,7 +391,7 @@
         status.textContent = 'Use 1–20,000 characters for this section, including image references.';
         return;
       }
-      if(q.type==='multiple_choice' && (q.options.length<2||q.options.length>20||q.options.some(o=>o.length>1000)||!q.correctAnswers.length||(!q.multiSelect&&q.correctAnswers.length!==1)||new Set(q.correctAnswers).size!==q.correctAnswers.length||q.correctAnswers.some(i=>!Number.isInteger(i)||i<0||i>=q.options.length))){status.textContent='Add 2–20 options and select valid correct option numbers. Single choice needs one correct option.';return;}
+      if(q.type==='multiple_choice' && (q.options.length<2||q.options.length>20||q.options.some(o=>o.length>8000)||!q.correctAnswers.length||(!q.multiSelect&&q.correctAnswers.length!==1)||new Set(q.correctAnswers).size!==q.correctAnswers.length||q.correctAnswers.some(i=>!Number.isInteger(i)||i<0||i>=q.options.length))){status.textContent='Add 2–20 options of at most 8,000 characters and select valid correct option numbers. Single choice needs one correct option.';return;}
       if (q.type === 'procedure' && (!q.steps.length || q.steps.length > 50 || q.steps.some(step => step.length > 500))) {
         status.textContent = 'Add 1–50 steps of at most 500 characters.';
         return;

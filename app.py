@@ -10262,8 +10262,8 @@ def _lab_report_quiz_error(quiz: object) -> str:
                 return "Coding responses need Python or JavaScript and at most 20,000 starter characters"
         if question.get("type") == "multiple_choice":
             options = question.get("options")
-            if not isinstance(options, list) or not 2 <= len(options) <= 20 or any(not isinstance(o, str) or not o.strip() or len(o) > 1000 for o in options):
-                return "Multiple choice needs 2–20 nonempty options of at most 1,000 characters"
+            if not isinstance(options, list) or not 2 <= len(options) <= 20 or any(not isinstance(o, str) or not o.strip() or len(o) > 8000 for o in options):
+                return "Multiple choice needs 2–20 nonempty options of at most 8,000 characters"
             answers = question.get("correctAnswers") if question.get("multiSelect") is True else [question.get("correctAnswer")]
             if not isinstance(answers, list) or not answers or len(answers) != len(set(str(a) for a in answers)) or any(type(a) is not int or not 0 <= a < len(options) for a in answers):
                 return "Select the correct answer or answers"
@@ -10715,7 +10715,7 @@ def _student_assignment_payload(assignment: dict, student_email: str, *, include
         # attempt. Answer review is served only by the authenticated review route.
         released = next((a for a in lab_exams.record(assignment, student_email).get('attempts', []) if a['id'] == submission.get('examAttemptId') and a.get('scoresReleasedAt')), None)
         for key in ('quizScore', 'totalScore', 'codeScore', 'teacherFeedback', 'aiFeedback'):
-            summary[key] = ((exam_builder.percent(released) if assignment.get('assignmentType') == 'exam' else released.get('score')) if released and key in {'quizScore', 'totalScore'} else None)
+            summary[key] = ((exam_builder.percent(released,assignment) if assignment.get('assignmentType') == 'exam' else released.get('score')) if released and key in {'quizScore', 'totalScore'} else None)
     if include_submission and submission:
         code = str(submission.get("code") or "")
         stored_path = _assignment_submission_path(assignment, submission.get("submissionPath") or "")

@@ -173,11 +173,15 @@ def timing(eagle, assignment, email):
             'timeMultiplier': settings['examTimeMultiplier'], 'readAloud': settings['examReadAloud']}
 
 
-def percent(attempt):
+def percent(attempt, assignment=None):
     total = attempt.get('effectiveTotalPoints', attempt.get('totalPoints'))
     if total is None:
         total = attempt.get('quiz', {}).get('totalPoints', 0)
-    return round(100 * attempt.get('score', 0) / total, 1) if total else 0.0
+    value = 100 * attempt.get('score', 0) / total if total else 0.0
+    if assignment and assignment.get('examCurve'):
+        from exam_curves import apply_percent
+        return apply_percent(value, assignment)
+    return round(value, 1)
 
 
 def letter(value):
@@ -238,10 +242,20 @@ def _archive_locked(eagle, assignment):
     _archived[cache_key] = True
 
 
+def linked_exams(eagle, assignment):
+    batch = assignment.get('examBatchId')
+    if not batch:
+        return [assignment]
+    owner = assignment.get('createdByEmail', '').lower()
+    return [a for a in eagle._list_assignments() if a.get('assignmentType') == 'exam'
+            and a.get('examBatchId') == batch and a.get('createdByEmail', '').lower() == owner
+            and str((eagle._find_class_by_id(a.get('targetClassId')) or {}).get('teacher_email', '')).lower() == owner]
+
+
 def register(app, eagle):
     @app.post('/api/exams/save')
     def save_classes():
-        """Validate every selected class before saving independent class exams."""
+        """Publish shared authoring to linked class exams; retain private attempts."""
         actor=eagle._assignment_actor(request)
         if not actor or actor.get('role')!='teacher' or actor.get('is_coteacher'):
             return jsonify(ok=False,error='Class owner required'),403
@@ -265,7 +279,15 @@ def register(app, eagle):
                 anchor=eagle._load_assignment(data['assignmentId'])
                 if not anchor or not eagle._assignment_access(actor,anchor):return jsonify(ok=False,error='Exam not found or unavailable'),404
                 if anchor.get('assignmentType') not in {'exam','lab_report'} or not anchor.get('examMode'):return jsonify(ok=False,error='Select an exam'),400
-                if anchor.get('targetClassId') not in class_ids:return jsonify(ok=False,error='Keep this exam’s current class selected. Other copies are edited separately.'),409
+                if anchor.get('targetClassId') not in class_ids:return jsonify(ok=False,error='Keep this exam’s current class selected.'),409
+                batch_id=anchor.get('examBatchId') or batch_id
+            linked=linked_exams(eagle,anchor) if anchor else []
+            revisions=data.get('linkedRevisions',{})
+            if not isinstance(revisions,dict):return jsonify(ok=False,error='Invalid linked exam revisions'),400
+            for member in linked:
+                expected=data.get('expectedRevision') if member['id']==(anchor or {}).get('id') else revisions.get(member['id'])
+                if (expected is not None and (type(expected) is not int or expected!=member.get('examRevision',0))) or (member['id']!=anchor['id'] and expected is None):
+                    return jsonify(ok=False,error='A linked class exam changed. Reopen the builder before saving.'),409
             existing={a['targetClassId']:a for a in eagle._list_assignments() if a.get('examBatchId')==batch_id and a.get('createdByEmail','').lower()==actor['email'].lower()}
             prepared=[]
             for class_id in class_ids:
@@ -279,13 +301,19 @@ def register(app, eagle):
                     payload.pop('assignmentId',None)
                     result=eagle._create_assignment_locked(payload,prepare_only=True)
                 if not isinstance(result,dict):return result
-                if not prior:result['examBatchId']=batch_id
+                result['examBatchId']=batch_id
                 prepared.append(result)
+            for member in linked:
+                if member['targetClassId'] not in class_ids:
+                    detached=copy.deepcopy(member)
+                    detached.pop('examBatchId',None)
+                    detached['examRevision']=detached.get('examRevision',0)+1
+                    prepared.append(detached)
             saved=[]
             for assignment in prepared:
                 if not eagle._save_assignment(assignment):
                     return jsonify(ok=False,error='Could not save every class exam. Your draft is retained; retrying safely reuses any copies already saved.',saved=saved,revisions={a['id']:a.get('examRevision',0) for a in prepared if a['id'] in {item['id'] for item in saved}}),503
-                saved.append({'id':assignment['id'],'classId':assignment['targetClassId']})
+                if assignment['targetClassId'] in class_ids:saved.append({'id':assignment['id'],'classId':assignment['targetClassId']})
             return jsonify(ok=True,assignments=saved,revisions={a['id']:a.get('examRevision',0) for a in prepared})
 
     @app.route('/api/exams/questions', methods=['GET','POST','DELETE','PATCH'])

@@ -255,21 +255,21 @@ def student_summary(assignment, email):
     # Dedicated exams show only normalized scores; the legacy release workflow
     # remains available for report exams and detailed answer reviews.
     visible = [a for a in completed if not a.get('gradingPending') and not a.get('gradingExcluded') and (exam_system.settings(assignment)['scorePolicy']=='automatic' or a.get('scoresReleasedAt'))] if dedicated else results
-    best = max(reversed(visible), key=exam_builder.percent if dedicated else lambda a: a.get('score', 0), default=None)
-    reviewed = max(reversed(results), key=exam_builder.percent if dedicated else lambda a: a.get('score', 0), default=None)
+    best = max(reversed(visible), key=(lambda a: exam_builder.percent(a, assignment)) if dedicated else lambda a: a.get('score', 0), default=None)
+    reviewed = max(reversed(results), key=(lambda a: exam_builder.percent(a, assignment)) if dedicated else lambda a: a.get('score', 0), default=None)
     state = record(assignment, email)
     latest = completed[-1] if completed else None
     policy = exam_system.settings(assignment)['attemptPolicy']
     chosen = visible[-1] if visible and policy == 'latest' else best
-    recorded_score = round(sum(exam_builder.percent(a) for a in visible)/len(visible), 1) if visible and policy == 'average' else exam_builder.percent(chosen) if chosen else None
+    recorded_score = round(sum(exam_builder.percent(a, assignment) for a in visible)/len(visible), 1) if visible and policy == 'average' else exam_builder.percent(chosen, assignment) if chosen else None
     if not dedicated:recorded_score=best.get('score') if best else None
     score_visible = exam_system.settings(assignment)['scorePolicy']=='automatic' or bool(latest and latest.get('scoresReleasedAt'))
     return {"enabled": True, "pauseOnViolation": pauses_enabled(assignment), "open": exam_system.access_open(assignment, state),
             "status": attempts[-1]["status"] if attempts else "not_started",
-            "bestScore": (exam_builder.percent(best) if dedicated else best.get('score')) if best else None,
-            'percent': recorded_score if dedicated else exam_builder.percent(best) if best else None, 'letterGrade': exam_builder.letter(recorded_score) if dedicated and recorded_score is not None else exam_builder.letter(exam_builder.percent(best)) if best else None,
+            "bestScore": (exam_builder.percent(best, assignment) if dedicated else best.get('score')) if best else None,
+            'percent': recorded_score if dedicated else exam_builder.percent(best, assignment) if best else None, 'letterGrade': exam_builder.letter(recorded_score) if dedicated and recorded_score is not None else exam_builder.letter(exam_builder.percent(best, assignment)) if best else None,
             'bestAttemptId': best['id'] if best else None,
-            'latestScore': exam_builder.percent(latest) if dedicated and latest and score_visible and not latest.get('gradingExcluded') else None,
+            'latestScore': exam_builder.percent(latest, assignment) if dedicated and latest and score_visible and not latest.get('gradingExcluded') else None,
             'recordedScore': recorded_score, 'attemptPolicy': policy, 'scorePolicy': exam_system.settings(assignment)['scorePolicy'],
             'latestGradingPending': bool(latest and latest.get('gradingPending')),
             'makeupRequest': {k: state['makeupRequest'].get(k) for k in ('id', 'status', 'requestedAt')} if state.get('makeupRequest') else None,
@@ -584,7 +584,7 @@ def register(app, eagle):
                     summary={key:attempt.get(key) for key in ('id','status','reason','startedAt','submittedAt','endedAt','elapsedSeconds','durationSeconds','score','gradingPending','gradingRevision','resumeAllowed','scoresReleasedAt','testReleasedAt','solutionsReleased','returnedFromAttemptId','incidentSince','recoveryPending','gradingExcluded')}
                     summary['heartbeatAt']=heartbeat_at(attempt)
                     if attempt['status']=='active':summary['durationSeconds']=round((attempt.get('durationSeconds') or 0)+max(0,min(time.time(),heartbeat_at(attempt)+LEASE_SECONDS)-attempt['activeSince']),2)
-                    summary.update(totalPoints=total,questionCount=question_count,answeredCount=sum(progress),progress=progress,pauseCount=len(pause_events(attempt)))
+                    summary.update(percent=exam_builder.percent(attempt,assignment) if attempt.get('score') is not None else None,rawPercent=exam_builder.percent(attempt) if attempt.get('score') is not None else None,fullyScored=complete and not attempt.get('gradingPending',True) and not attempt.get('gradingExcluded') and attempt.get('score') is not None,totalPoints=total,questionCount=question_count,answeredCount=sum(progress),progress=progress,pauseCount=len(pause_events(attempt)))
                     summaries.append(summary)
                 state['attempts'] = summaries
             user=eagle._find_user(email) or {}
@@ -690,6 +690,7 @@ def register(app, eagle):
                 result = copy.deepcopy(attempt)
                 if attempt['status'] in {'active', 'paused'}:
                     result['responses'] = app.extensions['lab_report_drafts'].get(assignment_id, email)['responses']
+                result['percent']=exam_builder.percent(attempt,assignment) if attempt.get('score') is not None else None
                 result['quiz'] = projected_quiz(attempt, keys=True)
                 for q in result['quiz'].get('questions',[]):
                     q['variantHash']=exam_system.variant(q)
@@ -746,7 +747,7 @@ def register(app, eagle):
                 attempts = [a for a in record(assignment, user['email']).get('attempts', []) if a.get('status') in {'submitted', 'closed'} and review_released(assignment, a)]
                 reference = request.args.get('attemptId')
                 dedicated = assignment.get('assignmentType') == 'exam'
-                attempt = next((a for a in attempts if a['id'] == reference), None) if reference else max(reversed(attempts), key=exam_builder.percent if dedicated else lambda a: a.get('score', 0), default=None)
+                attempt = next((a for a in attempts if a['id'] == reference), None) if reference else max(reversed(attempts), key=(lambda a: exam_builder.percent(a, assignment)) if dedicated else lambda a: a.get('score', 0), default=None)
                 if not attempt:
                     return jsonify(ok=False, error='Your teacher has not released these results'), 403
                 quiz = projected_quiz(attempt, keys=True)
@@ -766,9 +767,9 @@ def register(app, eagle):
                     q['variantHash'] = exam_system.variant(q) if solutions else ''
                     if q['id'] in attempt.get('voidedQuestions', []):q.update(points=0,voided=True)
                 return jsonify(ok=True, quiz=quiz, name=attempt.get('name', assignment.get('name')), task=attempt.get('task', assignment.get('task')), scoreVisible=score_visible, readOnly=True, examMode=False,
-                               examReview=True, solutionsReleased=solutions, percent=exam_builder.percent(attempt) if dedicated and score_visible else None, letterGrade=exam_builder.letter(exam_builder.percent(attempt)) if dedicated and score_visible else None,
-                               savedResponses=responses, score=(exam_builder.percent(attempt) if dedicated else attempt.get('score')) if score_visible else None, totalPoints=100 if dedicated else quiz.get('totalPoints', 0), attemptId=attempt['id'],
-                               attempts=[{'id': a['id'], 'score': (exam_builder.percent(a) if dedicated else a.get('score')) if (exam_system.settings(assignment)['scorePolicy']=='automatic' or a.get('scoresReleasedAt')) else None, 'submittedAt': a.get('submittedAt') or a.get('endedAt')} for a in attempts])
+                               examReview=True, solutionsReleased=solutions, percent=exam_builder.percent(attempt, assignment) if dedicated and score_visible else None, letterGrade=exam_builder.letter(exam_builder.percent(attempt, assignment)) if dedicated and score_visible else None,
+                               savedResponses=responses, score=(exam_builder.percent(attempt, assignment) if dedicated else attempt.get('score')) if score_visible else None, totalPoints=100 if dedicated else quiz.get('totalPoints', 0), attemptId=attempt['id'],
+                               attempts=[{'id': a['id'], 'score': (exam_builder.percent(a, assignment) if dedicated else a.get('score')) if (exam_system.settings(assignment)['scorePolicy']=='automatic' or a.get('scoresReleasedAt')) else None, 'submittedAt': a.get('submittedAt') or a.get('endedAt')} for a in attempts])
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
         except (OSError, ValueError):
@@ -883,7 +884,7 @@ def register(app, eagle):
                 analytics = report_data(assignment, cls, students)
                 analytics.pop('rows', None)
                 actor = eagle._assignment_actor(request)
-                return jsonify(ok=True, owner=eagle._assignment_access(actor, assignment, owner_only=True), scorePolicy=exam_system.settings(assignment)['scorePolicy'], attemptPolicy=exam_system.settings(assignment)['attemptPolicy'], open=bool(assignment.get('examOpen')), attemptLimit=assignment.get('examAttemptLimit', 1), questionCount=sum(q.get('type') not in DISPLAY_TYPES for q in (assignment.get('quiz') or {}).get('questions', [])), students=students, analytics=analytics)
+                return jsonify(ok=True, owner=eagle._assignment_access(actor, assignment, owner_only=True), scorePolicy=exam_system.settings(assignment)['scorePolicy'], attemptPolicy=exam_system.settings(assignment)['attemptPolicy'], curve=assignment.get('examCurve',{'strategy':'none'}),curveRevision=assignment.get('curveRevision',0), open=bool(assignment.get('examOpen')), attemptLimit=assignment.get('examAttemptLimit', 1), questionCount=sum(q.get('type') not in DISPLAY_TYPES for q in (assignment.get('quiz') or {}).get('questions', [])), students=students, analytics=analytics)
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
         except ValueError as exc:

@@ -150,3 +150,5 @@ body.light-mode .lab-exam-dashboard { color-scheme:light; }
 .exam-policy-dialog pre,.exam-monitor-tools pre { max-width:100%; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
 .exam-policy-dialog button { margin:6px; min-height:44px; }
 .lab-exam-dashboard.is-presenting .exam-monitor-tools { display:none; }
+
+.exam-monitor-student-card.is-scored{border:2px solid #2baf72;box-shadow:0 0 0 1px #2baf7225}.exam-monitor-badge.is-scored{background:#24a96d20;border:1px solid #2baf72;color:#75e5ac}body.light-mode .exam-monitor-badge.is-scored{color:#14633f}.exam-monitor-card-status{flex-wrap:wrap}
