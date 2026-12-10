@@ -40,15 +40,15 @@
     backgrounds.forEach(({el})=>{el.inert=true;el.classList.add('exam-monitor-background');});
     document.body.classList.add('exam-monitor-mode');
     let closed=false, timer, loading=false, mutation=false, data=null, selected=null, reviewMount=null, selectionTicket=0, gradeChain=Promise.resolve(), pendingGrades=0, requestVersion=0, presentationSeed='', manualOnly=true, chartSignature='', presentationNameSearch='', analyticsKey='', analyticsTimer, filteredAnalytics=null;
-    let releaseDialog=null,attemptLimitDirty=false;
+    let releaseDialog=null,attemptLimitDirty=false,view='students',extras=null;
     const attemptSelection=new Map();
     const isCurrent = () => !closed && root.isConnected && auth()===original;
     const $ = selector => root.querySelector(selector);
     const message = (text,error=false) => { if(!isCurrent())return; $('[data-status]').textContent=text; $('[data-status]').classList.toggle('is-error',error); };
     function close(force=false,restore=true) {
-      if(!force&&pendingGrades){message('Wait for scores to finish saving before closing.');return false;}
+      if(!force&&(pendingGrades||selected?.unsaved.size)){message('Wait for scores to finish saving before closing.');return false;}
       if(closed)return;
-      releaseDialog?.close('cancel');closed=true;clearTimeout(timer);clearTimeout(analyticsTimer);abort.abort();reviewMount?.();root.remove();
+      releaseDialog?.close('cancel');closed=true;clearTimeout(timer);clearTimeout(analyticsTimer);extras?.dispose();document.removeEventListener('visibilitychange',visibilityChanged);abort.abort();reviewMount?.();root.remove();
       backgrounds.forEach(({el,inert})=>{if(el.isConnected){el.inert=inert;el.classList.remove('exam-monitor-background');}});
       if(shell)shell.inert=shellWasInert&&backgrounds.some(({el})=>el.isConnected&&el.matches('.lab-report-overlay'));
       navigation.forEach(({button,value})=>{if(value==null)button.removeAttribute('aria-current');else button.setAttribute('aria-current',value);});
@@ -75,8 +75,8 @@
     function accountChanged(){if(!isCurrent())close(true);}
     window.addEventListener('eagle-context-updated',accountChanged);
     current={root,close};
-    async function api(path, body) {
-      const response=await fetch(path,{method:body?'POST':'GET',cache:'no-store',headers:{...JSON.parse(original),'Content-Type':'application/json'},signal:AbortSignal.any([abort.signal,AbortSignal.timeout(15000)]),...(body?{body:JSON.stringify(body)}:{})});
+    async function api(path, body, timeout=15000) {
+      const response=await fetch(path,{method:body?'POST':'GET',cache:'no-store',headers:{...JSON.parse(original),'Content-Type':'application/json'},signal:AbortSignal.any([abort.signal,AbortSignal.timeout(timeout)]),...(body?{body:JSON.stringify(body)}:{})});
       const result=await response.json().catch(()=>({}));
       if(!isCurrent())throw Error('Account changed');
       if(!response.ok||!result.ok)throw Error(result.error||`Exam request failed (${response.status})`);
@@ -84,11 +84,13 @@
     }
     const endpoint=`/api/lab-exams/${encodeURIComponent(assignment.id)}`;
     const summaryEndpoint=()=>endpoint+'/teacher?summary=1';
+    const nameSort=(a,b)=>(a.last_name||'').localeCompare(b.last_name||'')||(a.first_name||a.name).localeCompare(b.first_name||b.name)||a.email.localeCompare(b.email);
     const orderedStudents=()=>presentationSeed?[...data.students].sort((a,b)=>window.LabExamChart.rank(presentationSeed,a.email)-window.LabExamChart.rank(presentationSeed,b.email)||(a.email<b.email?-1:a.email>b.email?1:0)):data.students;
     const labelFor=student=>presentationSeed?'Student '+String(orderedStudents().findIndex(s=>s.email===student.email)+1).padStart(2,'0'):student.name;
     const keyFor=student=>'participant-'+(orderedStudents().findIndex(s=>s.email===student.email)+1);
 
-    function show(view) {
+    function show(nextView) {
+      view=nextView;if(view==='insights')refreshAnalytics();
       $('[data-group-toolbar]').hidden=view==='review';$('[data-students]').hidden=view!=='students'; $('[data-review-panel]').hidden=view!=='review';$('[data-insights]').hidden=view!=='insights';
       root.querySelectorAll('[data-view]').forEach(button=>{button.classList.toggle('is-selected',button.dataset.view===view);button.setAttribute('aria-current',button.dataset.view===view?'page':'false');});
     }
@@ -96,6 +98,7 @@
       const attempts=student.attempts||[],reference=attemptSelection.get(student.email);
       if(reference&&attempts.some(a=>a.id===reference))return attempts.find(a=>a.id===reference);
       const candidates=attempts.filter(a=>['submitted','closed'].includes(a.status)&&!a.gradingPending&&a.score!=null&&a.totalPoints>0&&a.score>=0&&a.score<=a.totalPoints);
+      if(data.attemptPolicy==='latest')return candidates.at(-1)||latest(student);
       return candidates.reduce((best,a)=>!best||a.score/a.totalPoints>=best.score/best.totalPoints?a:best,null)||latest(student);
     }
     function filteredStudents(){
@@ -108,9 +111,12 @@
         scopeLabel:(presentationSeed?'Presentation group':'Student group')+' / '+(filter==='all'?'All statuses':statusLabel[filter])+(search?' / '+search:'')};
     }
     function refreshAnalytics(){
-      const options=reportOptions(),key=JSON.stringify([options,data.students]);
-      if(key===analyticsKey)return;
-      analyticsKey=key;filteredAnalytics=null;clearTimeout(analyticsTimer);renderInsights();
+      if(document.hidden)return;
+      const options=reportOptions(),key=JSON.stringify([options,data.attemptPolicy,data.students.map(s=>[s.email,s.attempts.map(a=>[a.id,a.status,a.score,a.gradingRevision,a.gradingPending,a.totalPoints,a.gradingExcluded])])]);
+      if(key===analyticsKey&&(filteredAnalytics||view!=='insights'))return;
+      analyticsKey=key;filteredAnalytics=null;clearTimeout(analyticsTimer);
+      if(options.studentEmails.length===data.students.length&&!options.includeHistory&&!presentationSeed&&!Object.keys(options.attemptSelection).length&&data.analytics){filteredAnalytics=data.analytics;renderInsights();return;}
+      if(view!=='insights')return;renderInsights();
       analyticsTimer=setTimeout(async()=>{
         try{const result=await api(endpoint+'/analytics',options);if(!isCurrent()||key!==analyticsKey)return;filteredAnalytics=result.analytics;renderInsights();}
         catch(e){if(isCurrent()&&key===analyticsKey){$('[data-cohort-note]').textContent=e.message;$('[data-score-plot]').textContent='Statistics unavailable. Refresh to retry.';analyticsKey='';}}
@@ -134,7 +140,7 @@
       $('[data-distribution]').setAttribute('aria-label',keys.map(k=>`${count(k)} ${statusLabel[k].toLowerCase()}`).join(', '));
       const visible=filteredStudents();
       const priority=s=>s.makeupRequest?.status==='pending'?-1:status(s)==='paused'&&!latest(s)?.resumeAllowed?0:status(s)==='active'?1:2;
-      visible.sort((a,b)=>presentationSeed?orderedStudents().indexOf(a)-orderedStudents().indexOf(b):($('[data-sort]').value==='attention'?priority(a)-priority(b):0)||a.name.localeCompare(b.name));
+      visible.sort((a,b)=>presentationSeed?orderedStudents().indexOf(a)-orderedStudents().indexOf(b):($('[data-sort]').value==='attention'?priority(a)-priority(b):0)||nameSort(a,b));
       $('[data-roster]').innerHTML=visible.map(s=>{
         const a=latest(s),chosen=chosenAttempt(s),attempts=s.attempts||[],name=labelFor(s);
         const attemptOptions='<option value="highest">Highest score</option>'+attempts.map((item,i)=>`<option value="${esc(item.id)}" ${attemptSelection.get(s.email)===item.id?'selected':''}>Attempt ${i+1} / ${item.gradingPending?'Needs grading':item.score!=null?window.LabExamChart.percent(item.totalPoints>0?item.score/item.totalPoints*100:null):statusLabel[item.status]}</option>`).join('');
@@ -143,9 +149,9 @@
         const access=s.access==='unlocked'?'Individually unlocked':s.access==='locked'?'Individually locked':'Class access';
         const resume=a?.status==='paused'&&!a.resumeAllowed&&s.enrolled;
         const menu=presentationSeed?'':`<details class="exam-monitor-actions"><summary aria-label="Access controls for ${esc(name)}">⋯</summary><div><small>${esc(s.email)}<br>${esc(access)}${!s.enrolled?' · Previous class member':''}</small>${[['unlock','Unlock access',!s.enrolled],['lock','Lock access',false],['retest','Grant retest',!s.enrolled||['active','paused'].includes(status(s))],['unsubmit','Unsubmit · return for changes',!s.enrolled||!['submitted','closed'].includes(status(s))],['close_student','End current attempt',!['active','paused'].includes(status(s))]].map(([action,label,disabled])=>`<button type="button" data-student-action="${action}" ${disabled?'disabled':''}>${label}</button>`).join('')}</div></details>`;
-        return `<article role="listitem" class="exam-monitor-student-card is-${status(s)}" ${presentationSeed?`data-student-key="${keyFor(s)}"`:`data-email="${esc(s.email)}"`}><header><span class="exam-monitor-avatar" aria-hidden="true">${esc(initials)}</span><strong title="${esc(name)}${presentationSeed?'':' · '+esc(s.email)}">${esc(name)}</strong>${menu}</header><div class="exam-monitor-card-status"><span class="exam-monitor-badge is-${status(s)}" title="Latest attempt status">${a?.resumeAllowed?'Resume approved':statusLabel[status(s)]}</span><span>${a?duration(a.durationSeconds):'—'}</span></div><div class="exam-monitor-question-progress" role="progressbar" aria-label="Answers complete" aria-valuenow="${a?.answeredCount||0}" aria-valuemin="0" aria-valuemax="${a?.questionCount||data.questionCount||0}"><span style="width:${percent}%"></span></div><div class="exam-monitor-card-stats"><span>${a?.answeredCount||0}/${a?.questionCount||data.questionCount||0} answered</span><span>${attempts.length} attempts</span></div><label class="exam-card-attempt"><span class="sr-only">Score attempt for ${esc(name)}</span><select data-card-attempt ${!attempts.length?'disabled':''}>${attemptOptions}</select><strong title="Selected attempt score">${chosen?.gradingPending?'Needs grading':window.LabExamChart.percent(chosen?.score!=null&&chosen.totalPoints>0?chosen.score/chosen.totalPoints*100:null)}</strong></label><footer><button type="button" class="exam-pause-count" data-pause-log aria-label="${count} pauses - open pause history">Pauses: ${count}</button>${!presentationSeed?`<button type="button" class="exam-monitor-button" data-student-review ${!attempts.length?'disabled':''}>Review</button>`:''}${resume&&!presentationSeed?'<button type="button" class="exam-monitor-button is-warning exam-resume-inline" data-student-action="resume">Resume</button>':''}</footer>${s.makeupRequest?.status==='pending'&&!presentationSeed?`<div class="exam-makeup-request"><strong>Makeup / retest requested</strong><p>Approve when the student is signed in and ready.</p><button type="button" class="exam-monitor-button" data-student-action="approve_makeup">Approve</button><button type="button" class="exam-monitor-button" data-student-action="deny_makeup">Decline</button></div>`:''}${a?.reason?`<small class="exam-monitor-pause-reason" title="${esc(a.reason)}">${esc(a.reason)}</small>`:''}</article>`;
+        return `<article role="listitem" class="exam-monitor-student-card is-${status(s)}" ${presentationSeed?`data-student-key="${keyFor(s)}"`:`data-email="${esc(s.email)}"`}><header><span class="exam-monitor-avatar" aria-hidden="true">${esc(initials)}</span><strong title="${esc(name)}${presentationSeed?'':' · '+esc(s.email)}">${esc(name)}</strong>${menu}</header><div class="exam-monitor-card-status"><span class="exam-monitor-badge is-${status(s)}" title="Latest attempt status">${a?.resumeAllowed?'Resume approved':statusLabel[status(s)]}</span><span>${a?duration(a.durationSeconds):'—'}</span></div><div class="exam-monitor-question-progress" role="progressbar" aria-label="Answers complete" aria-valuenow="${a?.answeredCount||0}" aria-valuemin="0" aria-valuemax="${a?.questionCount||data.questionCount||0}"><span style="width:${percent}%"></span></div><div class="exam-monitor-card-stats"><span>${a?.answeredCount||0}/${a?.questionCount||data.questionCount||0} answered</span><span>${attempts.length} used · ${Math.max(0,(s.attemptLimit||data.attemptLimit||1)-attempts.length)} remaining</span></div><label class="exam-card-attempt"><span class="sr-only">Score attempt for ${esc(name)}</span><select data-card-attempt ${!attempts.length?'disabled':''}>${attemptOptions}</select><strong title="Selected attempt score">${chosen?.gradingPending?'Needs grading':window.LabExamChart.percent(chosen?.score!=null&&chosen.totalPoints>0?chosen.score/chosen.totalPoints*100:null)}</strong></label><footer><button type="button" class="exam-pause-count" data-pause-log aria-label="${count} pauses - open pause history">Pauses: ${count}</button>${!presentationSeed?`<button type="button" class="exam-monitor-button" data-student-review ${!attempts.length?'disabled':''}>Review</button>`:''}${resume&&!presentationSeed?'<button type="button" class="exam-monitor-button is-warning exam-resume-inline" data-student-action="resume">Resume</button>':''}</footer>${s.makeupRequest?.status==='pending'&&!presentationSeed?`<div class="exam-makeup-request"><strong>Makeup / retest requested</strong><p>Approve when the student is signed in and ready.</p><button type="button" class="exam-monitor-button" data-student-action="approve_makeup">Approve</button><button type="button" class="exam-monitor-button" data-student-action="deny_makeup">Decline</button></div>`:''}${a?.reason?`<small class="exam-monitor-pause-reason" title="${esc(a.reason)}">${esc(a.reason)}</small>`:''}</article>`;
       }).join('');
-      refreshAnalytics();syncGradingNavigation();
+      refreshAnalytics();syncGradingNavigation();extras?.update();
       if(focusedStudent&&focusControl)[...$('[data-roster]').children].find(el=>el.dataset.email===focusedStudent)?.querySelector(focusControl)?.focus({preventScroll:true});
       $('[data-empty]').hidden=visible.length>0;
       $('[data-updated]').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -159,9 +165,9 @@
       $('[data-cohort-note]').textContent=analytics.scopeLabel+'. '+analytics.cohortNote+' '+stats.pendingCount+' students have an attempt awaiting manual grading.';
       const report=analytics;
       const signature=JSON.stringify([presentationSeed,report.statistics,report.cohort]);
-      if(signature!==chartSignature){chartSignature=signature;$('[data-score-plot]').innerHTML=window.LabExamChart.svg(report);window.LabExamChart.bind($('[data-score-plot]'));}
+      if(view==='insights'&&signature!==chartSignature){chartSignature=signature;$('[data-score-plot]').innerHTML=window.LabExamChart.svg(report);window.LabExamChart.bind($('[data-score-plot]'));}
     }
-    function gradingStudents(){return(data?filteredStudents():[]).filter(s=>s.enrolled&&s.attempts?.some(a=>['submitted','closed'].includes(a.status))).sort((a,b)=>a.name.localeCompare(b.name));}
+    function gradingStudents(){return(data?filteredStudents():[]).filter(s=>s.enrolled&&s.attempts?.some(a=>['submitted','closed'].includes(a.status))).sort(nameSort);}
     function syncGradingNavigation(){
       const students=gradingStudents(),index=students.findIndex(s=>s.email===selected?.email);
       $('[data-grade-prev]').disabled=presentationSeed||index<=0;
@@ -178,7 +184,7 @@
       const manual=new Set(selected?.attempt.quiz.questions.filter(q=>manualTypes.has(q.type)).map(q=>q.id)||[]);
       $('[data-review-content]').querySelectorAll('.lab-report-question').forEach(section=>section.hidden=manualOnly&&!manual.has(section.dataset.reportSection));
       let empty=$('[data-manual-empty]');if(!empty){empty=document.createElement('p');empty.dataset.manualEmpty='';empty.className='exam-monitor-notice';$('[data-review-content]').append(empty);}
-      empty.textContent='This attempt has no manually graded questions.';empty.hidden=!manualOnly||manual.size>0;
+      empty.textContent='This attempt has no manually graded questions.';empty.hidden=!manualOnly||manual.size>0;extras?.filter();
     }
     function togglePresentation(){
       if(!data||pendingGrades){message('Wait for scores to finish saving before presenting.');return;}
@@ -212,7 +218,7 @@
         const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='exam-'+assignment.id.slice(0,12)+(seed?'-anonymous':'')+'.'+format;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);message((seed?'Anonymous ':'')+format.toUpperCase()+' report downloaded.');
       }catch(e){if(isCurrent())message(e.message,true);}finally{if(button.isConnected)button.disabled=false;}
     }
-    function schedule(){clearTimeout(timer);if(isCurrent())timer=setTimeout(()=>load(),7000);}
+    function schedule(){clearTimeout(timer);if(isCurrent()&&!document.hidden)timer=setTimeout(()=>load(),7000);}
     async function load() {
       if(loading||mutation||!isCurrent())return;
       loading=true;const version=++requestVersion;
@@ -225,10 +231,13 @@
       }catch(e){if(isCurrent())message(e.message,true);}
       finally{loading=false;schedule();}
     }
+    function visibilityChanged(){clearTimeout(timer);clearTimeout(analyticsTimer);if(!document.hidden&&isCurrent())load();}
+    document.addEventListener('visibilitychange',visibilityChanged);
     function chooseReviewRelease(){
       if(releaseDialog)return Promise.resolve(null);
       const dialog=document.createElement('dialog');releaseDialog=dialog;dialog.className='exam-review-release-dialog';dialog.setAttribute('aria-label','Release exam for review');
       dialog.innerHTML='<form method="dialog"><h2>Release exam for review</h2><p>Choose what students can see alongside their original responses.</p><button class="exam-monitor-button" value="questions">Release questions and responses</button><button class="exam-monitor-button is-primary" value="solutions">Release questions, responses, and solutions</button><button class="exam-monitor-button" value="cancel">Cancel</button></form>';
+      if(data.students.some(s=>s.enrolled&&((s.attempts?.length||0)<(s.attemptLimit||data.attemptLimit||1)||['active','paused'].includes(status(s))))){const warning=document.createElement('p');warning.className='exam-monitor-notice';warning.textContent='Some students have remaining or ongoing attempts. Releasing solutions exposes answer keys they could use on a retake. Hide review before a retest when appropriate.';dialog.querySelector('p').after(warning);}
       dialog.addEventListener('keydown',event=>event.stopPropagation());root.append(dialog);return new Promise(resolve=>{dialog.addEventListener('close',()=>{const choice=dialog.returnValue;dialog.remove();releaseDialog=null;resolve(choice==='solutions'?true:choice==='questions'?false:null);},{once:true});dialog.showModal();});
     }
     $('[data-class-attempts]').oninput=()=>{attemptLimitDirty=true;};
@@ -246,7 +255,7 @@
       finally{mutation=false;if(isCurrent()){render();syncReleaseButton();}schedule();}
     }
     async function review(email,attemptId) {
-      if(pendingGrades){message('Wait for scores to finish saving before switching attempts.');return;}
+      if(pendingGrades||selected?.unsaved.size){message('Save or correct scores and feedback before switching attempts.');return;}
       const student=data.students.find(s=>s.email===email);if(!student)return;
       const ticket=++selectionTicket;message('Loading attempt…');
       try {
@@ -258,7 +267,7 @@
           <details class="exam-monitor-events"><summary>Activity and pause history (${a.events?.length||0})</summary><ol>${(a.events||[]).map(e=>`<li><time>${esc(new Date(e.at*1000).toLocaleString())}</time><span>${esc(e.reason)}</span></li>`).join('')||'<li>No pauses recorded.</li>'}</ol></details>${complete?'':'<p class="exam-monitor-notice">This is saved work from an ongoing attempt. End or submit the attempt before grading.</p>'}<div class="lab-report-document exam-monitor-responses">${window.LabReportContent.sections(a.quiz.questions,{answers:Object.fromEntries((a.responses||[]).map(r=>[r.questionId,r.answer])),readOnly:true,showSolutions:true,scores:complete?responses:null,previewId:'exam-review'})}</div>`;
         reviewMount=window.LabReportContent.mount(box,{assignmentId:assignment.id,classId:assignment.targetClassId,studentEmail:email});
         box.querySelector('[data-attempt-select]').onchange=event=>review(email,event.target.value);
-        box.querySelectorAll('.quiz-manual-score').forEach(input=>input.onchange=()=>saveScore(input,selected));
+        box.querySelectorAll('.quiz-manual-score').forEach(input=>input.onchange=()=>saveScore(input,selected));extras?.enrichReview();
         $('[data-view=review]').disabled=false;show('review');syncReleaseButton();applyManualFilter();syncGradingNavigation();message('');
         box.querySelector('h2').tabIndex=-1;box.querySelector('h2').focus({preventScroll:true});
       }catch(e){message(e.message,true);}
@@ -269,16 +278,16 @@
       button.disabled=!!a.gradingPending||pendingGrades>0||mutation;const test=$('[data-release-test-attempt]');if(test){test.textContent=a.testReleasedAt?'Hide this test review':'Release this test for review';test.disabled=button.disabled;}
     }
     function saveScore(input, selection) {
-      const value=input.value, questionId=input.dataset.questionId;selection.unsaved.add(questionId);
+      const value=input.value, questionId=input.dataset.questionId,fields=extras?.gradeFields(input)||{};selection.unsaved.add(questionId);
       if(value===''){message('Enter a score from zero to the question maximum.',true);return;}
       input.disabled=true;pendingGrades++;syncReleaseButton();
       gradeChain=gradeChain.then(async()=>{
         if(!isCurrent()||selected!==selection)return;
-        const a=selection.attempt, saved=await api(endpoint+'/grade',{email:selection.email,attemptId:a.id,questionId,score:Number(value),revision:a.gradingRevision||0});
+        const a=selection.attempt, saved=await api(endpoint+'/grade',{email:selection.email,attemptId:a.id,questionId,score:Number(value),...fields,revision:a.gradingRevision||0});
         a.gradingRevision=saved.revision;delete a.scoresReleasedAt;delete a.testReleasedAt;selection.unsaved.delete(questionId);
-        const response=a.responses.find(r=>r.questionId===questionId);response.manualScore=Number(value);response.pointsEarned=Number(value);
+        const response=a.responses.find(r=>r.questionId===questionId);response.manualScore=Number(value);response.pointsEarned=Number(value);Object.assign(response,{teacherComment:fields.comment,rubricScores:fields.rubricScores});
         a.score=a.responses.reduce((sum,r)=>sum+(r.pointsEarned||0),0);
-        a.gradingPending=a.quiz.questions.some(q=>['written','written_code','coding_response','image_upload','diagram_response'].includes(q.type)&&!a.responses.some(r=>r.questionId===q.id&&r.manualScore!=null));
+        a.gradingPending=a.quiz.questions.some(q=>['written','written_code','coding_response','image_upload','diagram_response'].includes(q.type)&&!q.voided&&!a.responses.some(r=>r.questionId===q.id&&r.manualScore!=null));
         const metadata=data.students.find(s=>s.email===selection.email)?.attempts.find(item=>item.id===a.id);if(metadata)Object.assign(metadata,{score:a.score,gradingPending:a.gradingPending,gradingRevision:a.gradingRevision,scoresReleasedAt:null,testReleasedAt:null});refreshAnalytics();
         $('[data-attempt-total]').textContent=a.score+' points'+(a.gradingPending?' · Needs manual grading':'');
         const label=input.closest('.lab-report-score')?.querySelector('.quiz-score-save-status');if(label)label.textContent='Saved';
@@ -315,6 +324,8 @@
     root.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();close();}
     });
+    extras=window.ExamMonitorTools?.mount(root,{api,endpoint,reload:load,message,selection:()=>selected,review,filterReview:applyManualFilter,gradeChanged:syncReleaseButton,data:()=>data,pending:()=>pendingGrades>0});
+    const actions=$('.exam-monitor-session-actions');for(const [title,selectors] of [['Class access','[data-exam-action=open],[data-exam-action=close],[data-preview-exam]'],['Results & review release','[data-exam-action=release_scores],[data-exam-action=release_test],[data-exam-action=hide_test]']]){const group=document.createElement('details');group.className='exam-control-group';group.open=title==='Class access';const heading=document.createElement('summary');heading.textContent=title;group.append(heading);actions.querySelectorAll(selectors).forEach(el=>group.append(el));actions.append(group);}
     $('[data-close]').focus();await load();
     return current;
   }

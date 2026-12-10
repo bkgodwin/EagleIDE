@@ -1,0 +1,216 @@
+{
+  "description": "Pinned critical browser dependencies. Exact upstream bytes verified against existing SHA-384 integrity attributes. Retain licenses when updating.",
+  "files": [
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css",
+      "path": "static/vendor/codemirror/5.65.16/codemirror.min.css",
+      "integrity": "sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT",
+      "bytes": 6037,
+      "sha256": "11077112ab6955d29fe41085c62365c7d4a2f00a570c7475e2aec2a8cbc85fc4"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/monokai.min.css",
+      "path": "static/vendor/codemirror/5.65.16/theme/monokai.min.css",
+      "integrity": "sha384-05WuhgjXiqmZzcQ3vQRQ39HN356Yqb+SnhvELzFtpwS5b2IlqE8QsOO5LCSJ2znj",
+      "bytes": 1902,
+      "sha256": "8e384a464c2adf6e08c4bd37a561f632d018dec2691d35e9179e5a16b27c6d30"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.css",
+      "path": "static/vendor/codemirror/5.65.16/addon/fold/foldgutter.min.css",
+      "integrity": "sha384-lENpJzDaUuHSHqXgx1AS0L3FWb6wmvqGlEMJQ7c/13RO5V/IB/rSu3R/o9Cdh+js",
+      "bytes": 375,
+      "sha256": "0f11f7df8219659bbc9c189b124a6c0c26f99e1a8194d5de58266c5b8b0dd2da"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js",
+      "path": "static/vendor/codemirror/5.65.16/codemirror.min.js",
+      "integrity": "sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR",
+      "bytes": 170535,
+      "sha256": "f102bb61fb2ac45c3a611847edd9948faad0ab22a83a2dfa9974be5031079b15"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js",
+      "path": "static/vendor/codemirror/5.65.16/mode/python/python.min.js",
+      "integrity": "sha384-Xy+2exU6lBoT4OpUOtnQb+cUpn+nlJQEHvRobWVtwz6wIsw4oNoO7xyd/l8rYgMy",
+      "bytes": 6500,
+      "sha256": "6d19a4ba8b05a354935ceebf490582faffa047c86c4715a2b504b14319eb6399"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js",
+      "path": "static/vendor/codemirror/5.65.16/mode/javascript/javascript.min.js",
+      "integrity": "sha384-g0o+WW9mdIxA7LaaCKTkRm0M5TVT+Bb4s9eocxPsI2G0Xm0POG9iD6G6qP1IIsfS",
+      "bytes": 17315,
+      "sha256": "99b46f351b4b1ce8a14cdf04fe4235ecb429b5b7b986867034a7dc195a710a58"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js",
+      "path": "static/vendor/codemirror/5.65.16/mode/css/css.min.js",
+      "integrity": "sha384-fpeIC2FZuPmw7mIsTvgB5BNc8QVxQC/nWg2W+CgPYOAiBiYVuHe2E8HiTWHBMIJQ",
+      "bytes": 27098,
+      "sha256": "ee0ce00f346a6d7e345a74ab32f2cc600e8b7df878b28715d7d52192fa274eee"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js",
+      "path": "static/vendor/codemirror/5.65.16/mode/xml/xml.min.js",
+      "integrity": "sha384-xPpkMo5nDgD98fIcuRVYhxkZV6/9Y4L8s3p0J5c4MxgJkyKJ8BJr+xfRkq7kn6Tw",
+      "bytes": 5981,
+      "sha256": "1403f6fc04264c38e933891710636ed07761898aa764de95a39a832d433cbe66"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/markdown/markdown.min.js",
+      "path": "static/vendor/codemirror/5.65.16/mode/markdown/markdown.min.js",
+      "integrity": "sha384-nPWqI+4+e+SwcpI6LVYBpaQd+zIZIQgC6lN7Gep8MJQr5DdmMGtWV8qJQgcyODcF",
+      "bytes": 14631,
+      "sha256": "6d31310a4719d151d198b604864fa7cb7dcaa5013888863585e06d7c7085f3d8"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js",
+      "path": "static/vendor/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js",
+      "integrity": "sha384-xYIbc5F55vPi7pb/lUnFj3wu24HlpAMZdtBHkNrb2YhPzJV3pX7+eqXT2PXSNMrw",
+      "bytes": 2870,
+      "sha256": "506e12c1fc68437c2f5d45b2d7c8cd341f231ad94c5126667c0272bfe6359e6a"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js",
+      "path": "static/vendor/codemirror/5.65.16/addon/edit/closebrackets.min.js",
+      "integrity": "sha384-69mJoUoPPF/C7qPs6lLjvXvrt6w225+rmxWqGO3a1glVjITdnnwPQOtG9FRTd2Ni",
+      "bytes": 3523,
+      "sha256": "df4a87dd3b175b509468755b74d06f0e82ff56f213f341f776c26ff0f0d27b37"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js",
+      "path": "static/vendor/codemirror/5.65.16/addon/edit/matchbrackets.min.js",
+      "integrity": "sha384-LjCI3E8qhhxXZvu7+FCvqx9eZYSowFvuJ7z54KsgI/BDPGKEuysqCg/vYiKHvC4Y",
+      "bytes": 3096,
+      "sha256": "f359c5f395a2a08191557d40b61ef8c3893803da9019171cc44b8d9c8c7d4a3a"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js",
+      "path": "static/vendor/codemirror/5.65.16/addon/comment/comment.min.js",
+      "integrity": "sha384-B6Af6BES5glvxvAPc9Vrl9t1lHx1k3iL8AcT1XmsmlEVZudSW8E+8CA1TxVbdQbj",
+      "bytes": 4046,
+      "sha256": "5759e7847cc0dca506089c4df923c06a0cdac49670f0a1dcc83905d097751394"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldcode.min.js",
+      "path": "static/vendor/codemirror/5.65.16/addon/fold/foldcode.min.js",
+      "integrity": "sha384-W02BpSarmulrXSlX8vGo+pIMmj77J5/466I8FNZUadgZnzCRDW0voXoe9lVELNx6",
+      "bytes": 2545,
+      "sha256": "6b016fd8f021c53ad996967fdc43560e0595f5a4ecb6aef7f8d1096b38a10a94"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.js",
+      "path": "static/vendor/codemirror/5.65.16/addon/fold/foldgutter.min.js",
+      "integrity": "sha384-Ac/3zEI5dlnDOqcbGRHTFqD6PaE02DrexbwN3Gkp05zzHS/Lml381fYFxc/Ltg8T",
+      "bytes": 2770,
+      "sha256": "cf0d470856d6213e2afa1433d706f0d4efddeb5e9f60aebadae4e38a8aa0d1ce"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/indent-fold.min.js",
+      "path": "static/vendor/codemirror/5.65.16/addon/fold/indent-fold.min.js",
+      "integrity": "sha384-vTym2xwDbWIw505FzcJD3iIDNFlAKnjLLnRiA70oHaZzR5fCJU+tV9WhIcr4Frw8",
+      "bytes": 645,
+      "sha256": "419cc0c23be09b75d66e05ea156beb4f08826b59320338f2464f9895f713c3cc"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/brace-fold.min.js",
+      "path": "static/vendor/codemirror/5.65.16/addon/fold/brace-fold.min.js",
+      "integrity": "sha384-zzWC7M208QkDtoZg1qnzYyhUoRgjEG1H/k7m0G5OZM5BT/NYyLFGO9EAfSEhMHPt",
+      "bytes": 2186,
+      "sha256": "581fe3995089d30e814bea1e17b5ab964beab3ab61859957601a2d7dc45abe60"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/xml-fold.min.js",
+      "path": "static/vendor/codemirror/5.65.16/addon/fold/xml-fold.min.js",
+      "integrity": "sha384-FDPLsaFqXfkxjWzH/BM7rcWncOP/e8SstCBVPvUBOQ3r41B5azhoRG70ck/8pku7",
+      "bytes": 3388,
+      "sha256": "0d3244f38c3df2f475b96f32e5f625468866f948adfc9f9efb4e9e3b4d669ba6"
+    },
+    {
+      "source": "https://cdn.socket.io/4.7.5/socket.io.min.js",
+      "path": "static/vendor/socket.io/4.7.5/socket.io.min.js",
+      "integrity": "sha384-2huaZvOR9iDzHqslqwpR87isEmrfxqyWOF7hr7BY6KG0+hVKLoEXMPUJw3ynWuhO",
+      "bytes": 49993,
+      "sha256": "73eba16bc895fdfa454e27ecb80def31ede8d861f99e175ff93b110eabec044f"
+    },
+    {
+      "source": "https://cdn.jsdelivr.net/npm/marked@18.0.7/lib/marked.umd.js",
+      "path": "static/vendor/marked@18.0.7/lib/marked.umd.js",
+      "integrity": "sha384-7njNzKcJUBdezPGfqUrIFizi2QkXJH0M6wF3o1h9GE/nce6X4YdecMwh31B19yTi",
+      "bytes": 42757,
+      "sha256": "7a1f8c5e7226b75ff16644bdb2c0130d2ae7371e7ea3106c2d6dac77ab0ff7b6"
+    },
+    {
+      "source": "https://cdn.jsdelivr.net/npm/dompurify@3.4.7/dist/purify.min.js",
+      "path": "static/vendor/dompurify@3.4.7/dist/purify.min.js",
+      "integrity": "sha384-C5g1ZoYBpnvKyArNZI21kaBEk3egHOYfHj/cUOHmyJ7CSDMyNMyM+STqfkBt8m2Y",
+      "bytes": 26816,
+      "sha256": "f84e522876a6cfadecb89c173356409acec39f580c69018559c9a50e96299b0c"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/monokai-sublime.min.css",
+      "path": "static/vendor/highlight.js/11.9.0/styles/monokai-sublime.min.css",
+      "integrity": "sha384-fPmRQ3GXo2iBk8Sgxizmu0IOOv+vAPjYXqCHNut2KSkSBleqjCd7FpBJwrfyCfGc",
+      "bytes": 826,
+      "sha256": "e0c1c5cd8d2f6b68c642f93d1ffa28f90723261cff61f17c59ff79c87b576ac7"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js",
+      "path": "static/vendor/highlight.js/11.9.0/highlight.min.js",
+      "integrity": "sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp",
+      "bytes": 121727,
+      "sha256": "837a6fa5b0c736b52bbde2b2b6190f305da3fc9ed41681db5321507057b5c846"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js",
+      "path": "static/vendor/highlight.js/11.9.0/languages/python.min.js",
+      "integrity": "sha384-FWJTgPmIGm1+zpNhubuHRC/ulS1UK7hAZ7qiUUmKD8yGfPcn5ZXYBd2qRgi6L8Tu",
+      "bytes": 3529,
+      "sha256": "d49d8b48c93478ccd989b41da48f5fec4b0d1ebd986b5b764d18f0508e51ff6e"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/javascript.min.js",
+      "path": "static/vendor/highlight.js/11.9.0/languages/javascript.min.js",
+      "integrity": "sha384-44q2s9jxk8W5N9gAB0yn7UYLi9E2oVw8eHyaTZLkDS3WuZM/AttkAiVj6JoZuGS4",
+      "bytes": 6542,
+      "sha256": "8f675eb100c79498bd35f422f9b5d7c36a4b89c729d7e47715506190792bf9f0"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/xml.min.js",
+      "path": "static/vendor/highlight.js/11.9.0/languages/xml.min.js",
+      "integrity": "sha384-jgkY4GMNWfQcLLIoP1vg3FWXflDrRhcSXGBW6ONIWC2SOIv5H1Pa57sXs+aomCuZ",
+      "bytes": 2024,
+      "sha256": "e6fb27c375179ecea98c78d374aaded766b431c07d5aa0657918879bb658eef3"
+    },
+    {
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/css.min.js",
+      "path": "static/vendor/highlight.js/11.9.0/languages/css.min.js",
+      "integrity": "sha384-EO/jSdjpPTVnKfaKudbmOTZBYv471ACLOeLdy0zhCEJrQAtjgUSCbn/Cc+9QWjIx",
+      "bytes": 9954,
+      "sha256": "90b54d3bef2a9cc8c02f3a8d512fd317ab61fd3c4d9e80081a94c3021d2403e7"
+    }
+  ],
+  "licenses": [
+    {
+      "name": "codemirror-5.65.16",
+      "source": "https://raw.githubusercontent.com/codemirror/codemirror5/5.65.16/LICENSE"
+    },
+    {
+      "name": "socket.io-4.7.5",
+      "source": "https://raw.githubusercontent.com/socketio/socket.io-client/4.7.5/LICENSE"
+    },
+    {
+      "name": "marked-18.0.7",
+      "source": "https://cdn.jsdelivr.net/npm/marked@18.0.7/LICENSE"
+    },
+    {
+      "name": "dompurify-3.4.7",
+      "source": "https://cdn.jsdelivr.net/npm/dompurify@3.4.7/LICENSE"
+    },
+    {
+      "name": "highlight.js-11.9.0",
+      "source": "https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/LICENSE"
+    }
+  ]
+}

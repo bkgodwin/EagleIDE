@@ -221,7 +221,8 @@ def register(app, eagle, *, base_dir: Path):
         reason = eagle.assignment_workflow.submission_error(eagle, assignment, student)
         if not lab_exams.enabled(assignment) and not reason and limit > 0 and submission.get("quizSubmissionCount", 0) >= limit:
             reason = "Maximum report submissions reached"
-        return jsonify(ok=True, quiz=quiz, examMode=lab_exams.enabled(assignment), examSupport=exam_builder.timing(eagle, assignment, email) if lab_exams.enabled(assignment) else {}, name=assignment.get("name"), task=assignment.get("task"),
+        snapshot=lab_exams.current(assignment,email) if lab_exams.enabled(assignment) else {}
+        return jsonify(ok=True, quiz=quiz, examMode=lab_exams.enabled(assignment), examSupport=exam_builder.timing(eagle, assignment, email) if lab_exams.enabled(assignment) else {}, name=snapshot.get('name',assignment.get('name')), task=snapshot.get('task',assignment.get('task')),
                        readOnly=bool(reason), readOnlyReason=reason or "", submittedAt=submission.get("submittedAt"),
                        savedResponses=[] if lab_exams.enabled(assignment) else [{key: r.get(key) for key in ("questionId", "questionType", "answer")} for r in submission.get("quizResponses", [])])
 

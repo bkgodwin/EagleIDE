@@ -6,7 +6,7 @@ import {isAbsolute,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const module=process.env.EAGLE_LAB_PLAYWRIGHT_MODULE||'playwright';
 const {chromium,webkit}=await import(isAbsolute(module)?pathToFileURL(module).href:module);
-const fixture=spawn(process.env.EAGLE_LAB_PYTHON||'python',['tests/lesson_plan_browser_fixture.py','--lab'],{cwd:new URL('..',import.meta.url),stdio:['ignore','pipe','pipe']});
+const fixture=spawn(process.env.EAGLE_LAB_PYTHON||'python',['tests/lesson_plan_browser_fixture.py','--lab','--mock-ai'],{cwd:new URL('..',import.meta.url),stdio:['ignore','pipe','pipe']});
 let logs='',browser,page;fixture.stderr.on('data',chunk=>logs=(logs+chunk).slice(-3000));
 const touch=process.env.EAGLE_LAB_TEST_ENGINE==='webkit',errors=[],th={'X-Teacher-Token':'agenda-teacher'},sh={'X-User-Token':'agenda-student'};
 try{
@@ -55,6 +55,9 @@ try{
   const gradedRoster=await api(`/api/lab-exams/${a.id}/teacher?summary=1`);let revision=gradedRoster.students.find(s=>s.email==='student@example.test').attempts.at(-1).gradingRevision||0;for(const questionId of ['code','written']){const result=await api(`/api/lab-exams/${a.id}/grade`,{email:'student@example.test',attemptId:start.attempt.id,questionId,score:1,revision});revision=result.revision;}
   await teacher.bringToFront();await monitor.locator('[data-refresh]').click();await monitor.locator('[data-email="student@example.test"] [data-student-review]').click();await monitor.locator('.exam-review-solution .hljs-number').waitFor();
   assert.match((await monitor.locator('.exam-review-solution').allTextContents()).join(' '),/Two is one plus one/);
+  const aiGraded=teacher.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/ai-grade'));await monitor.locator('[data-ai-all]').click();const aiResult=await aiGraded;assert.equal(aiResult.status(),200,await aiResult.text());await monitor.locator('[data-status]').filter({hasText:'AI scores saved'}).waitFor();
+  const manual=monitor.locator('[data-report-section=written] .quiz-manual-score');assert.equal(await manual.inputValue(),'0.5');await manual.fill('1');const manualSaved=teacher.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/grade'));await manual.press('Tab');assert.equal((await manualSaved).status(),200);
+  await monitor.locator('.exam-control-group').filter({hasText:'Results & review release'}).locator('summary').click();
   for(const include of [false,true]){
     await monitor.locator('[data-exam-action=release_test]').click();const dialog=teacher.locator('.exam-review-release-dialog');await dialog.waitFor();const released=teacher.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes(`/api/lab-exams/${a.id}/teacher`));await dialog.locator(`[value=${include?'solutions':'questions'}]`).click();const releaseResponse=await released;assert.equal(releaseResponse.request().postDataJSON().includeSolutions,include);await monitor.locator('[data-status]').filter({hasText:'available for student review'}).waitFor();
     const review=await api(`/api/lab-exams/${a.id}/review`,null,sh);assert.equal(review.solutionsReleased,include);

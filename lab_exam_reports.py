@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import exam_system
 import statistics
 import threading
 from datetime import datetime, timezone
@@ -49,12 +50,12 @@ def build(assignment, students, class_name='', seed='', options=None):
         included.append(student)
         student_rows, candidates = [], []
         for number, attempt in enumerate(attempts or [{}], 1):
-            maximum = finite(attempt.get('totalPoints', (attempt.get('quiz') or assignment.get('quiz') or {}).get('totalPoints')))
+            maximum = finite(attempt.get('effectiveTotalPoints',attempt.get('totalPoints'))) if attempt.get('effectiveTotalPoints',attempt.get('totalPoints')) is not None else finite((attempt.get('quiz') or assignment.get('quiz') or {}).get('totalPoints'))
             score = finite(attempt.get('score'), None)
             percent = score * 100 / maximum if score is not None and maximum > 0 else None
             complete = attempt.get('status') in {'submitted', 'closed'}
-            eligible = complete and not attempt.get('gradingPending') and percent is not None and 0 <= percent <= 100
-            row = {'email': '' if seed else student['email'], 'name': label,
+            eligible = complete and not attempt.get('gradingExcluded') and not attempt.get('gradingPending') and percent is not None and 0 <= percent <= 100
+            row = {'email': '' if seed else student['email'], 'name': label, 'studentId':'' if seed else student.get('student_id',''),
                    'studentKey': student['email'] if not seed else f'anonymous-{index+1}', 'attemptId': attempt.get('id', ''),
                    'attempt': number if attempts else 0, 'status': attempt.get('status', 'not_started'), 'score': score, 'maximum': maximum, 'percent': percent,
                    'gradingPending': bool(attempt.get('gradingPending')), 'released': bool(attempt.get('scoresReleasedAt')),
@@ -64,16 +65,20 @@ def build(assignment, students, class_name='', seed='', options=None):
             rows.append(row); student_rows.append(row)
             if eligible:
                 candidates.append(row)
-        reference = selected_ids.get(student['email'], 'highest')
-        if reference in {'highest', 'best'}:
+        reference = selected_ids.get(student['email'],exam_system.settings(assignment)['attemptPolicy'])
+        if reference in {'latest','average'}:
+            chosen=candidates[-1] if candidates else student_rows[-1]
+        elif reference in {'highest', 'best'}:
             chosen = max(reversed(candidates), key=lambda r: r['percent'], default=student_rows[-1])
         else:
             chosen = next((r for r in student_rows if r['attemptId'] == reference), None)
             if chosen is None:
                 raise ValueError('The selected attempt is unavailable')
+        recorded=statistics.fmean(r['percent'] for r in candidates) if reference=='average' and candidates else chosen['percent']
+        chosen['recordedPercent']=recorded
         chosen['selected'] = True
         if student.get('enrolled') and any(row is chosen for row in candidates):
-            chosen['inCohort'] = True; cohort.append(chosen)
+            chosen['inCohort'] = True; cohort.append({**chosen,'percent':recorded} if reference=='average' else chosen)
     values = [r['percent'] for r in cohort]
     mean = statistics.fmean(values) if values else None
     median = statistics.median(values) if values else None
@@ -103,7 +108,7 @@ def build(assignment, students, class_name='', seed='', options=None):
                            'filteredCount': len(included), 'totalAttempts': sum(bool(row['attempt']) for row in rows),
                            'enrolledCount': sum(bool(s.get('enrolled')) for s in included),
                            'pendingCount': sum(any(a.get('gradingPending') for a in s.get('attempts', [])) for s in included if s.get('enrolled'))},
-            'cohortNote': 'Only the filtered student group is included. Highest fully graded completed attempt per enrolled student by default; individual attempt selections override it. Population standard deviation. Ungraded selected attempts are excluded from statistics, not counted as zero.'}
+            'cohortNote': 'Only the filtered student group is included. The configured highest/latest/average policy selects the recorded grade per enrolled student; individual attempt selections override it. Population standard deviation. Ungraded selected attempts are excluded from statistics, not counted as zero.'}
 
 
 def export_rows(report):
@@ -122,14 +127,14 @@ def csv_bytes(report):
         raise ValueError(f'Export at most {MAX_ROWS:,} attempts at a time')
     stream = io.StringIO(newline='')
     writer = csv.writer(stream)
-    writer.writerow(['Exam','Class','Student','Email','Attempt','Status','Score','Maximum','Percent','Manual grading pending','Scores released','Active seconds','Elapsed seconds','Pause count','Started UTC','Ended UTC','Included in class statistics','Class mean percent','Class median percent','Population SD'])
+    writer.writerow(['Exam','Class','Student','Student ID','Email','Attempt','Status','Score','Maximum','Percent','Recorded grade percent','Manual grading pending','Scores released','Active seconds','Elapsed seconds','Pause count','Started UTC','Ended UTC','Included in class statistics','Class mean percent','Class median percent','Population SD'])
     def safe(value):
         if isinstance(value, str) and value.lstrip().startswith(('=','+','-','@')):
             return "'"+value
         return value if value is not None else ''
     stats = report['statistics']
     for row in export_rows(report):
-        writer.writerow([safe(v) for v in [report['examName'],report['className'],row['name'],row['email'],row['attempt'],row['status'],row['score'],row['maximum'],row['percent'],row['gradingPending'],row['released'],row['activeSeconds'],row['elapsedSeconds'],row['pauseCount'],iso(row['startedAt']),iso(row['endedAt']),row['inCohort'],stats['mean'],stats['median'],stats['stddev']]])
+        writer.writerow([safe(v) for v in [report['examName'],report['className'],row['name'],row.get('studentId',''),row['email'],row['attempt'],row['status'],row['score'],row['maximum'],row['percent'],row.get('recordedPercent',row['percent']),row['gradingPending'],row['released'],row['activeSeconds'],row['elapsedSeconds'],row['pauseCount'],iso(row['startedAt']),iso(row['endedAt']),row['inCohort'],stats['mean'],stats['median'],stats['stddev']]])
     return ('\ufeff'+stream.getvalue()).encode('utf-8')
 
 
@@ -200,7 +205,7 @@ def pdf_bytes(report):
     story += [p('Bars: students per 10 percentage points. Dots: individual students. Green line: fitted normal reference using the class mean and population SD; it is not a claim that scores follow a normal distribution.',small),p(report['cohortNote'],small)]
     if stats['count']<2 or not stats['stddev']:
         story.append(p('A normal curve requires at least two distinct graded scores. Coincident statistical markers share the same score.',small))
-    story += [PageBreak(),p('Complete score register' if report.get('includeHistory') else 'Selected score register',title),p(('All attempt history for the filtered student group.' if report.get('includeHistory') else 'One selected attempt per student in the filtered group; highest fully graded score by default.')+' Active time excludes pauses; elapsed time includes pauses.',small)]
+    story += [PageBreak(),p('Complete score register' if report.get('includeHistory') else 'Selected score register',title),p(('All attempt history for the filtered student group.' if report.get('includeHistory') else 'One selected attempt per student in the filtered group; the configured recorded-grade policy applies.')+' Active time excludes pauses; elapsed time includes pauses.',small)]
     rows=[[p(text,cell) for text in ['Student','Try','Status','Score','Percent','Active / elapsed','Pauses']]]
     for row in export_rows(report):
         name=row['name']+(' | '+row['email'] if row['email'] else '')+(' (previous member)' if not row['enrolled'] else '')

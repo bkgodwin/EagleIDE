@@ -74,7 +74,7 @@ function reportFixture(writeDraft, submitReport = () => { throw new Error('Unexp
       querySelectorAll: () => [],
     },
     CSS: { escape: String },
-    setTimeout: () => 1, clearTimeout() {},
+    requestAnimationFrame:fn=>{fn();return 1;},cancelAnimationFrame(){},setTimeout: () => 1, clearTimeout() {},
     alert() {}, confirm: () => true,
     fetch: async (url, options) => {
       const body = options.body && JSON.parse(options.body);

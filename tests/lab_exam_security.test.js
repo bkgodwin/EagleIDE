@@ -5,7 +5,7 @@ const fs=require('node:fs');
 
 function setup(platform='iPad',touchPoints=platform==='iPad'?5:0,preferences=new Map()) {
   const events={},timers=new Map(),requests=[],intervals=[];let clock=0,entries=0,exits=0;
-  const element=()=>({classList:{add(){},toggle(){},remove(){}},style:{setProperty(){}},remove(){},setAttribute(){},querySelector(){return element();},querySelectorAll:()=>[]});
+  const element=()=>({classList:{add(){},toggle(){},remove(){}},style:{setProperty(){}},remove(){},focus(){},addEventListener(){},setAttribute(){},querySelector(){return element();},querySelectorAll:()=>[]});
   const document={body:{...element(),append(){}},hasFocus:()=>true,visibilityState:'visible',hidden:false,createElement:element,addEventListener:(type,fn)=>events[type]=fn,fullscreenEnabled:platform==='Win32',fullscreenElement:null};
   document.documentElement={requestFullscreen:async()=>{entries++;document.fullscreenElement=document.documentElement;events.fullscreenchange();}};
   document.exitFullscreen=async()=>{exits++;document.fullscreenElement=null;events.fullscreenchange();};
@@ -14,9 +14,9 @@ function setup(platform='iPad',touchPoints=platform==='iPad'?5:0,preferences=new
   window.dispatchEvent=event=>events[event.type]?.(event);
   const screen={width:820,height:1180,orientation:{angle:0,type:'portrait-primary'}};
   const sandbox={
-    window,document,screen,navigator:{platform,userAgent:platform,maxTouchPoints:touchPoints},Uint8Array,Map,Math,Date,AbortSignal,CustomEvent:class{constructor(type){this.type=type;}},localStorage:{getItem:key=>preferences.get(key),setItem:(key,value)=>preferences.set(key,value)},
-    clearInterval(){},setInterval(fn){intervals.push(fn);},setTimeout(fn){timers.set(++clock,fn);return clock;},clearTimeout(id){timers.delete(id);},
-    fetch:async(path,options)=>{const data=options.body&&JSON.parse(options.body);requests.push({path,data});return{ok:true,json:async()=>({ok:true,attempt:{status:'active'}})};}
+    Event,window,document,screen,navigator:{platform,userAgent:platform,maxTouchPoints:touchPoints},Uint8Array,Map,Math,Date,AbortSignal,CustomEvent:class{constructor(type){this.type=type;}},localStorage:{getItem:key=>preferences.get(key),setItem:(key,value)=>preferences.set(key,value)},
+    requestAnimationFrame:fn=>{fn();return 1;},cancelAnimationFrame(){},clearInterval(){},setInterval(fn){intervals.push(fn);},setTimeout(fn){timers.set(++clock,fn);return clock;},clearTimeout(id){timers.delete(id);},
+    fetch:async(path,options)=>{const data=options.body&&JSON.parse(options.body);requests.push({path,data});return{ok:true,json:async()=>({ok:true,ready:true,coding:false,checks:[],attempt:{status:'active'}})};}
   };vm.runInNewContext(fs.readFileSync(require.resolve('../static/js/lab-exams.js'),'utf8'),sandbox);
   timers.clear(); // The account-restoration poll is outside these interaction tests.
   const fire=event=>{let prevented=false;events[event.type]({...event,preventDefault(){prevented=true;}});return prevented;};
@@ -36,7 +36,7 @@ test('brief blur and owned native spelling menus do not pause, but hidden and su
 test('late heartbeat responses cannot unlock a newer security pause',async()=>{
   const s=setup();let time=100000;s.sandbox.Date={now:()=>time};await s.api.begin(assignment);s.mount();time+=8000;
   const original=s.sandbox.fetch;let release;
-  s.sandbox.fetch=(path,options)=>JSON.parse(options.body||'{}').action==='heartbeat'?new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>({ok:true,attempt:{status:'active'}})});}):original(path,options);
+  s.sandbox.fetch=(path,options)=>JSON.parse(options.body||'{}').action==='heartbeat'?new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>({ok:true,ready:true,coding:false,checks:[],attempt:{status:'active'}})});}):original(path,options);
   const pending=s.intervals[0]();assert.equal(typeof release,'function');await s.api.pause('hidden');release();await pending;assert.equal(s.api.isPaused(),true);
 });
 
@@ -97,7 +97,7 @@ test('desktop-mode iPad is monitored but ordinary desktop resizing is permitted'
 });
 
 test('Windows fullscreen is entered before starting and exits after pause or completion',async()=>{
-  const s=setup('Win32');await s.api.begin(assignment);assert.equal(s.entries(),1);assert.equal(s.requests[0].data.action,'start');
+  const s=setup('Win32');await s.api.begin(assignment);assert.equal(s.entries(),1);assert.equal(s.requests.find(r=>r.data?.action).data.action,'start');
   s.document.fullscreenElement=null;s.events.fullscreenchange();assert.equal(s.api.isPaused(),true);assert.equal(s.requests.at(-1).data.reason,'fullscreen');
   await s.api.begin(assignment);assert.equal(s.entries(),2);s.api.finished();assert.equal(s.exits(),1);
   const preexisting=setup('Win32');preexisting.document.fullscreenElement=preexisting.document.documentElement;await preexisting.api.begin(assignment);preexisting.api.finished();assert.equal(preexisting.exits(),1);

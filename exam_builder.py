@@ -6,6 +6,8 @@ import hashlib
 import json
 import re
 import secrets
+import exam_system
+import exam_archive
 from datetime import date
 
 from flask import jsonify, request
@@ -33,6 +35,7 @@ def authoring_settings(data):
 def validate(data, eagle):
     """Validate the complete authored pool, including every private variant."""
     authoring_settings(data)
+    exam_system.validate_settings(data)
     if not isinstance(data.get('quiz'), dict):
         raise ValueError('An exam needs a question pool')
     questions = data['quiz'].get('questions', [])
@@ -79,6 +82,15 @@ def validate(data, eagle):
         raise ValueError('Questions per attempt must fit within the response pool (0 means all)')
     if not response_count or sum(q.get('required', False) and q.get('type') not in DISPLAY for q in questions) > (count or response_count):
         raise ValueError('The question count must include every starred question')
+    for section in data.get('examSections', []):
+        group=[q for q in questions if q.get('sectionId')==section['id'] and q.get('type') not in DISPLAY]
+        draw=section.get('draw',0) or len(group)
+        if draw>len(group) or sum(q.get('required',False) for q in group)>draw:raise ValueError('Section draws must fit their pools and mandatory questions')
+    if data.get('examSections') and count:
+        drawn=sum(section.get('draw') or sum(q.get('sectionId')==section['id'] and q.get('type') not in DISPLAY for q in questions) for section in data['examSections'])
+        remaining=[q for q in questions if not q.get('sectionId') and q.get('type') not in DISPLAY]
+        if not sum(q.get('required',False) for q in remaining)<=count-drawn<=len(remaining):
+            raise ValueError('The total draw must fit section quotas, unassigned questions and mandatory questions')
     minutes = data.get('examTimeLimitMinutes', 0)
     if type(data.get('examPauseOnViolation', True)) is not bool:
         raise ValueError('Pause on security violations must be enabled or disabled')
@@ -95,24 +107,55 @@ def validate(data, eagle):
         raise ValueError('The exam pool must fit within 2 MB')
 
 
-def select_quiz(assignment):
-    """Only selected versions enter the immutable attempt, never the whole bank."""
+def select_quiz(assignment, previous=None):
+    """Draw a balanced blueprint, keeping shared section context together."""
     rng = secrets.SystemRandom()
     pool = assignment['quiz']['questions']
-    responses = [q for q in pool if q.get('type') not in DISPLAY]
-    count = assignment.get('examQuestionCount') or len(responses)
-    required = [q for q in responses if q.get('required')]
-    chosen = {q['id'] for q in [*required, *rng.sample([q for q in responses if not q.get('required')], count - len(required))]}
+    sections = assignment.get('examSections', [])
+    history = previous or []
+    avoid = exam_system.settings(assignment)['avoidRepeats']
+    used_ids = {q['id'] for a in history for q in a['quiz']['questions']} if avoid else set()
+    used_variants = {exam_system.variant(q) for a in history for q in a['quiz']['questions']} if avoid else set()
+    def choose(responses, count):
+        count = len(responses) if count is None else count
+        required = [q for q in responses if q.get('required')]
+        if count > len(responses) or count < len(required):
+            raise ValueError('Each section draw must fit its pool and include its mandatory questions')
+        others = [q for q in responses if not q.get('required')]
+        fresh = [q for q in others if q['id'] not in used_ids]
+        need = count-len(required)
+        selected = rng.sample(fresh, min(need,len(fresh))) if avoid else []
+        selected += rng.sample([q for q in others if q not in selected], need-len(selected))
+        return {q['id'] for q in [*required,*selected]}
+    groups = [(section['id'], section, [q for q in pool if q.get('sectionId') == section['id']]) for section in sections]
+    if sections:
+        drawn = sum(section.get('draw') or sum(q.get('type') not in DISPLAY for q in items) for _,section,items in groups)
+        unassigned = [q for q in pool if not q.get('sectionId')]
+        remaining = assignment.get('examQuestionCount',0)-drawn if assignment.get('examQuestionCount') else 0
+        if remaining < 0:raise ValueError('The total question count is smaller than the section draws')
+        groups.append(('',{},unassigned))
+    else:
+        groups = [('',{},pool)]
+        remaining = assignment.get('examQuestionCount',0)
     questions = []
-    for authored in pool:
-        if authored.get('type') not in DISPLAY and authored['id'] not in chosen:
-            continue
-        question = copy.deepcopy(rng.choice([authored, *authored.get('versions', [])]))
-        question['id'] = authored['id']
-        for key in ('versions', 'required', 'archiveId'):
-            question.pop(key, None)
-        questions.append(question)
-    return {'questions': questions, 'totalPoints': sum(q.get('points', 0) for q in questions)}
+    selected_sections = []
+    for section_id, section, items in groups:
+        candidates = [q for q in items if q.get('type') not in DISPLAY]
+        chosen = choose(candidates, (section.get('draw') or None) if section_id else (remaining if assignment.get('examQuestionCount') else None)) if candidates else set()
+        if section_id and chosen:
+            questions.append({'id':'section-'+section_id,'type':'text_box','question':section['title'],'points':0,'sectionId':section_id})
+            selected_sections.append({'id':section_id,'title':section['title'],'shuffle':section.get('shuffle',True)})
+        for authored in items:
+            if authored.get('type') not in DISPLAY and authored['id'] not in chosen:continue
+            versions = [authored,*authored.get('versions',[])]
+            fresh = [q for q in versions if exam_system.variant(q) not in used_variants]
+            question = copy.deepcopy(rng.choice(fresh or versions))
+            question['id'] = authored['id']
+            for key in ('sectionId','topic','difficulty'):
+                if key in authored:question[key]=authored[key]
+            for key in ('versions','required','archiveId','archiveClasses','archiveTags'):question.pop(key,None)
+            questions.append(question)
+    return {'questions':questions,'totalPoints':sum(q.get('points',0) for q in questions), **({'sections':selected_sections} if sections else {})}
 
 
 def support(eagle, assignment, email):
@@ -131,7 +174,9 @@ def timing(eagle, assignment, email):
 
 
 def percent(attempt):
-    total = attempt.get('quiz', {}).get('totalPoints', 0)
+    total = attempt.get('effectiveTotalPoints', attempt.get('totalPoints'))
+    if total is None:
+        total = attempt.get('quiz', {}).get('totalPoints', 0)
     return round(100 * attempt.get('score', 0) / total, 1) if total else 0.0
 
 
@@ -152,6 +197,11 @@ def archive_path(eagle, owner):
 
 
 def archive(eagle, assignment):
+    with exam_archive.lock:
+        return _archive_locked(eagle,assignment)
+
+
+def _archive_locked(eagle, assignment):
     owner = assignment.get('createdByEmail')
     if assignment.get('assignmentType') != 'exam' or not owner:
         return
@@ -166,7 +216,7 @@ def archive(eagle, assignment):
     entries = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     changed = False
     for q in assignment['quiz']['questions']:
-        question = {k: copy.deepcopy(v) for k, v in q.items() if k not in {'id', 'required', 'archiveId', 'archiveClasses'}}
+        question = {k: copy.deepcopy(v) for k, v in q.items() if k not in {'id', 'required', 'archiveId', 'archiveClasses', 'archiveTags'}}
         key = hashlib.sha256(json.dumps(question, sort_keys=True).encode()).hexdigest()
         if key not in entries:
             entries[key] = question
@@ -223,6 +273,7 @@ def register(app, eagle):
                 payload={**data,'classId':class_id,'assignmentType':'exam','examMode':True}
                 if prior:
                     payload['assignmentId']=prior['id']
+                    if prior is not anchor:payload['expectedRevision']=prior.get('examRevision',0)
                     result=eagle._update_assignment_locked(payload,prepare_only=True)
                 else:
                     payload.pop('assignmentId',None)
@@ -233,15 +284,18 @@ def register(app, eagle):
             saved=[]
             for assignment in prepared:
                 if not eagle._save_assignment(assignment):
-                    return jsonify(ok=False,error='Could not save every class exam. Your draft is retained; retrying safely reuses any copies already saved.',saved=saved),503
+                    return jsonify(ok=False,error='Could not save every class exam. Your draft is retained; retrying safely reuses any copies already saved.',saved=saved,revisions={a['id']:a.get('examRevision',0) for a in prepared if a['id'] in {item['id'] for item in saved}}),503
                 saved.append({'id':assignment['id'],'classId':assignment['targetClassId']})
-            return jsonify(ok=True,assignments=saved)
+            return jsonify(ok=True,assignments=saved,revisions={a['id']:a.get('examRevision',0) for a in prepared})
 
-    @app.route('/api/exams/questions', methods=['GET', 'POST'])
+    @app.route('/api/exams/questions', methods=['GET','POST','DELETE','PATCH'])
     def questions():
         actor = eagle._assignment_actor(request)
         if not actor or actor.get('role') != 'teacher' or (eagle._find_user(actor['email']) or {}).get('role') != 'teacher':
             return jsonify(ok=False, error='Teacher access required'), 403
+        path=archive_path(eagle,actor['email'])
+        if request.method=='GET':return exam_archive.query(path)
+        if request.method in {'DELETE','PATCH'}:return exam_archive.mutate(eagle,path)
         query = str(request.args.get('q', ''))[:200].casefold()
         with eagle._assignment_lock:
             if request.method == 'POST':

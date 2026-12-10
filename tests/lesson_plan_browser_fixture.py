@@ -131,7 +131,13 @@ def main():
             def mock_ollama_generate():
                 # Exercise the real AI dispatcher/HTTP protocol, without a model
                 # installation or sending fixture prompts to any external service.
-                return eagle.app.response_class(json.dumps({'response': 'AI browser fixture response.', 'done': True}) + '\n',
+                from flask import request
+                prompt=(request.get_json(silent=True) or {}).get('prompt','')
+                text='AI browser fixture response.'
+                if prompt.startswith('Grade each exam response against its question'):
+                    context=json.loads(prompt.split('\n',1)[1])
+                    text=json.dumps({'scores':[{'questionId':q['questionId'],'score':q['maximum']/2} for q in context]})
+                return eagle.app.response_class(json.dumps({'response': text, 'done': True}) + '\n',
                                                 mimetype='application/x-ndjson')
         student_root = eagle._get_user_dir(student['email'])
         student_root.mkdir(parents=True, exist_ok=True)

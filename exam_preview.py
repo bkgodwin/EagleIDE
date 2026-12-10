@@ -166,7 +166,7 @@ def register(app, eagle):
                 if len(previews) >= 32:
                     return jsonify(ok=False, error='Preview capacity is full. Try again later.'), 429
                 identity, now = uuid.uuid4().hex, time.time()
-                assignment = {k: copy.deepcopy(draft[k]) for k in ('name', 'task', 'quiz', 'examQuestionCount', 'examTimeLimitMinutes', 'examPauseOnViolation', 'examRandomizeQuestions', 'examRandomizeChoices') if k in draft}
+                assignment = {k: copy.deepcopy(draft[k]) for k in ('name', 'task', 'quiz', 'examQuestionCount', 'examTimeLimitMinutes', 'examPauseOnViolation', 'examRandomizeQuestions', 'examRandomizeChoices','examSections','examSettings') if k in draft}
                 assignment.update(id=identity, assignmentType='exam', examMode=True, targetClassId=source.get('targetClassId') or source.get('classId'), createdByEmail=teacher['email'])
                 a = {'id': uuid.uuid4().hex, 'quiz': exam_builder.select_quiz(assignment), 'status': 'active', 'clientId': client,
                      'startedAt': now, 'heartbeatAt': now, 'activeSince': now, 'durationSeconds': 0, 'events': [], 'responses': [], 'revision': 0,

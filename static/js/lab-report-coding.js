@@ -7,7 +7,8 @@
   }
   function mount(container,{assignmentId='',teacherPreview=false}={}) {
     const disposers=[];
-    container.querySelectorAll('.lab-coding').forEach(box=>{
+    const boxes=[...container.querySelectorAll('.lab-coding')];let visibility;const mounted=new Set();
+    function mountBox(box){if(mounted.has(box))return;mounted.add(box);
       const field=box.querySelector('[data-report-question],[data-reference-question]');if(!field || box.dataset.preview==='true')return;
       const reference=!!field.dataset.referenceQuestion;
       const context=()=>root.EagleIDE?.getContext?.()||{}, original=JSON.stringify(root.LabReportContent.headers(true));
@@ -46,10 +47,13 @@
       window.addEventListener('eagle-run-state-change',controls);
       window.addEventListener('eagle-context-updated',controls);
       window.addEventListener('eagle-exam-autocomplete-changed',controls);
+      window.addEventListener('eagle-exam-state-changed',controls);
+      const measure=()=>requestAnimationFrame(()=>cm?.refresh());window.addEventListener('eagle-exam-reading-changed',measure);
       controls();
-      disposers.push(()=>{if(ownRun&&current())context().stopLabReportRun?.();closed=true;cancelAnimationFrame(frame);completion?.setEnabled(false);completion?.hide();observer.disconnect();resize.disconnect();window.removeEventListener('eagle-run-state-change',controls);window.removeEventListener('eagle-context-updated',controls);window.removeEventListener('eagle-exam-autocomplete-changed',controls);cm?.toTextArea();});
-    });
-    return()=>disposers.forEach(fn=>fn());
+      disposers.push(()=>{if(ownRun&&current())context().stopLabReportRun?.();closed=true;cancelAnimationFrame(frame);completion?.setEnabled(false);completion?.hide();observer.disconnect();resize.disconnect();window.removeEventListener('eagle-run-state-change',controls);window.removeEventListener('eagle-context-updated',controls);window.removeEventListener('eagle-exam-autocomplete-changed',controls);window.removeEventListener('eagle-exam-state-changed',controls);window.removeEventListener('eagle-exam-reading-changed',measure);cm?.toTextArea();});
+    }
+    if(typeof IntersectionObserver==='function'){visibility=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){visibility.unobserve(entry.target);mountBox(entry.target);}},{rootMargin:'600px'});boxes.forEach(box=>visibility.observe(box));}else boxes.forEach(mountBox);
+    return()=>{visibility?.disconnect();disposers.forEach(fn=>fn());mounted.clear();};
   }
   root.LabReportCoding={mount,decoder};
   if(typeof module==='object')module.exports={decoder};

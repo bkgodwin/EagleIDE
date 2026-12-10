@@ -8,7 +8,7 @@ from pathlib import Path
 
 _DOCUMENT_ASSET = re.compile(
     r'(?P<prefix>(?:src|href)="/static/)'
-    r'(?P<path>js/[\w./-]+\.js|css/main\.css)(?:\?v=[^"]*)?"'
+    r'(?P<path>js/[\w./-]+\.js|vendor/[\w./@-]+\.(?:js|css)|css/main\.css)(?:\?v=[^"]*)?"'
 )
 _STYLESHEET_IMPORT = re.compile(
     r'(?P<prefix>^@import url\(")(?P<path>[\w./-]+\.css)(?:\?v=[^"]*)?"',

@@ -1,0 +1,2 @@
+# Preserve exact third-party bytes: SRI hashes depend on their original line endings.
+static/vendor/** -text

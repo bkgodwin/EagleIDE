@@ -78,17 +78,20 @@ neighboring instruction item. Retests draw again; random draws may overlap.
 
 Point values weight the selected attempt. Students see a percentage rounded to
 one decimal and a ten-point letter grade: A at 90, B at 80, C at 70, D at 60,
-otherwise F. Different draws may have different raw totals. Highest-score
-selection compares percentages. Submitted attempts show a provisional percentage
-marked **Pending teacher grading** until manual questions are graded. Final scores
-appear on the schedule, the IDE assignments **Exams** tab and the student dashboard
-**Exams** menu. Manual questions are graded
-in the **Exam dashboard**, which retains every immutable attempt and
-its selected versions. Fully graded percentage summaries appear immediately;
-**Release graded scores** and **Release test for review** are separate teacher
-controls. Scores alone never reveal questions or answers. **Hide test review**
-revokes review access. Grade edits require another release. Those
-reviews contain only the student's own questions and responses, correct displayed multiple-choice options, and per-question scores, without unused variants, other students' responses, or written-answer keys.
+otherwise F. Different draws may have different raw totals. The recorded grade
+uses the configured highest, latest or average policy over fully graded attempts.
+With automatic score visibility, submitted attempts show a provisional percentage
+marked **Pending teacher grading** until manual questions are graded, and final
+summaries appear immediately. With teacher-release visibility, scores remain
+hidden until released. Grading takes place in the **Exam dashboard**, which
+retains every immutable attempt and selected version.
+
+**Release graded scores** and **Release test for review** are separate controls.
+Scores alone never reveal questions or answers. Review release offers questions
+and original responses, or questions, responses and solutions. Only the latter
+includes correct choices, accepted answers and written/coding solutions. Review
+never includes unused variants or other students' responses. **Hide test review**
+revokes review access; grade edits revoke earlier releases.
 
 An **Exam Date** places a special card on the class agenda, independently of
 published lesson text and assignment due dates. Weekend exams appear beneath the
@@ -119,10 +122,10 @@ dashboard. Browser restrictions retain the limitations described below.
 
 Set **Time limit** in whole minutes, up to 480; zero is untimed. The server records
 an absolute deadline when the student starts. Pauses, page suspension, reloads
-and disconnections do not reset or stop it. A timer shows remaining time. On the
-first request at or after expiry, the server closes and grades the last saved
-work and stops active/queued exam execution. Late writes/runs are rejected.
-Offline edits that never reached the server cannot be recovered as timed answers.
+and disconnections do not reset or stop it. A timer shows remaining time. Background deadline maintenance closes and grades the last saved
+work at expiry; protected requests also enforce expiry and stops active/queued exam execution. Late writes/runs are rejected.
+Offline edits never replace saved timed answers automatically. Device recovery
+can be inspected and explicitly approved by the teacher, retaining originals.
 Teacher-returned work starts a new authorized attempt with its own time limit.
 
 In the roster's **Edit accommodations**, set the timed-exam multiplier
@@ -224,3 +227,35 @@ choices are red, faded and struck through in both themes.
 fixture settings to check authoring, preview refresh/resume/exit, class attempts,
 both review releases, syntax highlighting and larger choice controls in Chromium
 and WebKit. AI responses are synthetic; no paid generation is performed.
+
+
+### Policies, recovery and grading checkpoint
+
+Availability times govern new starts after the teacher opens the exam. Already
+admitted students keep their allotted deadline. Highest, latest or average of
+fully graded attempts can determine the recorded grade. Score visibility can be
+automatic or require teacher release, independently of releasing questions and
+responses or questions, responses and solutions. Review-release dialogs warn
+about students with unused or ongoing attempts.
+
+The dashboard separates class access from result releases. Class operations can
+target selected students or the enrolled class. Extra time adds to pending timed
+attempts. A classroom incident pause protects time until the owner ends it;
+ordinary focus/security pauses continue using the original deadline.
+
+Written/coding questions support an optional point rubric and teacher feedback.
+The teacher can request AI grading with one click for an attempt or individual
+question. It uses the question, solution and student response and saves a score.
+Manual scoring remains available. A concurrent teacher edit prevents an older AI
+result from overwriting it. A solution is required for AI grading. AI failures do
+not change grades. Trusted grading access can be granted to existing enabled
+teacher accounts, separately from student CoTeacher status.
+
+Device recovery retains account/attempt-scoped unsaved work and warns if device
+storage is unavailable. Divergent recovered answers require a teacher decision.
+Submission receipts confirm the server-saved attempt. Exported exam packages
+contain questions, settings and referenced media, with no student records. Import
+replaces the authoring draft after confirmation; review it before saving.
+
+This is a draft implementation checkpoint. The detailed item-by-item status and
+remaining browser/load checks are in `EXAM_SYSTEM_IMPROVEMENTS.md`.
