@@ -6,11 +6,12 @@ folders, copying and management tools. They use their own builder and
 `assignmentType: exam`; The Lab lists ordinary lab reports only.
 
 Use **Assign to classes** checkboxes to select one or more owned classes. Saving
-creates an independent exam for each class on the same Exam Date, with its own
-dashboard, access controls, roster, attempts, scores and review releases. Each
-dashboard names its class. Later edits affect only the copy being edited; keep
-its current class selected and optionally add new class copies. Other existing
-copies are edited separately. All selected classes are checked before writes.
+links one shared exam definition across the selected classes on the same Exam
+Date. Each class keeps its own dashboard, access controls, roster, attempts,
+scores, curves and review releases. Reopening either class restores the selected
+classes; builder edits update all of them together. Keep the current class
+selected. Deselect another class to retain its exam separately. All selected
+classes and their authoring revisions are checked before writes.
 If a storage failure leaves some copies saved, retry from the retained draft;
 the retry reuses those IDs instead of creating duplicates.
 
@@ -244,12 +245,16 @@ attempts. A classroom incident pause protects time until the owner ends it;
 ordinary focus/security pauses continue using the original deadline.
 
 Written/coding questions support an optional point rubric and teacher feedback.
-The teacher can request AI grading with one click for an attempt or individual
-question. It uses the question, solution and student response and saves a score.
-Manual scoring remains available. A concurrent teacher edit prevents an older AI
-result from overwriting it. A solution is required for AI grading. AI failures do
-not change grades. Trusted grading access can be granted to existing enabled
-teacher accounts, separately from student CoTeacher status.
+The teacher can request AI grading for an individual question or choose **AI
+grade all manual items** to process the student’s written, coding and diagram
+responses one question at a time. A teacher solution is optional; without one,
+the grader uses its topic knowledge, question, reference code and rubric. Stop
+the queue after the current question when needed. Saved question scores remain
+editable. Concurrent teacher edits prevent older AI results from overwriting
+them. Failed items keep their previous scores; successful items remain saved.
+Uploaded image answers remain for teacher grading. Trusted grading access can be
+granted to existing enabled teacher accounts, separately from student CoTeacher
+status.
 
 Device recovery retains account/attempt-scoped unsaved work and warns if device
 storage is unavailable. Divergent recovered answers require a teacher decision.
@@ -259,3 +264,27 @@ replaces the authoring draft after confirmation; review it before saving.
 
 This is a draft implementation checkpoint. The detailed item-by-item status and
 remaining browser/load checks are in `EXAM_SYSTEM_IMPROVEMENTS.md`.
+
+## Code answer choices, scored students and curves
+
+Each multiple-choice option has its own multi-line editor. Choose Text, Python
+code or JavaScript code. Code choices display as syntax-colored blocks in the
+preview, student exam and released review. AI proposals can also supply fenced
+code options. Adding reference code is independent of using code answer choices.
+
+On Students, a submitted or closed attempt gets a green border and **Scored** tag
+when manual grading is complete. Automatically scored exams get the tag upon
+submission. Active attempts and attempts awaiting any manual score do not.
+
+Open **Class score curve** in the exam dashboard to preview and apply a curve to
+the entire class: add percentage points, scale the highest grade to 100%, shift
+the class mean to a target, or use a square-root curve. Choose No curve to remove
+it. Shifts and scales are calculated from fully graded enrolled students using
+the recorded attempt policy and remain fixed for later grades and retakes.
+Scores are capped at 0–100%, so a capped result may miss the target mean.
+
+Curves change displayed percentages, letters, statistics and exports while
+preserving original question points. Replacing a curve always uses the original
+scores, so adjustments do not compound. Curves stay specific to the class even
+when exam authoring is linked. Previous score/test-review releases are revoked;
+automatic score visibility still applies. CSV includes raw and curved percentages.

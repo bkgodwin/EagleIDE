@@ -5,6 +5,7 @@ import csv
 import io
 import math
 import exam_system
+import exam_curves
 import statistics
 import threading
 from datetime import datetime, timezone
@@ -53,11 +54,14 @@ def build(assignment, students, class_name='', seed='', options=None):
             maximum = finite(attempt.get('effectiveTotalPoints',attempt.get('totalPoints'))) if attempt.get('effectiveTotalPoints',attempt.get('totalPoints')) is not None else finite((attempt.get('quiz') or assignment.get('quiz') or {}).get('totalPoints'))
             score = finite(attempt.get('score'), None)
             percent = score * 100 / maximum if score is not None and maximum > 0 else None
+            raw_percent = percent
+            if percent is not None and assignment.get('examCurve'):
+                percent = exam_curves.apply_percent(percent,assignment)
             complete = attempt.get('status') in {'submitted', 'closed'}
-            eligible = complete and not attempt.get('gradingExcluded') and not attempt.get('gradingPending') and percent is not None and 0 <= percent <= 100
+            eligible = complete and not attempt.get('gradingExcluded') and not attempt.get('gradingPending') and raw_percent is not None and 0 <= raw_percent <= 100
             row = {'email': '' if seed else student['email'], 'name': label, 'studentId':'' if seed else student.get('student_id',''),
                    'studentKey': student['email'] if not seed else f'anonymous-{index+1}', 'attemptId': attempt.get('id', ''),
-                   'attempt': number if attempts else 0, 'status': attempt.get('status', 'not_started'), 'score': score, 'maximum': maximum, 'percent': percent,
+                   'attempt': number if attempts else 0, 'status': attempt.get('status', 'not_started'), 'score': score, 'maximum': maximum, 'percent': percent, 'rawPercent':raw_percent,
                    'gradingPending': bool(attempt.get('gradingPending')), 'released': bool(attempt.get('scoresReleasedAt')),
                    'activeSeconds': max(0, finite(attempt.get('durationSeconds'))), 'elapsedSeconds': max(0, finite(attempt.get('elapsedSeconds'))),
                    'pauseCount': attempt.get('pauseCount', len(pause_events(attempt))), 'startedAt': attempt.get('startedAt'),
@@ -101,14 +105,14 @@ def build(assignment, students, class_name='', seed='', options=None):
         row['plotY'] = counts[bucket]-.5
     return {'examName': assignment.get('name', 'Exam'), 'className': class_name, 'generatedAt': datetime.now(timezone.utc).isoformat(),
             'anonymous': bool(seed), 'includeHistory': bool(options.get('includeHistory')), 'scopeLabel': options.get('scopeLabel', 'All students'),
-            'rows': rows, 'cohort': cohort, 'bins': bins, 'curve': curve,
+            'rows': rows, 'cohort': cohort, 'bins': bins, 'curve': curve, 'scoreCurve':exam_curves.describe(assignment),
             'statistics': {'count': len(values), 'mean': mean, 'median': median, 'stddev': deviation,
                            'min': min(values) if values else None, 'max': max(values) if values else None,
                            'axisMin': low, 'axisMax': high, 'yMax': max([1, *bins, *(p[1] for p in curve)])*1.2,
                            'filteredCount': len(included), 'totalAttempts': sum(bool(row['attempt']) for row in rows),
                            'enrolledCount': sum(bool(s.get('enrolled')) for s in included),
                            'pendingCount': sum(any(a.get('gradingPending') for a in s.get('attempts', [])) for s in included if s.get('enrolled'))},
-            'cohortNote': 'Only the filtered student group is included. The configured highest/latest/average policy selects the recorded grade per enrolled student; individual attempt selections override it. Population standard deviation. Ungraded selected attempts are excluded from statistics, not counted as zero.'}
+            'cohortNote': 'Only the filtered student group is included. The configured highest/latest/average policy selects the recorded grade per enrolled student; individual attempt selections override it. Population standard deviation. Ungraded selected attempts are excluded from statistics, not counted as zero. Score curve: '+exam_curves.describe(assignment)+'. Original question scores are retained.'}
 
 
 def export_rows(report):
@@ -127,14 +131,14 @@ def csv_bytes(report):
         raise ValueError(f'Export at most {MAX_ROWS:,} attempts at a time')
     stream = io.StringIO(newline='')
     writer = csv.writer(stream)
-    writer.writerow(['Exam','Class','Student','Student ID','Email','Attempt','Status','Score','Maximum','Percent','Recorded grade percent','Manual grading pending','Scores released','Active seconds','Elapsed seconds','Pause count','Started UTC','Ended UTC','Included in class statistics','Class mean percent','Class median percent','Population SD'])
+    writer.writerow(['Exam','Class','Student','Student ID','Email','Attempt','Status','Score','Maximum','Percent','Recorded grade percent','Manual grading pending','Scores released','Active seconds','Elapsed seconds','Pause count','Started UTC','Ended UTC','Included in class statistics','Class mean percent','Class median percent','Population SD','Raw percent','Score curve'])
     def safe(value):
         if isinstance(value, str) and value.lstrip().startswith(('=','+','-','@')):
             return "'"+value
         return value if value is not None else ''
     stats = report['statistics']
     for row in export_rows(report):
-        writer.writerow([safe(v) for v in [report['examName'],report['className'],row['name'],row.get('studentId',''),row['email'],row['attempt'],row['status'],row['score'],row['maximum'],row['percent'],row.get('recordedPercent',row['percent']),row['gradingPending'],row['released'],row['activeSeconds'],row['elapsedSeconds'],row['pauseCount'],iso(row['startedAt']),iso(row['endedAt']),row['inCohort'],stats['mean'],stats['median'],stats['stddev']]])
+        writer.writerow([safe(v) for v in [report['examName'],report['className'],row['name'],row.get('studentId',''),row['email'],row['attempt'],row['status'],row['score'],row['maximum'],row['percent'],row.get('recordedPercent',row['percent']),row['gradingPending'],row['released'],row['activeSeconds'],row['elapsedSeconds'],row['pauseCount'],iso(row['startedAt']),iso(row['endedAt']),row['inCohort'],stats['mean'],stats['median'],stats['stddev'],row.get('rawPercent',row['percent']),report.get('scoreCurve','none')]])
     return ('\ufeff'+stream.getvalue()).encode('utf-8')
 
 

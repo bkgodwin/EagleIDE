@@ -26,6 +26,14 @@ class QuestionReliabilityTests(unittest.TestCase):
             response=self.proposal(**data)
         return response,post.call_args.kwargs['json']
 
+    def test_code_answer_options_are_independent_of_reference_code(self):
+        raw={**self.question(),'options':['```python\nfor n in [2]:\n    print(n)\n```','```python\nprint(3)\n```']}
+        result,payload=self.local(json.dumps(raw),includeCode=False)
+        self.assertEqual(result.status_code,200,result.json)
+        self.assertEqual(result.json['question']['options'],raw['options'])
+        self.assertIn('Each entire block is ONE option',payload['prompt'])
+        self.assertIn('ONE direct question about ONE main skill',payload['prompt'])
+
     def test_question_length_guides_single_bulk_and_revision_without_changing_rigor(self):
         for level in questions.QUESTION_LENGTHS:
             response, payload = self.local(json.dumps(self.question()), questionLength=level, rigor=8)
