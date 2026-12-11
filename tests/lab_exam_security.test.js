@@ -11,7 +11,7 @@ function setup(platform='iPad',touchPoints=platform==='iPad'?5:0,preferences=new
   document.exitFullscreen=async()=>{exits++;document.fullscreenElement=null;events.fullscreenchange();};
   const context={USER_TOKEN:'student'};
   const window={EagleIDE:{getContext:()=>context},addEventListener:(type,fn)=>events[type]=fn,innerWidth:820,orientation:0,visualViewport:{width:820,height:1180,addEventListener(){}}};
-  window.dispatchEvent=event=>events[event.type]?.(event);
+  window.dispatchEvent=event=>events[event.type]?.(event);window.removeEventListener=(type)=>{delete events[type];};
   const screen={width:820,height:1180,orientation:{angle:0,type:'portrait-primary'}};
   const sandbox={
     Event,window,document,screen,navigator:{platform,userAgent:platform,maxTouchPoints:touchPoints},Uint8Array,Map,Math,Date,AbortSignal,CustomEvent:class{constructor(type){this.type=type;}},localStorage:{getItem:key=>preferences.get(key),setItem:(key,value)=>preferences.set(key,value)},
@@ -97,7 +97,7 @@ test('desktop-mode iPad is monitored but ordinary desktop resizing is permitted'
 });
 
 test('Windows fullscreen is entered before starting and exits after pause or completion',async()=>{
-  const s=setup('Win32');await s.api.begin(assignment);assert.equal(s.entries(),1);assert.equal(s.requests.find(r=>r.data?.action).data.action,'start');
+  const s=setup('Win32');await s.api.begin(assignment);assert.equal(s.entries(),1);assert.equal(s.requests.find(r=>r.path.endsWith('/session')&&r.data?.action==='start').data.action,'start');
   s.document.fullscreenElement=null;s.events.fullscreenchange();assert.equal(s.api.isPaused(),true);assert.equal(s.requests.at(-1).data.reason,'fullscreen');
   await s.api.begin(assignment);assert.equal(s.entries(),2);s.api.finished();assert.equal(s.exits(),1);
   const preexisting=setup('Win32');preexisting.document.fullscreenElement=preexisting.document.documentElement;await preexisting.api.begin(assignment);preexisting.api.finished();assert.equal(preexisting.exits(),1);

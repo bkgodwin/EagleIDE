@@ -22,6 +22,7 @@
   function previewProposal(preview,key,result,type,id='ai-proposal'){
     const proposal=result.question;
     preview.innerHTML=window.LabReportContent.sections([proposal],{preview:true,previewId:id});
+    if(result.lengthWarning){const flag=document.createElement('p');flag.className='exam-ai-length-warning';flag.setAttribute('role','status');flag.textContent=`Longer than selected length: ${result.lengthWarning.words} words (target ${result.lengthWarning.limit}). You may still review and accept this question.`;preview.prepend(flag);}
     if(type==='coding_response'){const workspace=preview.querySelector('.lab-coding');if(workspace){const block=document.createElement('div');block.className='exam-ai-code';const label=document.createElement('strong');label.textContent=(proposal.codeLanguage==='javascript'?'JavaScript':'Python')+' starter · read only';const code=document.createElement('div');code.innerHTML=window.LabReportContent.codeBlock(proposal.starterCode||'Students start with an empty editor.',proposal.codeLanguage);block.append(label,code);workspace.replaceWith(block);}}
     key.replaceChildren();const heading=document.createElement('strong');heading.textContent='Teacher-only answer guidance';key.append(heading);
     const lines=[type==='multiple_choice'?'Correct answer'+(proposal.multiSelect?'s':'')+': '+(proposal.multiSelect?proposal.correctAnswers:[proposal.correctAnswer]).map(i=>proposal.options[i]).join(' · '):type==='fill_blank'?'Accepted answers: '+proposal.acceptedAnswers.join(' · '):'Manually reviewed using the normal format rules.'];

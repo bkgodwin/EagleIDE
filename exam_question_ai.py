@@ -39,14 +39,15 @@ QUESTION_LENGTHS={
     5:'Use a full paragraph when needed, at most 180 words.',
 }
 QUESTION_WORD_LIMITS={1:20,2:40,3:70,4:110,5:180}
+QUICK_REMIX={'simplify':'Simplify the task and language while keeping its core concept.', 'more_depth':'Add conceptual depth to the same task without unrelated requirements.', 'less_wordy':'Remove unnecessary words while preserving all facts needed to answer.', 'more_descriptive':'Clarify the scenario, inputs and expectations with useful detail.', 'more_practical':'Use a concrete practical application of the same concept.', 'harder':'Increase the reasoning challenge while keeping the same concept and response format.', 'easier':'Reduce the reasoning challenge while keeping the same concept and response format.', 'change_code':'Change the code example and recompute its answer, keeping the same concept and programming language.'}
 
 
 def validate_proposal(question, length):
     wording=re.sub(r'```[\s\S]*?```','',question.get('question',''))
-    if len(wording.split())>QUESTION_WORD_LIMITS[length]:
-        raise ValueError(f'This proposal exceeds the selected {QUESTION_WORD_LIMITS[length]}-word question length. Request a shorter revision.')
     if question['type'] in {'written','coding_response'} and not question.get('solutionExplanation','').strip():
         raise ValueError('The proposal needs a nonempty Solution/explanation. Request a revised proposal.')
+    words=len(wording.split());limit=QUESTION_WORD_LIMITS[length]
+    return {'words':words,'limit':limit} if words>limit else None
 def schema(kind, code=False, remix=False):
     """Only request fields this format uses. Point weight stays in the teacher form."""
     properties={'question':{'type':'string'}}
@@ -281,6 +282,7 @@ def register(app,eagle):
         thinking=data.get('thinking',False)
         source=data.get('source')
         previous=data.get('proposal')
+        quick=data.get('quickRemix','')
         bulk=request.path.endswith('/bulk')
         count=data.get('count',5) if bulk else 1
         validation_feedback=data.get('validationFeedback','')
@@ -293,6 +295,7 @@ def register(app,eagle):
             if type(count) is not int or not 1<=count<=10:raise ValueError('Build 1–10 questions per batch.')
             if not isinstance(validation_feedback,str) or len(validation_feedback)>2000:raise ValueError('Validation feedback must fit within 2,000 characters.')
             if bulk and (source is not None or previous is not None or kind=='text_box'):raise ValueError('Bulk builds create new response questions, not remixes or instruction blocks.')
+            if not isinstance(quick,str) or quick and (quick not in QUICK_REMIX or previous is None or source is not None or bulk):raise ValueError('Choose a supported quick remix for a previous proposal.')
             if source is not None:
                 if not isinstance(source,dict) or source.get('type')!=kind:raise ValueError('The alternate version must keep the original question format.')
                 source=clean_question(source,kind,bool(source.get('codeSnippet') or source.get('starterCode')),eagle,source)
@@ -309,7 +312,14 @@ def register(app,eagle):
                 context.update(count=count,avoidQuestions=avoid)
             # Revision needs the previous proposal; avoid resending both full questions.
             if previous is not None:context.update(previousProposal=previous,revisionFeedback=feedback)
-            elif source is not None:context['sourceQuestion']=source
+            if quick:
+                context['quickRemix']=quick
+                context['revisionFeedback']=QUICK_REMIX[quick]
+                if quick in {'harder','easier'}:
+                    rigor=max(1,min(10,rigor+(2 if quick=='harder' else -2)))
+                    context['difficulty']={'level':rigor,'guidance':RIGOR[rigor]}
+                if quick=='change_code' and not (previous.get('codeSnippet') or previous.get('starterCode')):raise ValueError('Change code requires a proposal containing code.')
+            if previous is None and source is not None:context['sourceQuestion']=source
             if source:
                 context['remixConstraints']={k:source[k] for k in ('points','codeLanguage')}
                 if kind in {'multiple_choice','fill_blank'}:
@@ -347,25 +357,26 @@ def register(app,eagle):
                 for item in rows:
                     try:
                         question=clean_question(item,kind,code,eagle)
-                        validate_proposal(question,question_length)
+                        length_warning=validate_proposal(question,question_length)
                         guide=item.get('answerGuide','')
                         if not isinstance(guide,str) or not guide.strip() or len(guide)>2000:raise ValueError('This question is missing concise teacher answer guidance.')
                         signature=tuple(answer_text(question.get(k,'')) for k in ('question','codeSnippet','starterCode'))
                         if signature in seen:raise ValueError('This question duplicates an earlier proposal in the batch.')
                         seen.add(signature);question['points']=data.get('examDefaultPoints',1)
-                        proposals.append({'question':question,'answerGuide':guide})
+                        proposals.append({'question':question,'answerGuide':guide,'lengthWarning':length_warning,'rigor':rigor})
                     except (ValueError,TypeError,AttributeError) as exc:
                         proposals.append({'error':str(exc),'diagnostic':diagnostic(json.dumps(item,ensure_ascii=False),str(exc))})
                 return jsonify(ok=True,proposals=proposals,thinkingNote=result.get('thinking_note',''))
             if source:raw=apply_remix_changes(source,raw)
             question=clean_question(raw,kind,code,eagle,source)
-            validate_proposal(question,question_length)
+            if quick and code and question['codeLanguage']!=previous.get('codeLanguage','python'):raise ValueError('Quick remixes keep the selected programming language.')
+            length_warning=validate_proposal(question,question_length)
             remix_answers=validate_remix(source,question,raw) if source else None
             guide=raw.get('answerGuide','')
             if not isinstance(guide,str) or len(guide)>2000:raise ValueError('Answer guidance must fit within 2,000 characters.')
             if kind != 'text_box':
                 question['points'] = source['points'] if source else data.get('examDefaultPoints', 1)
-            return jsonify(ok=True,question=question,answerGuide=guide,remixAnswers=remix_answers,thinkingNote=result.get('thinking_note',''))
+            return jsonify(ok=True,question=question,answerGuide=guide,remixAnswers=remix_answers,lengthWarning=length_warning,rigor=rigor,thinkingNote=result.get('thinking_note',''))
         except (ValueError,TypeError,AttributeError) as exc:
             return jsonify(ok=False,error='The model returned an invalid question. No changes were saved. Expand the details to inspect its final output.',diagnostic=diagnostic(text,str(exc))),422
 

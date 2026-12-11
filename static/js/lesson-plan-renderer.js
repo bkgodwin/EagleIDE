@@ -123,7 +123,7 @@
         start.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true});actions.append(start);
       }
       if(summary.reviewAvailable&&!options.preview){const review=document.createElement('button');review.type='button';review.className='btn secondary';review.textContent='Review released test';review.onclick=()=>window.EagleFeatures.openLabReport(exam.id,{...exam,examMode:true},{review:true});actions.append(review);}
-      if(student&&!options.preview){const holder=document.createElement('div');holder.innerHTML=window.ExamUI.actions(exam);const makeup=holder.querySelector('[data-exam-makeup]');if(makeup)actions.append(makeup);const status=document.createElement('p');status.dataset.makeupStatus='';status.setAttribute('role','status');card.append(status);}
+      if(student&&!options.preview){const holder=document.createElement('div');holder.innerHTML=window.ExamUI.actions(exam,{agenda:true});const makeup=holder.querySelector('[data-exam-makeup]');if(makeup)actions.append(makeup);const status=document.createElement('p');status.dataset.makeupStatus='';status.setAttribute('role','status');card.append(status);}
       if(ctx.TEACHER_TOKEN&&!ctx.currentTeacher?.is_coteacher&&!options.preview){const dashboard=document.createElement('button');dashboard.type='button';dashboard.className='btn secondary';dashboard.textContent='Exam dashboard';dashboard.onclick=()=>window.EagleFeatures.openExamDashboard(exam,dashboard);actions.append(dashboard);}
       host.append(card);
     }

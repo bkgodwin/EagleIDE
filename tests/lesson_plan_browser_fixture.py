@@ -103,6 +103,7 @@ def main():
                         'codeSnippet':code if context.get('includeCode') and kind!='coding_response' else '',
                         'starterCode':code if context.get('includeCode') and kind=='coding_response' else '',
                         'remixAnswers':{'original':'42','alternate':'48'},'answerGuide':'The expected result is '+('48.' if remix else '42.'),'codeLanguage':'python','responseLength':'long'}
+                    if context.get('quickRemix'):proposal['question']='Remixed batch: What is the result?'
                     if remix:
                         original=context.get('sourceQuestion') or context['remixConstraints']['originalTask']
                         proposal['taskChanges']=[{'field':'question','before':original['question'],'after':proposal['question']}]
@@ -111,6 +112,8 @@ def main():
                             proposal['taskChanges'][0]['after']=original['question']
                     if context.get('mode')=='bulk':
                         rows=[{**proposal,'question':f'Batch question {i+1}: What is {i+6} times 7?','options':[str((i+6)*7),'24','100'],'answerGuide':f'The expected result is {(i+6)*7}.'} for i in range(context['count'])]
+                        if context.get('description')=='simulate long batch':
+                            for row in rows:row['question']+=' '+' '.join(['detail']*25)
                         if len(rows)>2:rows[2]['correctAnswer']=99
                         text=json.dumps({'questions':rows})
                     else:text=json.dumps(proposal)

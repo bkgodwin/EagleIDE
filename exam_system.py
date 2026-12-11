@@ -146,8 +146,9 @@ def recalculate(attempt):
     attempt['gradingPending'] = any(q['type'] in MANUAL_TYPES and q['id'] not in voided and answers.get(q['id'], {}).get('manualScore') is None for q in attempt['quiz']['questions'])
     attempt['gradingExcluded'] = attempt['effectiveTotalPoints'] == 0
     attempt['gradingRevision'] = attempt.get('gradingRevision', 0) + 1
-    for key in ('scoresReleasedAt', 'testReleasedAt', 'solutionsReleased'):
-        attempt.pop(key, None)
+    if not attempt.get('liveReview'):
+        for key in ('scoresReleasedAt', 'testReleasedAt', 'solutionsReleased'):
+            attempt.pop(key, None)
 
 
 def variant(question):
@@ -513,8 +514,9 @@ def register(app, eagle):
                 assignment['curveRevision'] = revision + 1
                 for state in assignment.get('examStudents', {}).values():
                     for attempt in state.get('attempts', []):
-                        for flag in ('scoresReleasedAt','testReleasedAt','solutionsReleased'):
-                            attempt.pop(flag, None)
+                        if not attempt.get('liveReview'):
+                            for flag in ('scoresReleasedAt','testReleasedAt','solutionsReleased'):
+                                attempt.pop(flag, None)
                 # Invalidate authoring sessions, but do not sync this class's curve to linked classes.
                 assignment['examRevision'] = assignment.get('examRevision', 0) + 1
                 audit(eagle, assignment, 'class_curve', {'curve':config, 'impact':impact})

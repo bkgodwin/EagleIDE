@@ -2011,6 +2011,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           updateAuthUI();
           await loadAssignments();
         });
+        socket.on('exam_content_updated',msg=>window.dispatchEvent(new CustomEvent('eagle-exam-content-updated',{detail:msg})));
         socket.on('assignment_workflow_updated', (msg) => {
           const dashboard = document.getElementById('teacherDashboardModal');
           if (TEACHER_TOKEN && dashboard?.style.display === 'flex' && dashboard.querySelector('#dash-reports.active')) {

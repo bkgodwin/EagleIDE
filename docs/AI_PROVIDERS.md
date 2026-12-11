@@ -207,3 +207,5 @@ from AI context.
 [error handling](https://openrouter.ai/docs/api/reference/errors-and-debugging),
 [OpenRouter reasoning controls](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens),
 [Ollama thinking controls](https://docs.ollama.com/capabilities/thinking).
+
+Bulk quick remixes and overlength warnings are documented in [Live exams and metered starts](EXAM_LIVE_UPDATES.md). Quick remixes revise the selected unsaved proposal and keep local history; acceptance remains required.
