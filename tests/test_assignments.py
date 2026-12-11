@@ -34,6 +34,9 @@ class AssignmentWorkflowTestCase(unittest.TestCase):
         self.classes_file = self.root / "classes.json"
         for directory in (self.assignments_dir, self.submissions_dir, self.user_files_dir):
             directory.mkdir(parents=True)
+        import exam_start_queue
+        from collections import OrderedDict
+        exam_start_queue._queues[str(self.assignments_dir.resolve())]={'items':OrderedDict(),'next':0,'interval':0}
 
         self.originals = {
             "ASSIGNMENTS_DIR": eagle.ASSIGNMENTS_DIR,

@@ -92,10 +92,20 @@
     const token=assignment.preview?context().TEACHER_TOKEN:studentToken();
     const previous=active;active={assignmentId:assignment.id,name:assignment.name,status:'starting',preview:!!assignment.preview};draw();
     const path=sessionPath(),pendingPause=pauseRecord?.assignmentId===assignment.id?pauseRecord:null;
-    let result;
-    try{await prepareDisplay(assignment.examPauseOnViolation!==false);if(!assignment.preview&&!previous){const ready=await api('/api/lab-exams/'+assignment.id+'/preflight');if(!ready.ready)throw Error(ready.checks.filter(c=>!c.ok).map(c=>c.name+' unavailable').join('; '));if(ready.coding&&!window.CodeMirror)throw Error('The code editor did not load. Refresh before starting; no attempt has been used.');}
-      if(pendingPause&&!await pendingPause.promise)await api(path,pendingPause.payload);if(epoch!==sessionEpoch||token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;result=await api(path,{action:'start',clientId});}
-    catch(error){if(epoch===sessionEpoch&&token===(assignment.preview?context().TEACHER_TOKEN:studentToken())){active=previous;draw();if(!active)releaseDisplay();}throw error;}
+    let result,ticket,cancel,cancelled=false;
+    try{await prepareDisplay(assignment.examPauseOnViolation!==false);
+      if(!assignment.preview&&!previous){
+        cancel=document.createElement('button');cancel.type='button';cancel.className='btn secondary';cancel.textContent='Cancel waiting';cancel.onclick=()=>{cancelled=true;};gate?.firstElementChild?.append(cancel);
+        let admission=await api('/api/lab-exams/'+assignment.id+'/admission',{action:'join',clientId});
+        while(!admission.ready){if(cancelled||epoch!==sessionEpoch||token!==studentToken())throw Error('Exam start cancelled. No attempt was used.');gate.querySelector('p').textContent=`Waiting to start · queue position ${admission.position}. Your exam timer has not started.`;await new Promise(resolve=>setTimeout(resolve,admission.pollAfterMs||1500));admission=await api('/api/lab-exams/'+assignment.id+'/admission',{action:'poll',clientId,ticket:admission.ticket});}
+        if(cancelled)throw Error('Exam start cancelled. No attempt was used.');ticket=admission.ticket;cancel.disabled=true;gate.querySelector('p').textContent='Opening your exam…';
+        await prepareDisplay(assignment.examPauseOnViolation!==false);
+        const ready=await api('/api/lab-exams/'+assignment.id+'/preflight');if(!ready.ready)throw Error(ready.checks.filter(c=>!c.ok).map(c=>c.name+' unavailable').join('; '));if(ready.coding&&!window.CodeMirror)throw Error('The code editor did not load. Refresh before starting; no attempt has been used.');
+      }
+      if(pendingPause&&!await pendingPause.promise)await api(path,pendingPause.payload);if(epoch!==sessionEpoch||token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;result=await api(path,{action:'start',clientId,admissionTicket:ticket});
+      if(result.queued)throw Error('Your start place expired. Open the exam again to join the queue.');}
+    catch(error){if(epoch===sessionEpoch&&token===(assignment.preview?context().TEACHER_TOKEN:studentToken())){active=previous;draw();if(!active)releaseDisplay();}if(cancelled)return false;throw error;}
+    finally{cancel?.remove();if(cancel&&!assignment.preview&&token===studentToken())api('/api/lab-exams/'+assignment.id+'/admission',{action:'cancel',clientId}).catch(()=>{});}
     if(epoch!==sessionEpoch||token!==(assignment.preview?context().TEACHER_TOKEN:studentToken()))return false;
     identity=token;active={assignmentId:assignment.id,name:assignment.name,preview:!!assignment.preview,...result.attempt};
     opening=result;
@@ -142,6 +152,7 @@
         const result=await api(`/api/lab-exams/${active.assignmentId}/session`,{action:'heartbeat',clientId});
         if(epoch!==sessionEpoch||token!==studentToken())return;
         active={...active,...result.attempt};
+        if(active.status==='active')await window.EagleLab?.getState?.().report?.refreshExam?.(active);
         if(!['active','paused'].includes(active.status)){const previous=active;finished();const state=window.EagleLab?.getState();if(state?.report?.assignmentId===previous.assignmentId){state.report.cancel();state.report=null;}restoreStudyAccess();return;}
       } else {
         const result=await api('/api/lab-exams/session');
@@ -164,6 +175,7 @@
     }
     finally{checking=false;}
   }
+  window.addEventListener('eagle-exam-content-updated',event=>{if(active?.assignmentId===event.detail?.assignmentId){lastPoll=0;poll();}});
   function mount(root,getSnapshot,{save=()=>Promise.resolve(true)}={}) {
     mounted=root;snapshot=getSnapshot;root.classList.add('lab-exam-document');draw();
     root.querySelectorAll('[data-report-print],[data-report-nav-toggle],[data-float-minimize],[data-float-restore],.lab-report-navigation').forEach(b=>b.remove());
@@ -188,17 +200,19 @@
       };
       clearInterval(timerInterval);timerInterval=setInterval(tick,1000);tick();
     }
-    if(active?.readAloud){
-      if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){const note=document.createElement('p');note.textContent='Read aloud is unavailable in this browser. Ask your teacher for assistance.';root.querySelector('.lab-report-page').prepend(note);}
+    function syncSpeech(){
+      if(!active?.readAloud){root.querySelectorAll('.exam-speak,[data-speech-note]').forEach(el=>el.remove());window.speechSynthesis?.cancel();return;}
+      if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){if(root.querySelector('[data-speech-note]'))return;const note=document.createElement('p');note.dataset.speechNote='';note.textContent='Read aloud is unavailable in this browser. Ask your teacher for assistance.';root.querySelector('.lab-report-page').prepend(note);}
       else root.querySelectorAll('.lab-report-prompt,.lab-report-options label>span').forEach(target=>{
-        const button=document.createElement('button');button.type='button';button.className='exam-speak';button.title='Read aloud';button.setAttribute('aria-label','Read '+(target.matches('.lab-report-prompt')?'question':'answer option')+' aloud');
+        if(target.querySelector('.exam-speak'))return;const button=document.createElement('button');button.type='button';button.className='exam-speak';button.title='Read aloud';button.setAttribute('aria-label','Read '+(target.matches('.lab-report-prompt')?'question':'answer option')+' aloud');
         button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5 6 9H3v6h3l5 4zM15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/></svg>';
         const text=target.textContent;
         button.onclick=event=>{event.preventDefault();event.stopPropagation();if(active?.status!=='active')return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=document.documentElement.lang||'en-US';const voices=speechSynthesis.getVoices();utterance.voice=voices.find(v=>v.localService&&v.lang.startsWith(utterance.lang.split('-')[0]))||null;utterance.onerror=e=>{if(!['interrupted','canceled'].includes(e.error)){button.title='Read aloud unavailable. Check device speech settings.';button.setAttribute('aria-label',button.title);}};speechSynthesis.speak(utterance);};
         target.append(button);
       });
     }
-    return()=>{disposeTools?.();clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
+    window.addEventListener('eagle-exam-state-changed',syncSpeech);syncSpeech();
+    return()=>{window.removeEventListener('eagle-exam-state-changed',syncSpeech);disposeTools?.();clearInterval(timerInterval);window.speechSynthesis?.cancel();if(mounted===root){mounted=null;snapshot=null;draw();}};
   }
   async function restoreStudyAccess(){await context().refreshClassSelection?.();if(window.EagleLab?.refreshAfterExam)window.EagleLab.refreshAfterExam();else window.EagleLabAccess?.refresh?.(null,true);}
   async function finished({abandon=false}={}) {
@@ -267,5 +281,5 @@
   setTimeout(poll,0);
 
   const teacherReview = assignment => window.EagleFeatures.openExamDashboard(assignment);
-  window.LabExams={attempt:()=>active?{id:active.id,assignmentId:active.assignmentId,status:active.status,deadlineAt:active.deadlineAt}:null,recoverPreview,autocompleteEnabled,setAutocompleteEnabled,prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,takeOpening:()=>{const value=opening;opening=null;return value;},confirm:message=>window.ExamStudentTools.confirm(mounted,message),confirmAction:action=>window.ExamStudentTools.confirmTagged(mounted,action),headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
+  window.LabExams={attempt:()=>active?{id:active.id,assignmentId:active.assignmentId,status:active.status,deadlineAt:active.deadlineAt,contentRevision:active.contentRevision||0}:null,recoverPreview,autocompleteEnabled,setAutocompleteEnabled,prepareDisplay,releaseDisplay,begin,pause,mount,finished,registerSurface,teacherReview,shortPaste,ownsTarget,takeOpening:()=>{const value=opening;opening=null;return value;},confirm:message=>window.ExamStudentTools.confirm(mounted,message),confirmAction:action=>window.ExamStudentTools.confirmTagged(mounted,action),headers:()=>active?{'X-Exam-Client':clientId}:{},clientId:()=>clientId,isActive:()=>!!active,isPaused:()=>!!active&&active.status!=='active'};
 })();

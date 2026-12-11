@@ -293,13 +293,12 @@ agenda, IDE assignments Exams tab, and student dashboard Exams menu. Dedicated
 `latestScore` includes provisional credit with a pending label; `bestScore` and
 mastery remain fully graded only. `testReleasedAt` separately authorizes detailed
 review/media; `scoresReleasedAt` alone must never unlock dedicated questions.
-Grade changes revoke both flags. Legacy report-exam releases stay compatible.
+Dedicated released reviews stay live through grading changes; legacy report-exam releases retain their old revocation behavior.
 Dedicated test releases also store an explicit `solutionsReleased` boolean per
 attempt. Question/response-only review must strip every answer key and
 `solutionExplanation` server-side. Opt-in solution review projects shuffled MC
 indices, accepted fill answers and the selected immutable written/coding solution;
-teacher grading always receives that solution. Grade edits and hiding test review
-revoke solution release. `examAttemptLimit` (1–100, default 1) is a total per-student
+teacher grading always receives that solution. Hiding test review revokes solution access; grading changes keep an explicitly released dedicated review current. `examAttemptLimit` (1–100, default 1) is a total per-student
 class allowance enforced on start; lowering it never removes or stops attempts,
 and individual retest/returned-work approvals remain independent.
 
@@ -1838,6 +1837,37 @@ Before handing work back:
 4. Confirm authorization and path boundaries for new server behavior.
 5. Update this file if the repository map, startup process, tests, or architectural boundaries changed.
 
+
+## Live exam corrections and admission
+
+`exam_start_queue.py` is a bounded, account/exam/tab-bound nonblocking FIFO for
+new starts (0.75-second spacing, 25-second abandoned-place lease, 1,000 places).
+Admission polling returns metadata, never questions. Validate fresh access and
+attempt limits before creating an attempt, even for a direct session request;
+waiting never starts the deadline. Resumes/previews remain independent. Do not
+sleep under the assignment lock. The single-process queue is intentionally
+transient. Unit fixtures configure zero spacing only for their own temporary root.
+
+`exam_live_updates.py` permits audited edits to existing selected question versions.
+Preserve structural IDs/order, response/choice mappings and deadlines. Original
+quiz/response references and the private audit retain evidence. Assign a new quiz
+and remove the old lazy Record quiz reference before publishing its new immutable
+object; compact_record intentionally reuses an unmodified quiz reference.
+Automatic questions rescore; changed manual items need regrading. Notify only the
+class room with assignment metadata, with heartbeat contentRevision as fallback.
+The client flushes unsaved work before refreshing. Current roster read-aloud is
+refreshed on heartbeats and speaker controls synchronize without a reload.
+
+Dedicated test review can be released while grading is pending when class access
+is closed. Global release policy covers completed attempts; per-attempt hide is
+an override. Keep explicit solution opt-in and score visibility independent.
+Already released reviews retain release flags through grading/correction/curve
+changes; private metadata polling updates open reviews. Legacy release behavior
+stays compatible. `docs/EXAM_LIVE_UPDATES.md`, `test_live_exam_changes.py`,
+`test_exam_start_queue.py` and `live_exam_browser_checks.mjs` cover these boundaries.
+Bulk quick remixes revise an unsaved proposal, keep bounded local version history,
+and require acceptance before persistence. Overlength proposals carry a warning;
+never relax format, size, solution or truncation validation.
 
 ## Exam system checkpoint (December 2026)
 

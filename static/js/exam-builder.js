@@ -65,9 +65,9 @@
     const frozen=existing?.linkedAttemptsStarted||Object.values(existing?.examStudents||{}).some(s=>s.attempts?.length);
     studio=window.ExamStudio?.builder(page,{state,questions,payload,changed,status,frozen});
     page.addEventListener('exam-pool-changed',render);
-    if(frozen)status.textContent='Attempts have started. Copy this exam to change its questions or timing.';
+    if(frozen)status.textContent='Live corrections: existing questions can be edited and rescored. The question pool and timing stay fixed.';
     function edit(index,version=-1){
-      if(frozen||!ready())return;
+      if(!ready())return;
       const question=questions[index];
       const draft=[structuredClone(version<0?question:question.versions[version])];
       delete draft[0].versions;
@@ -91,7 +91,7 @@
       page.querySelectorAll('[data-remix]').forEach(b=>b.onclick=()=>{if(!ready())return;const q=questions[Number(b.dataset.remix)];if((q.versions?.length||0)>=11){status.textContent='Use at most 12 versions.';return;}window.ExamQuestionAI.open({...authoring(),type:q.type,classId:page.querySelector('[data-class]').value,source:q,onAccept:proposal=>{if(page.isConnected){(q.versions||=[]).push({...proposal,id:q.id});changed();render();}}});});
       page.querySelectorAll('[data-edit-version]').forEach(b=>b.onclick=()=>edit(...b.dataset.editVersion.split(':').map(Number)));
       page.querySelectorAll('[data-remove-version]').forEach(b=>b.onclick=()=>{const [i,n]=b.dataset.removeVersion.split(':').map(Number);questions[i].versions.splice(n,1);changed();render();});
-      if(frozen)page.querySelectorAll('[data-pool] button,[data-format],[data-bulk-open]').forEach(b=>b.disabled=true);
+      if(frozen){page.querySelectorAll('[data-pool] button,[data-format],[data-bulk-open]').forEach(b=>b.disabled=true);page.querySelectorAll('[data-edit],[data-edit-version]').forEach(b=>b.disabled=false);}
     }
     page.querySelectorAll('[data-format]').forEach(b=>b.onclick=()=>{
       if(!ready())return;

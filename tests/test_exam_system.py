@@ -97,6 +97,7 @@ class ExamSystemTests(unittest.TestCase):
         self.assertEqual(grade.status_code,200,grade.json)
         summary=lab_exams.student_summary(self.stored(a),self.student_email)
         for key in ['bestScore','recordedScore','latestScore','percent']:self.assertIsNone(summary[key],key)
+        self.control(a,'close')
         self.control(a,'release_test',includeSolutions=False)
         review=self.get(a,'review',self.student_headers)
         self.assertFalse(review.json['scoreVisible'])

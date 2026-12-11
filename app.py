@@ -10600,6 +10600,7 @@ def _save_assignment(assignment: Dict[str, Any]) -> bool:
         try:
             assignment = _normalize_assignment_schema(assignment)
             assignment["storageVersion"] = 2
+            content_changed=assignment.pop('_liveContentChanged',False)
             archive_requested = assignment.pop('_archiveRequested', False) or not path.exists()
             pending_audit = assignment.get('_examAuditPending', [])
             if archive_requested:
@@ -10618,6 +10619,8 @@ def _save_assignment(assignment: Dict[str, Any]) -> bool:
                 except Exception:
                     app.logger.warning('Exam action saved; private audit outbox will retry')
             source_assignment.pop('_archiveRequested', None)
+            source_assignment.pop('_liveContentChanged',None)
+            if content_changed:socketio.emit('exam_content_updated',{'assignmentId':assignment['id']},to=f'class_{assignment.get("targetClassId")}_students')
             assignment_development.invalidate_policy()
             return True
         except Exception as e:
@@ -11026,8 +11029,13 @@ def _update_assignment_locked(data=None, *, prepare_only=False):
             if type(data[option]) is not bool:
                 return jsonify(ok=False, error='Randomization settings must be true or false'), 400
             assignment[option] = data[option]
-    if lab_exams.enabled(assignment) and "quiz" in data and (data["quiz"].get("questions") if isinstance(data["quiz"], dict) else None) != (assignment.get("quiz") or {}).get("questions") and lab_exams.has_attempts(assignment):
-        return jsonify(ok=False, error="Copy the exam to change questions after attempts have started"), 409
+    previous_exam_quiz=copy.deepcopy(assignment.get('quiz')) if assignment.get('assignmentType')=='exam' and 'quiz' in data and lab_exams.has_attempts(assignment) else None
+    if previous_exam_quiz is not None:
+        import exam_live_updates
+        try:exam_live_updates.validate(previous_exam_quiz,data['quiz'])
+        except (ValueError,TypeError,KeyError) as exc:return jsonify(ok=False,error=str(exc)),400
+    elif lab_exams.enabled(assignment) and 'quiz' in data and lab_exams.has_attempts(assignment) and data['quiz']!=assignment.get('quiz'):
+        return jsonify(ok=False,error='Copy a legacy report exam before changing questions'),409
     if lab_exams.enabled(assignment) and lab_exams.has_attempts(assignment) and data.get("classId", assignment.get("targetClassId")) != assignment.get("targetClassId"):
         return jsonify(ok=False, error="Copy the exam to change its class after attempts have started"), 409
     for option in ('examTopics', 'examDefaultPoints', 'examStudyMaterials', 'examSettings', 'examSections'):
@@ -11164,6 +11172,8 @@ def _update_assignment_locked(data=None, *, prepare_only=False):
     ):
         return jsonify(ok=False, error="An assignment with this name already exists in the selected class"), 409
     
+    if previous_exam_quiz is not None:
+        exam_live_updates.apply(sys.modules[__name__],assignment,previous_exam_quiz)
     if prepare_only:
         return assignment
     if _save_assignment(assignment):

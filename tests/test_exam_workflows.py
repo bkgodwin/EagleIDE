@@ -43,6 +43,7 @@ class ExamWorkflowTests(unittest.TestCase):
         self.assertEqual(grade.status_code,200,grade.json)
         self.assertEqual(self.control(a,'release_scores').status_code,200)
         self.assertEqual(self.client.get(url,headers=self.student_headers).status_code,403)
+        self.control(a,'close')
         self.assertEqual(self.control(a,'release_test').status_code,200)
         view=self.client.get(url,headers=self.student_headers)
         self.assertEqual(view.status_code,200,view.json)

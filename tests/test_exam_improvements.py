@@ -54,6 +54,7 @@ class ExamImprovementsTests(unittest.TestCase):
         result=self.client.post('/api/quiz/submit',headers=self.exam_headers,json={'assignmentId':a['id'],'quizResponses':[{'questionId':'choice','answer':answer}]})
         self.assertEqual(result.status_code,200,result.json)
         self.assertTrue(self.get(a,'teacher?summary=1').json['students'][0]['attempts'][-1]['fullyScored'])
+        self.control(a,'close')
         self.control(a,'release_test',includeSolutions=True)
         review=self.get(a,'review',self.student_headers).json
         self.assertCountEqual(review['quiz']['questions'][0]['options'],snippets)

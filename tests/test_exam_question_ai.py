@@ -173,6 +173,18 @@ class QuestionReliabilityTests(unittest.TestCase):
         self.assertNotIn('For REMIX',questions.author_prompt(context,'multiple_choice',False))
         self.assertIn('Default to exactly one correct option',questions.author_prompt(context,'multiple_choice',False))
 
+    def test_overlength_question_is_reviewable_with_a_warning_and_quick_options_use_revision(self):
+        raw={**self.question(),'question':' '.join(['word']*25)}
+        response,_=self.local(json.dumps(raw),questionLength=1)
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(response.json['lengthWarning'],{'words':25,'limit':20})
+        for option,instruction in questions.QUICK_REMIX.items():
+            result,payload=self.local(json.dumps(self.question()),proposal=self.question(),quickRemix=option)
+            self.assertEqual(result.status_code,200,result.json)
+            context=json.loads(payload['prompt'].split('\n',1)[1]);self.assertEqual(context['revisionFeedback'],instruction)
+            self.assertNotIn('sourceQuestion',context)
+        self.assertEqual(self.proposal(quickRemix='arbitrary instruction',proposal=self.question()).status_code,400)
+
     def bulk(self,rows,**options):
         data={'classId':self.class_one,'name':'Biology quiz','examTopics':'Photosynthesis, respiration','examDefaultPoints':4,'type':'multiple_choice','count':len(rows),**options}
         with patch.object(eagle.requests,'post',return_value=fixtures.Response({'response':json.dumps({'questions':rows})})) as post:

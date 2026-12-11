@@ -1,5 +1,7 @@
 # Exams
 
+See [Live exams and metered starts](EXAM_LIVE_UPDATES.md) for the current startup queue, live corrections, accommodations and review behavior.
+
 Choose **Create new exam** beside **Create new assignment** in the teacher's
 assignment dashboard. Exams remain in that assignment library, with the same
 folders, copying and management tools. They use their own builder and
@@ -92,7 +94,7 @@ Scores alone never reveal questions or answers. Review release offers questions
 and original responses, or questions, responses and solutions. Only the latter
 includes correct choices, accepted answers and written/coding solutions. Review
 never includes unused variants or other students' responses. **Hide test review**
-revokes review access; grade edits revoke earlier releases.
+revokes review access. Grading updates an already released dedicated review.
 
 An **Exam Date** places a special card on the class agenda, independently of
 published lesson text and assignment due dates. Weekend exams appear beneath the
@@ -132,8 +134,7 @@ Teacher-returned work starts a new authorized attempt with its own time limit.
 In the roster's **Edit accommodations**, set the timed-exam multiplier
 (1–5, such as 1.5 for 50% extra time) and **Read exam questions and answer options
 aloud**. These are separate from assignment deadline weekdays. The effective
-duration and adjustment note appear on the student's agenda card. Timing and
-read-aloud settings are captured when an attempt starts; other students'
+duration and adjustment note appear on the student's agenda card. Timing is captured when an attempt starts; read-aloud permission refreshes during the attempt; other students'
 accommodations are never exposed.
 
 Written, fill-in-the-blank and multiple-choice questions can include a read-only
@@ -173,9 +174,9 @@ not proof of misconduct or a secure kiosk. See
 
 Existing report exams remain readable. Open one through **Edit** in the
 assignment dashboard, choose its Exam Date, and save to move it into the new
-system. Existing attempts and choice mappings are retained. Questions, class,
-pool size and timing remain immutable after the first attempt; copy the exam for
-new content. Titles, student instructions and the schedule date can still change.
+system. Existing attempts and choice mappings are retained. Pool structure, class and timing remain fixed after the first attempt. Existing
+questions can be corrected and rescored; original evidence is retained. Copy the
+exam for structural changes. Titles, student instructions and the schedule date can still change.
 
 Regression coverage: `tests/test_exam_builder.py` plus the existing exam suites.
 Run `node tests/exam_builder_browser_checks.mjs` with the same `EAGLE_LAB_*`
@@ -203,7 +204,7 @@ existing bounded syntax highlighter and never runs automatically.
 or questions, responses, and solutions. The second choice also shows correct MC
 options and accepted fill answers beside each student's original response. The
 first choice omits answer keys from the response itself. Hiding review or changing
-a grade revokes the release; releasing scores alone still does not release review.
+a grade updates an already released dedicated review; releasing scores alone still does not release review.
 
 The Exam dashboard's **Total attempts per student** control applies a total of
 1–100 attempts to the whole class (default 1), including attempts already used.
@@ -286,5 +287,5 @@ Scores are capped at 0–100%, so a capped result may miss the target mean.
 Curves change displayed percentages, letters, statistics and exports while
 preserving original question points. Replacing a curve always uses the original
 scores, so adjustments do not compound. Curves stay specific to the class even
-when exam authoring is linked. Previous score/test-review releases are revoked;
+when exam authoring is linked. Already released dedicated reviews update to show the changed score;
 automatic score visibility still applies. CSV includes raw and curved percentages.

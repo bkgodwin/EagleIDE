@@ -20,7 +20,7 @@ class ExamReviewUpdatesTests(unittest.TestCase):
     stored = workflows.ExamWorkflowTests.stored
     preview = workflows.ExamWorkflowTests.preview
 
-    def test_solutions_stay_private_until_explicit_release_and_grade_changes_revoke_it(self):
+    def test_solutions_stay_private_until_explicit_release_and_grade_changes_update_it(self):
         questions = [
             {'id': 'code', 'type': 'coding_response', 'question': 'Print two.', 'points': 1,
              'codeLanguage': 'python', 'solutionExplanation': 'print(2)'},
@@ -50,6 +50,7 @@ class ExamReviewUpdatesTests(unittest.TestCase):
         teacher = self.client.get(f'/api/lab-exams/{a["id"]}/attempts/{private["id"]}?student_email={self.student_email}', headers=self.teacher_headers)
         self.assertIn('print(2)', teacher.text)
         url = f'/api/lab-exams/{a["id"]}/review'
+        self.control(a,'close')
         self.assertEqual(self.control(a, 'release_test', includeSolutions='yes').status_code, 400)
         for include in (False, True, False):
             self.assertEqual(self.control(a, 'release_test', includeSolutions=include).status_code, 200)
@@ -70,8 +71,9 @@ class ExamReviewUpdatesTests(unittest.TestCase):
         changed = self.client.post(f'/api/lab-exams/{a["id"]}/grade', headers=self.teacher_headers,
                                   json={'email': self.student_email, 'attemptId': private['id'], 'revision': private['gradingRevision'], 'questionId': 'code', 'score': 0})
         self.assertEqual(changed.status_code, 200, changed.json)
-        self.assertEqual(self.client.get(url, headers=self.student_headers).status_code, 403)
-        self.assertNotIn('solutionsReleased', lab_exams.current(self.stored(a), self.student_email))
+        updated=self.client.get(url, headers=self.student_headers)
+        self.assertEqual(updated.status_code,200,updated.json)
+        self.assertTrue(lab_exams.current(self.stored(a), self.student_email)['solutionsReleased'])
 
     def test_class_attempt_limit_is_enforced_without_deleting_work_or_individual_retests(self):
         a = self.create()
