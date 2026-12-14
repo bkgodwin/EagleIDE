@@ -65,6 +65,22 @@
     const frozen=existing?.linkedAttemptsStarted||Object.values(existing?.examStudents||{}).some(s=>s.attempts?.length);
     studio=window.ExamStudio?.builder(page,{state,questions,payload,changed,status,frozen});
     page.addEventListener('exam-pool-changed',render);
+    const csvTools=document.createElement('div');csvTools.className='exam-package-tools';csvTools.innerHTML='<button class="btn secondary" type="button" data-csv-template>Download CSV template</button><button class="btn secondary" type="button" data-csv-import>Import questions from CSV</button><input type="file" accept=".csv,text/csv" data-csv-file hidden>';
+    page.querySelector('.exam-builder-header').append(csvTools);
+    csvTools.querySelector('[data-csv-template]').onclick=async()=>{try{const token=ctx().TEACHER_TOKEN,response=await fetch('/api/exams/questions/template.csv',{headers:{'X-Teacher-Token':token},signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('Could not download CSV template');const text=await response.text();if(token!==ctx().TEACHER_TOKEN||!page.isConnected)return;window.ExamStudio.download(text,'exam-questions-template.csv','text/csv;charset=utf-8');}catch(e){status.textContent=e.message;}};
+    const csvHelp=document.createElement('details');csvHelp.innerHTML='<summary>CSV format help</summary><p>Use UTF-8 CSV with the template headers. Replace or remove the example rows. Use option_a through option_f and answer letters such as B or A|C. For 7–20 choices, use options_json with a JSON array instead of option columns. Separate accepted answers and checklist steps with |. Quote cells containing commas, quotes or newlines. Import up to 200 items within 2 MB; imported items are added only after preview. Images and diagrams use the question editor or exam package importer.</p>';csvTools.append(csvHelp);
+    csvTools.querySelector('[data-csv-import]').disabled=!!frozen;
+    csvTools.querySelector('[data-csv-import]').onclick=()=>{if(ready())csvTools.querySelector('input').click();};
+    csvTools.querySelector('input').onchange=async event=>{
+      const file=event.target.files[0];if(!file)return;
+      const button=csvTools.querySelector('[data-csv-import]');button.disabled=true;
+      try{if(file.size>2*1024*1024)throw Error('CSV must fit within 2 MB');const decoder=new TextDecoder('utf-8',{fatal:true}),csv=decoder.decode(await file.arrayBuffer());const result=await api('/api/exams/questions/import-csv',{classId:page.querySelector('[data-class]').value,csv});if(!page.isConnected)return;
+        if(questions.length+result.questions.length>200)throw Error('The combined pool exceeds 200 questions. No questions were added.');
+        const dialog=document.createElement('dialog');dialog.className='exam-policy-dialog';dialog.innerHTML='<h2>Review CSV questions</h2><p>Questions will be added to this draft. Review them before saving the exam. CSV supports multiple choice, written, coding, fill-in, checklist and instruction items. Use | between answer letters, accepted answers or checklist steps; quote cells containing commas or newlines.</p><ol></ol><button class="btn run" type="button" data-accept-csv>Add questions to draft</button><button class="btn secondary" type="button" data-cancel-csv>Cancel</button>';
+        for(const q of result.questions){const li=document.createElement('li');li.textContent=q.type+' · '+q.question.slice(0,180);dialog.querySelector('ol').append(li);}page.append(dialog);dialog.showModal();dialog.onkeydown=e=>e.stopPropagation();dialog.onclose=()=>dialog.remove();dialog.querySelector('[data-cancel-csv]').onclick=()=>dialog.close();dialog.querySelector('[data-accept-csv]').onclick=()=>{if(questions.length+result.questions.length>200){status.textContent='The combined pool exceeds 200 questions.';return;}questions.push(...result.questions);changed();render();dialog.close();status.textContent=result.questions.length+' CSV questions added to the draft. Save when ready.';};
+      }catch(e){if(page.isConnected)status.textContent=e.message;}finally{event.target.value='';if(page.isConnected)button.disabled=!!frozen;}
+    };
+
     if(frozen)status.textContent='Live corrections: existing questions can be edited and rescored. The question pool and timing stay fixed.';
     function edit(index,version=-1){
       if(!ready())return;

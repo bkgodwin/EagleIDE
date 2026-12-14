@@ -17,7 +17,7 @@ test('home clears personal agenda data across accounts and ignores the previous 
     selectedHomeClass:()=>selected,authHeaders:()=>({}),readableWeek:week=>week,
     fetchJson:()=>++calls===1?one.promise:two.promise,
     window:{LessonPlanRenderer:{render:(host,data)=>host.textContent=data.label}}};
-  vm.createContext(sandbox);vm.runInContext(extract('loadHomePlan'),sandbox);
+  vm.createContext(sandbox);vm.runInContext("let homePending=null;\n"+extract('loadHomePlanRequest')+'\n'+extract('loadHomePlan'),sandbox);
   const first=sandbox.loadHomePlan();
   account={USER_TOKEN:'second'};selected='two';
   const second=sandbox.loadHomePlan();
@@ -29,6 +29,15 @@ test('home clears personal agenda data across accounts and ignores the previous 
   account={};await sandbox.loadHomePlan();
   assert.equal(nodes.studentLessonPlanHost.textContent,'');
   assert.equal(nodes.studentLessonPlanSection.hidden,true);
+});
+
+test('identical agenda calls share one request and retry after it settles',async()=>{
+  const pending=deferred();let calls=0;
+  const node={textContent:'',classList:{remove(){},add(){}}};
+  const sandbox={state:{homeRequest:0,homeScope:''},$:()=>({...node}),context:()=>({USER_TOKEN:'one'}),selectedHomeClass:()=> 'class',authHeaders:()=>({}),readableWeek:x=>x,fetchJson:()=>{calls++;return pending.promise;},window:{LessonPlanRenderer:{render(){}}}};
+  vm.createContext(sandbox);vm.runInContext("let homePending=null;\n"+extract('loadHomePlanRequest')+'\n'+extract('loadHomePlan'),sandbox);
+  const a=sandbox.loadHomePlan(),b=sandbox.loadHomePlan();assert.equal(a,b);assert.equal(calls,1);
+  pending.resolve({selected_week:'2026-12-07'});await a;await sandbox.loadHomePlan();assert.equal(calls,2);
 });
 
 function publisher() {

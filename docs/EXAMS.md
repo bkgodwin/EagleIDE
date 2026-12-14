@@ -289,3 +289,8 @@ preserving original question points. Replacing a curve always uses the original
 scores, so adjustments do not compound. Curves stay specific to the class even
 when exam authoring is linked. Already released dedicated reviews update to show the changed score;
 automatic score visibility still applies. CSV includes raw and curved percentages.
+
+
+The builder also provides **Download CSV template** and **Import questions from
+CSV**. Imports preview questions before adding them to the draft and report row
+errors without partially importing the file. See [CSV format help](EXAM_CSV.md).

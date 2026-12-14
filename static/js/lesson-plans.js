@@ -910,7 +910,14 @@
     finally {if(button.isConnected) button.disabled=false;}
   }
 
-  async function loadHomePlan(week = '', classIdHint = '') {
+  let homePending=null;
+  function loadHomePlan(week='',classIdHint=''){
+    if(window.PublicLessons?.guest())return window.PublicLessons.load(week);
+    const c=context(),key=JSON.stringify([c.USER_TOKEN||'',c.TEACHER_TOKEN||'',selectedHomeClass(classIdHint),week]);
+    if(homePending?.key===key)return homePending.promise;
+    const pending={key};pending.promise=loadHomePlanRequest(week,classIdHint).finally(()=>{if(homePending===pending)homePending=null;});homePending=pending;return pending.promise;
+  }
+  async function loadHomePlanRequest(week = '', classIdHint = '') {
     if(window.PublicLessons?.guest())return window.PublicLessons.load(week);
     if($('publicAgendaControls'))$('publicAgendaControls').hidden=true;
     $('studentLessonPlanHost')?.removeAttribute?.('data-public-view');
