@@ -40,3 +40,16 @@ body.light-mode .exam-builder{--bg:#f2f5fa;--text:#172941;--muted:#52657c;--pane
 .exam-package-tools { display:flex; flex-wrap:wrap; gap:6px; }
 
 .exam-choice-row{align-items:flex-start}.exam-choice-body{flex:1;min-width:0}.exam-choice-body textarea{width:100%;box-sizing:border-box;resize:vertical}.exam-choice-body select{margin-bottom:6px}.exam-choice-body textarea[spellcheck=false]{font-family:monospace;white-space:pre;overflow:auto}
+
+.exam-selection-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; }
+.exam-item-select { display:flex; align-items:center; min-width:32px; min-height:44px; }
+.exam-item-select input[type=checkbox] { width:24px; height:24px; margin:4px; cursor:pointer; }
+.exam-csv-prompt textarea { width:100%; box-sizing:border-box; font:13px/1.5 monospace; resize:vertical; }
+
+/* Keep primary actions and long import errors readable as CSV tools wrap. */
+.exam-builder-header { flex-wrap:wrap; gap:12px; }
+.exam-builder-header > div:first-child { flex:1 1 180px; min-width:180px; }
+.exam-builder-header > div:nth-child(2) { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; flex:1 1 420px; min-width:0; }
+.exam-builder-header [data-save-state] { flex:1 1 100%; max-width:none; line-height:1.5; overflow-wrap:anywhere; }
+.exam-builder-header > .exam-package-tools { flex:1 1 100%; min-width:0; }
+@media(max-width:800px) { .exam-builder-header > div:nth-child(2) { justify-content:flex-start; } }
