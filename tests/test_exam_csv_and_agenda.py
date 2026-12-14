@@ -81,3 +81,26 @@ class ImportAndAgendaTests(unittest.TestCase):
             first=agenda_catalog.assignments(eagle,self.class_one)
             with patch('agenda_catalog.json.loads',side_effect=AssertionError('warm other-class parse')):
                 self.assertEqual(agenda_catalog.assignments(eagle,self.class_one),first)
+
+    def test_reference_code_and_shell_metadata_roundtrip_and_validate(self):
+        def source(row):
+            out=io.StringIO(newline='');writer=csv.DictWriter(out,fieldnames=exam_csv.COLUMNS);writer.writeheader();writer.writerow(row);return out.getvalue()
+        row={'type':'multiple_choice','question':'What prints?','points':1,'option_a':'1','option_b':'2','correct_answers':'B','code_snippet':'const n = 2;\nconsole.log(n);','language':'javascript','shell_enabled':'true'}
+        imported=self.upload(source(row));self.assertEqual(imported.status_code,200,imported.json)
+        q=imported.json['questions'][0];self.assertEqual(q['codeSnippet'],row['code_snippet']);self.assertEqual(q['codeLanguage'],'javascript');self.assertTrue(q['shellEnabled'])
+        saved=self.create(quiz={'questions':[q]},examQuestionCount=1);self.assertEqual(self.stored(saved)['quiz']['questions'][0]['codeSnippet'],row['code_snippet'])
+        for kind in ('written','fill_blank'):
+            value={**row,'type':kind,'accepted_answers':'two'};self.assertEqual(self.upload(source(value)).status_code,200)
+        for changes in ({'shell_enabled':'maybe'},{'code_snippet':''},{'language':'sql'},{'code_snippet':'x'*20001},{'type':'coding_response'}):
+            bad=self.upload(source({**row,**changes}));self.assertEqual(bad.status_code,400,bad.json)
+        legacy=self.upload('type,question,option_a,option_b,correct_answers\nmultiple_choice,Pick one,One,Two,A')
+        self.assertEqual(legacy.status_code,200,legacy.json);self.assertNotIn('codeSnippet',legacy.json['questions'][0])
+
+    def test_csv_prompt_is_teacher_only_and_uses_the_actual_template_header(self):
+        response=self.client.get('/api/exams/questions/csv-prompt',headers=self.teacher_headers)
+        self.assertEqual(response.status_code,200,response.json)
+        prompt=response.json['prompt'];self.assertIn(','.join(exam_csv.COLUMNS),prompt)
+        for text in ['code_snippet','shell_enabled','starter_code','options_json','UTF-8','double quote','200 items','preview']:
+            self.assertIn(text,prompt)
+        self.assertEqual(self.client.get('/api/exams/questions/csv-prompt',headers=self.student_headers).status_code,403)
+        self.assertEqual(self.client.get('/api/exams/questions/csv-prompt').status_code,403)

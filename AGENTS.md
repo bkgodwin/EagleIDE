@@ -1960,3 +1960,16 @@ in-flight account/class/week requests without caching completed responses.
 `exam_csv_home_browser_checks.mjs` cover CSV proposals, cache freshness/privacy,
 account isolation, concurrent agenda requests and the responsive browser workflow.
 The browser test uses the temporary EAGLE_LAB_* fixture in Chromium or WebKit.
+
+
+CSV `code_snippet` maps to authoring `codeSnippet` (visible to the admitted student) for MC/written/fill-in
+reference code; `language` maps to `codeLanguage`, and `shell_enabled` explicitly
+opts into the existing isolated reference runner. `starter_code` remains editable
+coding-response starter text. The teacher-only `/api/exams/questions/csv-prompt`
+returns copyable external-AI instructions generated from the same column list as
+the template. No exam data or external AI call is involved in displaying it.
+The builder's item selection and CSV undo use stable IDs. Undo removes only the
+last still-present imported batch, retaining unrelated draft edits. Its bounded
+20-batch ID history is retained with the account-scoped recovery journal and ends
+on a completed save/close. Structural operations stay disabled for linked started
+attempts; server authoring validation remains authoritative.
