@@ -1934,3 +1934,29 @@ grading revision and permits stopping after the current question. Images remain
 for teacher grading. `fullyScored` metadata drives the green Scored roster tag.
 `test_exam_improvements.py` and `exam_improvements_browser_checks.mjs` cover linked
 editing/conflicts, curves, optional solutions, code options and responsive insights.
+
+
+## Exam CSV and Home agenda reads
+
+`exam_csv.py` registers teacher-only CSV template and import-proposal routes under
+`/api/exams/questions/`. Imports validate the currently owned class, UTF-8 size,
+headers, row count and existing question rules; one invalid row rejects the whole
+proposal. Import does not mutate an exam or archive. The builder previews the
+proposal and adds it to the current draft only on acceptance. Structural imports
+are disabled once linked attempts have started. Format help is in the builder and
+`docs/EXAM_CSV.md`.
+
+`agenda_catalog.py` projects assignment JSON into bounded metadata-only snapshots
+for lesson-plan agenda reads. It strips submissions, question/answer content and
+lazy evidence references before normalization, and never runs submission-file
+migration. Stat signatures refresh changes and remove deleted entries; cache
+entries and memory are bounded. Authorization, deadline/window calculation and
+per-student score projection still execute per request. The cache is not used
+for admission or grading authority. Cold reads still enumerate assignment files;
+this is not a production capacity guarantee. `lesson-plans.js` shares identical
+in-flight account/class/week requests without caching completed responses.
+
+`tests/test_exam_csv_and_agenda.py`, `lesson_plan_ui.test.js` and
+`exam_csv_home_browser_checks.mjs` cover CSV proposals, cache freshness/privacy,
+account isolation, concurrent agenda requests and the responsive browser workflow.
+The browser test uses the temporary EAGLE_LAB_* fixture in Chromium or WebKit.

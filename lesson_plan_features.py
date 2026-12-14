@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import agenda_catalog
+
 from datetime import date, datetime, timedelta
 from html import escape as html_escape, unescape as html_unescape
 from ipaddress import ip_address
@@ -295,7 +297,7 @@ def register(
         if eagle is None or not (student or teacher):
             return {}
         result = {}
-        for assignment in eagle._list_assignments():
+        for assignment in (agenda_catalog.assignments(eagle,cls['id']) if hasattr(eagle,'ASSIGNMENTS_DIR') else eagle._list_assignments()):
             if assignment.get('targetClassId') != cls['id']:
                 continue
             if not teacher and not (assignment.get('releasedAt') or assignment.get('active')):

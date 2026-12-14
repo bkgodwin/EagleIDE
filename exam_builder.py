@@ -8,6 +8,7 @@ import re
 import secrets
 import exam_system
 import exam_archive
+import exam_csv
 from datetime import date
 
 from flask import jsonify, request
@@ -253,6 +254,7 @@ def linked_exams(eagle, assignment):
 
 
 def register(app, eagle):
+    exam_csv.register(app,eagle)
     @app.post('/api/exams/save')
     def save_classes():
         """Publish shared authoring to linked class exams; retain private attempts."""
