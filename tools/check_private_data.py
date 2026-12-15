@@ -17,12 +17,13 @@ CLEAN_HISTORY_ROOT = "0e8206f26efe1953330a6a2256bff8a3aa911c3a"
 PRIVATE_ROOTS = {
     "assignments", "assignment_submissions", "notebooks", "user_files", "sandboxes",
     "wiki_data", "wiki_backups", "network_data", "tool_data", "lesson_plans",
-    "background_assets", "file_provenance", "logs", "cleanup_data", "lab_data",
+    "background_assets", "file_provenance", "logs", "cleanup_data", "lab_data", "backups",
 }
 PRIVATE_FILES = {
     "users.json", "classes.json", "skills.json", "config.txt", ".admin_key",
     "challenge_scores.json", "leaderboard.csv", "sign_in_events.json",
     "server_events.json", "server_state.json", "classroom_events.json", "classroom_signals.json",
+    ".server-backups.json", ".server-deployment.json", ".restore-journal.json",
 }
 SECRET_PATTERNS = {
     "private key": rb"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----",

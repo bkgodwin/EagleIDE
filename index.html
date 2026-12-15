@@ -46,6 +46,8 @@
   <script src="/static/vendor/highlight.js/11.9.0/languages/xml.min.js" integrity="sha384-jgkY4GMNWfQcLLIoP1vg3FWXflDrRhcSXGBW6ONIWC2SOIv5H1Pa57sXs+aomCuZ" crossorigin="anonymous"></script>
   <script src="/static/vendor/highlight.js/11.9.0/languages/css.min.js" integrity="sha384-EO/jSdjpPTVnKfaKudbmOTZBYv471ACLOeLdy0zhCEJrQAtjgUSCbn/Cc+9QWjIx" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="/static/css/main.css?v=20261206-electrical-refinement">
+  <link rel="stylesheet" href="/_eagle/backup/standby.css">
+  <script src="/_eagle/backup/standby.js" defer></script>
 </head>
 <body class="wiki-mode">
     <div class="app-shell">
@@ -2151,6 +2153,7 @@
           <button type="button" data-admin-settings-section="runtime">Web Runtime</button>
           <button type="button" data-admin-settings-section="access">Access</button>
           <button type="button" data-admin-settings-section="cleanup">Trash cleanup</button>
+          <button type="button" data-admin-settings-section="backups">Server backups</button>
         </nav>
         <div id="siteWideSettingsSection" class="admin-settings-content">
           <section class="admin-settings-pane active" data-admin-settings-pane="general">
@@ -2287,6 +2290,19 @@
             <label class="admin-setting-toggle"><input type="checkbox" id="guestIdeAccessEnabledModal"><span><strong>Allow guest IDE access</strong><small>Unsigned visitors can open the editor and run code. The public wiki remains available when this is off.</small></span></label>
             <label class="admin-setting-toggle"><input type="checkbox" id="registrationEnabledModal"><span><strong>Allow student registration</strong><small>Students can create their own account from the sign-in dialog.</small></span></label>
             <div class="admin-wiki-settings-card"><div><strong>Users and teachers</strong><span>Create teacher accounts, review class memberships, reset passwords, and manage storage.</span></div><button class="btn secondary" id="settingsOpenUsersBtn" type="button">Open User Management</button></div>
+          </section>
+          <section class="admin-settings-pane" data-admin-settings-pane="backups" id="backupsPane">
+            <div class="admin-settings-pane-heading"><span class="admin-management-kicker">Backup &amp; migration</span><h4>Server backups</h4><p>Complete deployment archives stay in the server’s private backups folder. The entire site pauses while a backup is made.</p></div>
+            <div class="admin-settings-fields two-column">
+              <label class="admin-setting-toggle"><input type="checkbox" id="backupEnabled"><span><strong>Schedule automatic backups</strong><small>Missed schedules run once after the server restarts.</small></span></label>
+              <label>Back up every (hours)<input type="number" id="backupInterval" min="1" max="8760" step="1" value="24"></label>
+              <label>Automatic backups to retain<input type="number" id="backupKeep" min="1" max="365" step="1" value="7"></label>
+            </div>
+            <div class="cleanup-actions"><button type="button" class="btn run" id="backupSave" disabled>Save backup schedule</button><button type="button" class="btn run" id="backupNow" disabled>Force backup now</button><button type="button" class="btn secondary" id="backupRefresh">Refresh</button></div>
+            <p id="backupTiming"></p><p id="backupNext"></p><p id="backupSpace"></p><p id="backupStatus" role="status" aria-live="polite"></p>
+            <p class="admin-setting-help">Forced backups are kept until you delete them. The newest valid backup is always protected. Running programs stop during the pause; open editor drafts stay in place.</p>
+            <div class="cleanup-table-wrap"><table class="backup-table"><thead><tr><th>Created</th><th>Type</th><th>Size</th><th>Duration</th><th>Actions</th></tr></thead><tbody id="backupList"></tbody></table></div>
+            <details><summary>Restore or migrate this server</summary><p>Clone a compatible EagleIDE version onto a supported host, copy the archive into backups/ as restore.zip (or restore), then run ./start.sh. Recovery runs before account setup and archives the input as restored plus a date stamp. Existing data is replaced; a failed restore leaves it intact.</p><p>Archives contain private accounts, student work, and secret keys. Transfer them using private server access. DNS, TLS, external services, AI models, and Proxmox machines are managed separately. <a href="/static/docs/server-backups.html" target="_blank" rel="noopener">Backup and recovery guide</a></p></details>
           </section>
           <section class="admin-settings-pane" data-admin-settings-pane="cleanup" id="cleanupPane">
             <div class="admin-settings-pane-heading"><span class="admin-management-kicker">Data retention</span><h4>Trash cleanup</h4><p>Choose which old data EagleIDE permanently removes. Everything starts disabled. Saved rules run hourly; Clean now applies the same age limits.</p></div>

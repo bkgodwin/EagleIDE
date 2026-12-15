@@ -1474,6 +1474,36 @@ Do not weaken path validation, sandbox restrictions, CSP, resource limits, or pr
 
 ## Data and Persistence
 
+Full deployment recovery is owned by `backup_archive.py` (fixed data inventory,
+streamed checksums, staged SQLite recovery and journaled replacement),
+`backup_runtime.py` (out-of-process Linux/Windows suspension and crash watchdog),
+and `server_backups.py` (admin routes, schedule, inventory, exam-time protection).
+`app.py` acquires the deployment lock and restores BEFORE any configuration/store
+imports; preserve this ordering. The public Node front uses
+`lab_gateway/backup-standby.mjs` and private `.status.json` to serve standby while
+Python is suspended. Non-path deployments use `backup-front.mjs`. Both public
+listeners must gate all HTTP and upgraded/proxy connections during maintenance.
+`static/backup-standby.js` keeps unsaved drafts mounted; lazy `admin-backups.js`
+shows private metadata only. Never introduce an archive download/upload route.
+
+`backups/` is private runtime data, never an archive source or Git content.
+`.server-backups.json` retains the schedule; `.server-deployment.json` retains
+allowlisted deployment settings after migration. Restore accepts `restore.zip`
+or literal `restore`, replaces the fixed data roots, and archives successful input
+as `restored <UTC timestamp> <id>.zip`. Only compatible backup-format versions are
+accepted; bump the version and implement an explicit migration for incompatible
+storage schemas. Add every new persistence root/environment override to the
+archive inventory. Whole-server capture includes bookmarks and recovery history,
+unlike portable wiki exports. Never restore executable code or arbitrary paths.
+
+Verification: `python -m unittest tests.test_server_backups tests.test_backup_runtime`
+and `node --test tests/backup_front.test.js`. The opt-in
+`tests/server_backups_browser_checks.mjs` starts the synthetic fixture with
+`--server-backups` and uses existing EAGLE_LAB_* and EAGLE_PLAYWRIGHT_MODULE
+settings. It exercises real OS suspension, blocked mutations, standby, draft
+retention, estimates, protected deletion and narrow layouts; never target live
+data. Operator scope and disaster recovery are in `static/docs/server-backups.html`.
+
 CSV reads return metadata followed by `workspace_data.py` pages of at most 50
 records and 40 columns, with a 512 KB page-content budget and 256 KB record cap.
 Edits stream through a temporary file with version checks, quota enforcement,

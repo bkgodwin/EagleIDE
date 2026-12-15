@@ -19,6 +19,7 @@ def main():
     parser.add_argument('--lab', action='store_true', help='Seed isolated Eagle Lab rules and a report; mock status probes')
     parser.add_argument('--public-access', action='store_true')
     parser.add_argument('--multi-class', action='store_true', help='Enroll the synthetic student in both teacher classes')
+    parser.add_argument('--server-backups', action='store_true', help='Start the private-data backup worker and public standby listener')
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(repo))
@@ -29,7 +30,7 @@ def main():
             for source in repo.glob(pattern):
                 shutil.copy2(source, root / source.name)
         for key, folder in [('EAGLEIDE_TOOL_DATA_DIR', 'tools'), ('EAGLEIDE_NETWORK_DATA_DIR', 'network'),
-                            ('EAGLEIDE_WIKI_DATA_DIR', 'wiki'), ('EAGLEIDE_WIKI_BACKUP_DIR', 'backups'),
+                            ('EAGLEIDE_WIKI_DATA_DIR', 'wiki'), ('EAGLEIDE_WIKI_BACKUP_DIR', 'wiki_backups' if args.server_backups else 'backups'),
                             ('EAGLEIDE_LESSON_PLAN_DATA_DIR', 'plans'), ('EAGLEIDE_BACKGROUND_ASSETS_DIR', 'backgrounds'),
                             ('EAGLEIDE_ASSIGNMENT_SUBMISSIONS_DIR', 'submissions'), ('EAGLEIDE_CLEANUP_DATA_DIR', 'cleanup')]:
             os.environ[key] = str(root / folder)
@@ -212,11 +213,22 @@ def main():
                 metadata[target.relative_to(student_root).as_posix()]['deleted_at'] = time.time() - age * 86400
                 eagle._save_trash_metadata(student_root, metadata)
         from werkzeug.serving import make_server
-        server = make_server('127.0.0.1', 0, eagle.app, threaded=True)
+        public_port = None
+        if args.server_backups:
+            import socket
+            with socket.socket() as reserved:
+                reserved.bind(('127.0.0.1', 0)); public_port = reserved.getsockname()[1]
+            gateway = eagle.app.extensions['eagle_lab_gateway']
+            private_host, private_port = eagle._server_backups.listener(gateway, '127.0.0.1', public_port)
+            server = make_server(private_host, private_port, eagle.app, threaded=True)
+            gateway.start(port=private_port, public_host='127.0.0.1', public_port=public_port)
+            eagle._server_backups.start(gateway)
+        else:
+            server = make_server('127.0.0.1', 0, eagle.app, threaded=True)
         if args.mock_ai:
             eagle._update_config({'ai_ollama_url': f'http://127.0.0.1:{server.server_port}/fixture-ollama',
                                   'ai_explainer_enabled': True})
-        print(json.dumps({'url': f'http://127.0.0.1:{server.server_port}', 'teacher': teacher, 'student': student,
+        print(json.dumps({'url': f'http://127.0.0.1:{public_port or server.server_port}', 'teacher': teacher, 'student': student,
                           'wiki_id': page['id'], 'assignment_id': assignment['id'], 'week': week}), flush=True)
         server.serve_forever()
 

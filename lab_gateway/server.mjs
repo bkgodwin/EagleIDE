@@ -1,6 +1,7 @@
 import http from 'node:http';
 import {createGateway} from './proxy.mjs';
 import {installApplicationForwarding} from './front.mjs';
+import {backupStandby} from './backup-standby.mjs';
 
 const domain=process.env.EAGLEIDE_LAB_PROXY_DOMAIN;
 const portalOrigin=process.env.EAGLEIDE_PUBLIC_ORIGIN;
@@ -23,6 +24,13 @@ const lab=createGateway({domain,portalOrigin,authorize,transport});
 const server=transport==='path'?http.createServer():lab;
 server.requestTimeout=lab.requestTimeout;server.headersTimeout=lab.headersTimeout;
 if(transport==='path')installApplicationForwarding(server,lab,{backendPort:Number(internal.port||80),key:secret});
+else {
+  const requests=server.listeners('request'),upgrades=server.listeners('upgrade');
+  server.removeAllListeners('request');server.removeAllListeners('upgrade');
+  const standby=backupStandby(server,{statusPath:process.env.EAGLEIDE_BACKUP_STATUS_FILE,assetDir:process.env.EAGLEIDE_BACKUP_ASSET_DIR});
+  server.on('request',(req,res)=>{if(!standby.handle(req,res))for(const listener of requests)listener.call(server,req,res);});
+  server.on('upgrade',(req,socket,head)=>{if(!standby.upgrade(req,socket))for(const listener of upgrades)listener.call(server,req,socket,head);});
+}
 server.on('error',()=>{console.error('The Lab gateway could not listen on its configured address and port.');process.exitCode=1;});
 server.listen(Number(transport==='path'?process.env.EAGLEIDE_LAB_PUBLIC_PORT:process.env.EAGLEIDE_LAB_GATEWAY_PORT||8010),transport==='path'?process.env.EAGLEIDE_LAB_PUBLIC_HOST:'127.0.0.1',()=>console.log(transport==='path'?'EagleIDE single-address gateway listening.':'The Lab PVE gateway listening on loopback.'));
 process.on('SIGTERM',()=>{server.closeAllConnections();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1500).unref();});
