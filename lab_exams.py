@@ -209,6 +209,8 @@ def expire(assignment, eagle=None):
     changed = False
     for email, state in (assignment.get("examStudents") or {}).items():
         attempts = state.get("attempts") or []
+        if attempts and attempts[-1].get('serverBackupPause'):
+            continue
         if attempts and not attempts[-1].get('incidentSince') and attempts[-1].get('status') in {'active', 'paused'} and attempts[-1].get('deadlineAt') and time.time() >= attempts[-1]['deadlineAt'] and eagle:
             attempt = attempts[-1]
             close_saved_attempt(assignment, email, eagle)

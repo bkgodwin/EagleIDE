@@ -1,0 +1,44 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+function element(tag = 'div') {
+  return {tag, children: [], events: {}, dataset: {}, style: {}, classList: {contains: () => true},
+    disabled: false, checked: false, value: '', textContent: '', append(...nodes) {this.children.push(...nodes);},
+    replaceChildren(...nodes) {this.children = nodes;}, addEventListener(event, handler) {this.events[event] = handler;}};
+}
+function setup() {
+  let token = 'first-admin'; const nodes = {}, requests = [];
+  const get = id => nodes[id] ||= element();
+  const context = {window: {EagleIDE: {getContext: () => ({ADMIN_TOKEN: token})}, BackupStandby: {duration: value => value + ' sec'},
+      confirm: () => true, addEventListener() {}}, document: {getElementById: get, createElement: element}, Date,
+    fetch(url, options) {return new Promise(resolve => requests.push({url, options, resolve}));}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../static/js/admin-backups.js'), 'utf8'), context);
+  return {get, requests, api: context.window.AdminBackups, changeToken(value) {token = value; context.window.AdminBackups.onAuthChanged();}};
+}
+function payload(revision = 1) {return {ok: true, settings: {revision, enabled: false, keep: 7, interval_hours: 24}, backups: [], ready: true, free_bytes: 1e9, estimated_seconds: 12, last_seconds: 10};}
+function respond(request, data = payload(), ok = true) {request.resolve({ok, json: async () => data});}
+async function open(state, value = payload()) {const promise = state.api.open(); respond(state.requests.at(-1), value); await promise;}
+
+test('schedule drafts retain their original revision across refresh and cannot overwrite another administrator', async () => {
+  const state = setup(); await open(state);
+  state.get('backupKeep').value = '3'; state.get('backupKeep').events.input();
+  await open(state, payload(2)); assert.equal(state.get('backupKeep').value, '3');
+  const saving = state.get('backupSave').events.click(), request = state.requests.at(-1);
+  assert.deepEqual(JSON.parse(request.options.body), {revision: 1, enabled: false, interval_hours: 24, keep: 3});
+  assert.equal(request.options.headers['X-Admin-Token'], 'first-admin');
+  respond(request, {ok: false, error: 'Settings changed; refresh and retry'}, false); await saving;
+  assert.match(state.get('backupStatus').textContent, /Settings changed/);
+});
+
+test('late responses from a previous account never restore private archive metadata', async () => {
+  const state = setup(), previous = state.api.open();
+  state.changeToken('second-admin'); const current = state.api.open();
+  respond(state.requests[1]); await current;
+  const privateData = payload(); privateData.backups = [{name: 'private-name.zip', created: 1, kind: 'forced', bytes: 12, seconds: 1}];
+  respond(state.requests[0], privateData); await previous;
+  assert.equal(state.get('backupList').children[0].children[0].textContent, 'No completed server backups yet.');
+  state.changeToken(''); assert.equal(state.get('backupList').children.length, 0);
+  assert.equal(state.get('backupNow').disabled, true);
+});

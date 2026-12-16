@@ -3176,6 +3176,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       window.StudentNotebook?.onAuthChanged?.();
       window.StudentDashboard?.onAuthChanged?.();
       window.AdminCleanup?.onAuthChanged?.();
+      window.AdminBackups?.onAuthChanged?.();
       updateSendFileButtonVisibility();
       if (TEACHER_TOKEN) startTeacherClassroomPolling();
       else stopTeacherClassroomPolling();
@@ -4028,6 +4029,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       document.getElementById('settingsSaveBtn').disabled = false;
       document.getElementById('settingsSaveBtn').textContent = 'Save Settings';
       document.getElementById('adminSettingsModal').style.display = 'flex';
+      document.getElementById('settingsSaveBtn').hidden = false;
       syncShellDebugSettings();
       document.querySelectorAll('[data-admin-settings-section]').forEach(button => {
         button.classList.toggle('active', button.dataset.adminSettingsSection === 'general');
@@ -4093,6 +4095,14 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
         const save = document.getElementById('settingsSaveBtn');
         save.textContent = section === 'cleanup' ? 'Save cleanup rules' : 'Save Settings';
         save.disabled = section === 'cleanup';
+        save.hidden = section === 'backups';
+        if (section === 'backups') {
+          const who = ADMIN_TOKEN;
+          try {
+            await window.EagleFeatures.load('serverBackups');
+            if (who === ADMIN_TOKEN && document.getElementById('backupsPane').classList.contains('active')) window.AdminBackups.open();
+          } catch (error) { document.getElementById('backupStatus').textContent = 'Could not load backup controls. Reopen this tab to retry.'; }
+        }
         if (section === 'cleanup') {
           const who = ADMIN_TOKEN;
           try {

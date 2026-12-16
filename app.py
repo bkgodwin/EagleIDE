@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Restore before importing configuration or initializing any application store.
+from pathlib import Path as _StartupPath
+from backup_archive import restore_if_requested as _restore_server_backup
+_restored_server_constants = _restore_server_backup(_StartupPath(__file__).resolve().parent, acquire_lock=True)
+
 import atexit
 import ast
 import base64
@@ -365,6 +370,13 @@ except Exception:
     }
 
 # -------------------------
+# Restored deployment constants are data, never executable Python configuration.
+for _constant, _kind in (("SERVER_PORT", int), ("USER_STORAGE_LIMIT_MB", int), ("DEBUG_MODE", bool)):
+    if _constant in _restored_server_constants:
+        if type(_restored_server_constants[_constant]) is not _kind:
+            raise RuntimeError("Invalid restored server constant")
+        globals()[_constant] = _restored_server_constants[_constant]
+
 # App & Socket
 # -------------------------
 class _WerkzeugWebSocketTeardownGuard:
@@ -14452,6 +14464,9 @@ atexit.register(_data_cleanup.close)
 # -------------------------
 # Main
 # -------------------------
+from server_backups import register as register_server_backups
+_server_backups = register_server_backups(app, sys.modules[__name__])
+
 if __name__ == "__main__":
     host = os.environ.get("HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", str(SERVER_PORT)))
@@ -14494,8 +14509,9 @@ if __name__ == "__main__":
     _cleanup_stale_runner_sandboxes()
     _cleanup_all_user_files()
     gateway = app.extensions["eagle_lab_gateway"]
-    application_host, application_port = gateway.application_listener(host, port)
+    application_host, application_port = _server_backups.listener(gateway, host, port)
     gateway.start(port=application_port, public_host=host, public_port=port)
+    _server_backups.start(gateway)
     try:
         from werkzeug.serving import WSGIRequestHandler
 

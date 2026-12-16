@@ -42,6 +42,12 @@ jobs:
         run: |
           python -m py_compile app.py sandbox_worker.py sandbox_policy.py sandbox_containment.py external_tools.py tool_store.py tool_gateway.py tool_storage.py
           python -m py_compile data_cleanup.py cleanup_store.py cleanup_files.py cleanup_accounts.py cleanup_wiki.py
+          python -m py_compile backup_archive.py backup_runtime.py server_backups.py
+          node --check static/backup-standby.js
+          node --check static/js/admin-backups.js
+          node --check lab_gateway/backup-standby.mjs
+          node --check lab_gateway/backup-front.mjs
+          node --check tests/server_backups_browser_checks.mjs
           python -m py_compile eagle_lab_features.py eagle_lab_store.py eagle_lab_gateway.py lab_reports.py lab_report_media.py
           python -m py_compile lab_diagrams.py diagram_python.py diagram_python_import.py diagram_electrical.py
           node --check lab_gateway/proxy.mjs

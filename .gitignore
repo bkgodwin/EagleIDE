@@ -52,6 +52,12 @@ lesson_plans/
 background_assets/
 logs/
 cleanup_data/
+backups/
+.server-backups.json
+.server-deployment.json
+.restore-journal.json
+.restore-stage-*/
+.restore-old-*/
 
 file_provenance/
 

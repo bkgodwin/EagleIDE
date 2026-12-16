@@ -10,6 +10,18 @@ environments. Designed for public-facing classroom deployment.
 See docs/HARDENING_AND_PERFORMANCE.md for security controls, capacity tuning,
 isolated HTML preview deployment, monitoring, and load-test guidance.
 
+Full server backup and migration:
+- Admin Settings > Server backups controls scheduled backups (off by default),
+  retained automatic archive count, forced backups, sizes and timing estimates.
+- The site shows a standby screen during backups; editor drafts remain mounted.
+  Forced backups and archived restores are never automatically rotated.
+- Private ZIPs stay in backups/ beside app.py; no archive download route exists.
+- On a prepared host: clone a compatible release, privately copy the ZIP to
+  backups/restore.zip (or backups/restore), then run ./start.sh. Recovery runs
+  before account setup and renames the input to restored plus a UTC date stamp.
+- Complete scope, consistency, failure recovery, permissions and infrastructure
+  boundaries: static/docs/server-backups.html. Never expose backups/ as static.
+
 Optional External Tools (empty and disabled by default):
 - Setup and limits: static/docs/external-tools.html, also linked in Settings >
   External Tools. Keep the existing listener and hostname; the current tunnel
