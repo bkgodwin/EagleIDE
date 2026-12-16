@@ -375,6 +375,7 @@ def source_inventory(sources, *, changing=False):
                 raise BackupPathError('Backup source must be a regular file',source)
             claim(name, source, 'file')
     if issues:
+        issues.sort(key=lambda row: (row['path'], row['source'], row['other']))
         raise PathConflictError(issues, 'Conflicting backup source mappings')
     nodes = namespace(files, sorted(directories), ROOTS, DIRECTORIES, MAX_ENTRIES)
     if nodes.get(LINK_REPORT_PATH) == 'directory':
