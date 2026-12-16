@@ -14,6 +14,7 @@ import sys
 import time
 
 from backup_archive import atomic_json, create_archive, private_path, read_json, error_details
+from backup_paths import PathConflictError
 
 
 def process_table():
@@ -192,6 +193,7 @@ def worker(job_path):
     except BaseException as exc:
         # This result is private. Public standby gets timing only.
         result["error"], result["error_path"] = error_details(exc)
+        if isinstance(exc,PathConflictError): result['path_issues']=exc.issues
     finally:
         result["seconds"] = max(0.001, time.time() - journal["started"])
         # The result is durable before thaw. The application keeps maintenance

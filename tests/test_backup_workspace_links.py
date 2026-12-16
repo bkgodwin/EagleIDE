@@ -21,6 +21,7 @@ from cryptography.fernet import Fernet
 from credential_security import hash_password, ADMIN_HASH_SCHEME
 import backup_archive as archive
 from server_backups import register
+from tests.backup_test_support import legacy_files
 
 
 class WorkspaceLinkBackupTests(unittest.TestCase):
@@ -106,8 +107,8 @@ class WorkspaceLinkBackupTests(unittest.TestCase):
         self.assertEqual((record['links_count'], record['link_accounts']), (384,128))
         with zipfile.ZipFile(path) as saved:
             manifest = json.loads(saved.read('manifest.json'))
-            self.assertEqual(manifest['version'], 2)
-            report = archive.decode_link_report(saved.read(archive.LINK_REPORT_PATH))
+            self.assertEqual(manifest['version'], 3)
+            report = archive.decode_link_report(archive.read_archive_file(path,archive.LINK_REPORT_PATH))
             self.assertCountEqual(report['links'], links)
             self.assertTrue(all(row['path'] not in saved.namelist() for row in links))
             for name in saved.namelist():
@@ -143,7 +144,7 @@ class WorkspaceLinkBackupTests(unittest.TestCase):
         again = archive.create_archive(target, sources, next_path, deployment={'environment':{},'constants':{}}, defaults={}, trigger='forced', commit='synthetic')
         self.assertEqual(again['links_count'], 384)
         with zipfile.ZipFile(next_path) as saved:
-            self.assertEqual(saved.read(links[0]['path']), b'new ordinary student work')
+            self.assertEqual(archive.read_archive_file(next_path,links[0]['path']), b'new ordinary student work')
         # Start the actual restored application and exercise credentials and
         # authorized file access, in addition to byte-checking every account.
         repo = Path(__file__).resolve().parents[1]
@@ -220,8 +221,7 @@ print('128 accounts retained; administrator, teacher and student access verified
     def test_malformed_or_oversized_metadata_cannot_replace_live_accounts(self):
         self.write('user_files/account/code.py', b'print("preserve")')
         path, _ = self.backup()
-        with zipfile.ZipFile(path) as saved:
-            original = {name:saved.read(name) for name in saved.namelist()}
+        original = legacy_files(path,2)
         for bad_path in ('../config.txt','user_files/account','assignments/link'):
             files = copy.deepcopy(original)
             report = archive.link_report([])
@@ -243,10 +243,7 @@ print('128 accounts retained; administrator, teacher and student access verified
         self.write('users.json',b'{"users":[{"email":"legacy@example.invalid","student_id":"00007"}]}')
         self.write('user_files/legacy/code.py',b'print("legacy work")')
         path, _ = self.backup()
-        with zipfile.ZipFile(path) as saved: files = {name:saved.read(name) for name in saved.namelist()}
-        manifest = json.loads(files['manifest.json']); manifest['version'] = 1
-        manifest.pop('workspace_link_report'); manifest['files'].pop(archive.LINK_REPORT_PATH); files.pop(archive.LINK_REPORT_PATH)
-        files['manifest.json'] = json.dumps(manifest).encode()
+        files = legacy_files(path,1)
         target = self.root / 'legacy'; (target / 'backups').mkdir(parents=True)
         with zipfile.ZipFile(target / 'backups/restore.zip','w') as output:
             for name, content in files.items(): output.writestr(name,content)

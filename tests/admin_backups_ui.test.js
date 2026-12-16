@@ -84,3 +84,20 @@ test('workspace warning log pages beyond 100 accounts and never renders paths as
   assert.equal(state.get('backupLinkRows').textContent,'');
   assert.equal(state.get('backupLinkDetails').hidden,true);
 });
+
+test('filename reports preserve pairs across pages and reject stale-account responses', async () => {
+  const state=setup(), data=payload();
+  data.backups=[{name:'forced_20261216T120000Z_123456abcdef.zip',created:1,kind:'forced',bytes:123,seconds:1,path_issue_count:256}];
+  data.last_finished_at=1; await open(state,data);
+  assert.match(state.get('backupStatus').textContent,/256 destination-compatibility/);
+  state.get('backupPathDetails').open=true;
+  const first=state.get('backupPathDetails').events.toggle();
+  const row={path:'user_files/student/Main.py',other:'user_files/student/main.py',reason:'Case differs'};
+  respond(state.requests.at(-1),{ok:true,issues:Array.from({length:100},()=>row),total:256,matched:256,offset:0,next_offset:100}); await first;
+  assert.match(state.get('backupPathRows').textContent,/Main.py/); assert.match(state.get('backupPathRows').textContent,/main.py/);
+  const next=state.get('backupPathNext').events.click(), request=state.requests.at(-1);
+  assert.match(request.url,/offset=100/);
+  state.changeToken('new-admin');
+  respond(request,{ok:true,issues:[row],total:256,matched:256,offset:100,next_offset:null}); await next;
+  assert.equal(state.get('backupPathRows').textContent,'');
+});

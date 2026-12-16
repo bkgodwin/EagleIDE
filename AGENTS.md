@@ -27,6 +27,7 @@ Required runtime components:
 |-- server_backups.py            Private server-backup preflight, scheduling, status, and admin routes
 |-- backup_runtime.py            Isolated snapshot worker, process suspension, and recovery watchdog
 |-- backup_archive.py            Private archive validation, SQLite snapshots, and startup recovery
+|-- backup_paths.py              Exact filename namespaces, compatibility reports and restore-volume probes
 |-- exam_builder.py              Dedicated exam validation, private archive, pool/version selection and grading scale
 |-- exam_curves.py               Reversible class-local score transforms and cohort previews
 |-- openrouter_ai.py             Private provider settings, key-filtered model catalog and bounded OpenRouter transport
@@ -1489,11 +1490,21 @@ Backup workers/watchdogs start separate sessions so keyboard signals cannot kill
 both the paused application's recovery helpers. Keep this foreground ownership.
 Read-only source preflight runs in the manager thread before standby or exam
 pauses; the frozen worker validates again to reject changes after preflight.
-Format-2 archives preserve links strictly below real `user_files/<account>/`
+Format-3 archives stage every payload under a neutral `objects/<12-digit ID>`;
+the manifest retains exact original logical paths, directories, sizes and hashes.
+Never use a student filename as a staging or ZIP payload filename. Case/Unicode
+differences and POSIX-only names are valid archive data. Validate exact logical
+namespaces and source mappings before standby, and recheck the frozen inventory.
+`backup_paths.py` probes the actual restore volume using empty private entries,
+tracking file/directory identities and normalization before extracting or replacing
+live stores. Incompatible restores stop with complete private diagnostics and
+retain current accounts/work. Do not merge, rename or sanitize original names.
+Formats 1 and 2 remain readable through their original payload mappings.
+Archives preserve links strictly below real `user_files/<account>/`
 directories as inert path/source-path/target/kind metadata. Never follow them or
 recreate them on restore. Checksummed `user_files/.server-backup-links.json`
 retains current and previously restored records across subsequent backups.
-Legacy format-1 archives remain readable. Workspace/account roots and links in
+Workspace/account roots and links in
 other data roots still fail closed. Restore cleanup may unlink old workspace
 links after validating their parent tree; never visit their targets.
 Private per-archive `.links.json` sidecars and admin-only paged/searchable warning
@@ -1501,6 +1512,11 @@ logs expose exact paths/targets across hundreds of account folders. Ordinary
 inventory/public standby must never embed those records. Reports have a 32 MiB
 explicit bound, pages cap at 100 records / 256 KiB, and no account-count cutoff.
 Preparation failures are polled without needing an overlay.
+Filename compatibility/source reports use private `.paths.json` sidecars,
+`.last-path-errors.json`, and admin-only paged/searchable reports. Restore failures
+write `backups/.restore-path-conflicts.json` before publication. These records
+never enter public standby. Native SQLite recovery uses unique neutral temporary
+directories, including legacy restores; never borrow a `.snapshot` data filename.
 `app.py` acquires the deployment lock and restores BEFORE any configuration/store
 imports; preserve this ordering. The public Node front uses
 `lab_gateway/backup-standby.mjs` and private `.status.json` to serve standby while
@@ -1519,7 +1535,7 @@ storage schemas. Add every new persistence root/environment override to the
 archive inventory. Whole-server capture includes bookmarks and recovery history,
 unlike portable wiki exports. Never restore executable code or arbitrary paths.
 
-Verification: `python -m unittest tests.test_server_backups tests.test_backup_workspace_links tests.test_backup_runtime tests.test_backup_launcher`
+Verification: `python -m unittest tests.test_backup_paths tests.test_server_backups tests.test_backup_workspace_links tests.test_backup_runtime tests.test_backup_launcher`
 and `node --test tests/backup_front.test.js`. The opt-in
 `tests/server_backups_browser_checks.mjs` starts the synthetic fixture with
 `--server-backups` and uses existing EAGLE_LAB_* and EAGLE_PLAYWRIGHT_MODULE
@@ -1536,6 +1552,13 @@ access and disabled-account state, metadata carry-forward, v1 compatibility,
 malformed-report rejection, private log pagination and unchanged outside targets.
 The browser walkthrough seeds the same report scale and checks every log page
 and a last-account search on desktop/narrow light/dark layouts.
+`tests/backup_cross_platform_fixture.py` writes real Linux-generated archives
+with 128 accounts, case-only files/directories, Unicode/normalization, POSIX-only
+and raw-byte names, and inert links. CI restores them on Linux and passes the same
+synthetic archives to Windows: compatible formats 1/2/3 restore all data; an
+unrepresentable format-3 archive must refuse without changing live accounts/work.
+`tests/test_backup_paths.py` adds native destination, hostile index, complete
+source-overlap reporting, temporary-name collision and publication-failure checks.
 
 CSV reads return metadata followed by `workspace_data.py` pages of at most 50
 records and 40 columns, with a 512 KB page-content budget and 256 KB record cap.

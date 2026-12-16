@@ -2302,6 +2302,14 @@
             <p id="backupTiming"></p><p id="backupNext"></p><p id="backupSpace"></p><p id="backupStatus" role="status" aria-live="polite"></p>
             <p class="admin-setting-help">Forced backups are kept until you delete them. The newest valid backup is always protected. Running programs stop during the pause; open editor drafts stay in place.</p>
             <div class="cleanup-table-wrap"><table class="backup-table"><thead><tr><th>Created</th><th>Type</th><th>Size</th><th>Duration</th><th>Actions</th></tr></thead><tbody id="backupList"></tbody></table></div>
+            <details id="backupPathDetails" hidden>
+              <summary>Filename compatibility and source conflicts</summary>
+              <p>Backups preserve original filenames. A restore destination must support every name without merging files or account folders. Compatibility warnings do not rename or omit files.</p>
+              <label>Report<select id="backupPathArchive" aria-label="Filename report"></select></label>
+              <label>Find a path or conflict<input id="backupPathSearch" type="search" maxlength="256" autocomplete="off"></label>
+              <p id="backupPathPage" role="status" aria-live="polite"></p><pre id="backupPathRows" tabindex="0" aria-label="Filename compatibility records"></pre>
+              <div class="cleanup-actions"><button id="backupPathPrevious" class="btn secondary" type="button" disabled>Previous conflicts</button><button id="backupPathNext" class="btn secondary" type="button" disabled>Next conflicts</button></div>
+            </details>
             <details id="backupLinkDetails" hidden>
               <summary id="backupLinkSummary">Workspace-link warning log</summary>
               <p>These links were preserved as text metadata. Their targets were not copied, and restore will not recreate the links. All ordinary workspace files remain included.</p>

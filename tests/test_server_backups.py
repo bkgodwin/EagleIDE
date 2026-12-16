@@ -24,6 +24,7 @@ from cryptography.fernet import Fernet
 from flask import Flask
 import backup_archive as archive
 from server_backups import BackupManager, register, pause_exams, resume_exams
+from tests.backup_test_support import legacy_files
 
 
 class ServerBackupTests(unittest.TestCase):
@@ -60,8 +61,7 @@ class ServerBackupTests(unittest.TestCase):
 
     def forge(self, source, name, transform):
         path = self.folder / name
-        with zipfile.ZipFile(source) as original:
-            files = {i.filename: original.read(i) for i in original.infolist()}
+        files = legacy_files(source,2)
         transform(files)
         with zipfile.ZipFile(path, "w") as output:
             for key, value in files.items(): output.writestr(key, value)
@@ -154,7 +154,7 @@ class ServerBackupTests(unittest.TestCase):
         linked_backup, linked_record = self.backup()
         self.assertEqual(linked_record["links_count"], 1)
         with zipfile.ZipFile(linked_backup) as saved:
-            report = json.loads(saved.read(archive.LINK_REPORT_PATH))
+            report = json.loads(archive.read_archive_file(linked_backup,archive.LINK_REPORT_PATH))
             self.assertEqual(report["links"][0]["source_path"], str(link))
             self.assertNotIn(link.relative_to(self.source).as_posix(), saved.namelist())
 
