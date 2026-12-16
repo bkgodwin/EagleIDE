@@ -23,6 +23,10 @@ Required runtime components:
 ```text
 .
 |-- app.py                       Main Flask/Socket.IO app, APIs, auth, persistence, and runners
+|-- server_launcher.py           Linux foreground supervisor and service signal forwarding
+|-- server_backups.py            Private server-backup preflight, scheduling, status, and admin routes
+|-- backup_runtime.py            Isolated snapshot worker, process suspension, and recovery watchdog
+|-- backup_archive.py            Private archive validation, SQLite snapshots, and startup recovery
 |-- exam_builder.py              Dedicated exam validation, private archive, pool/version selection and grading scale
 |-- exam_curves.py               Reversible class-local score transforms and cohort previews
 |-- openrouter_ai.py             Private provider settings, key-filtered model catalog and bounded OpenRouter transport
@@ -1478,6 +1482,16 @@ Full deployment recovery is owned by `backup_archive.py` (fixed data inventory,
 streamed checksums, staged SQLite recovery and journaled replacement),
 `backup_runtime.py` (out-of-process Linux/Windows suspension and crash watchdog),
 and `server_backups.py` (admin routes, schedule, inventory, exam-time protection).
+`start.sh` executes `server_launcher.py`, a store-free foreground supervisor.
+Its application process group owns the interactive terminal; the supervisor stays
+running during backup SIGSTOP/SIGCONT and forwards service-manager signals.
+Backup workers/watchdogs start separate sessions so keyboard signals cannot kill
+both the paused application's recovery helpers. Keep this foreground ownership.
+Read-only source preflight runs in the manager thread before standby or exam
+pauses; the frozen worker validates again to reject changes after preflight.
+Linked inputs fail closed with the exact offending absolute path in authorized
+admin metadata, console and private server log only. Never put paths/errors in
+public standby state. Preparation failures are polled without needing an overlay.
 `app.py` acquires the deployment lock and restores BEFORE any configuration/store
 imports; preserve this ordering. The public Node front uses
 `lab_gateway/backup-standby.mjs` and private `.status.json` to serve standby while
@@ -1496,13 +1510,17 @@ storage schemas. Add every new persistence root/environment override to the
 archive inventory. Whole-server capture includes bookmarks and recovery history,
 unlike portable wiki exports. Never restore executable code or arbitrary paths.
 
-Verification: `python -m unittest tests.test_server_backups tests.test_backup_runtime`
+Verification: `python -m unittest tests.test_server_backups tests.test_backup_runtime tests.test_backup_launcher`
 and `node --test tests/backup_front.test.js`. The opt-in
 `tests/server_backups_browser_checks.mjs` starts the synthetic fixture with
 `--server-backups` and uses existing EAGLE_LAB_* and EAGLE_PLAYWRIGHT_MODULE
 settings. It exercises real OS suspension, blocked mutations, standby, draft
 retention, estimates, protected deletion and narrow layouts; never target live
 data. Operator scope and disaster recovery are in `static/docs/server-backups.html`.
+The Linux launcher test uses a temporary deployment and interactive Bash PTY,
+the actual `start.sh` and a setup-only-prepared `.venv`. It checks dangling-link
+rejection before standby, exact private diagnostics, two verified ZIPs, foreground
+ownership and Ctrl+C cleanup. CI prepares that venv before the full suite.
 
 CSV reads return metadata followed by `workspace_data.py` pages of at most 50
 records and 40 columns, with a 512 KB page-content budget and 256 KB record cap.
@@ -1648,8 +1666,8 @@ Linux LXC (recommended):
 The launcher installs supported Debian/Ubuntu or Fedora system prerequisites
 when authorized, creates an isolated `.venv`, installs pinned binary wheels
 with required hashes when the requirements or lock files change, verifies package provenance/versions, reports
-Landlock status, validates Node.js 18+, and executes `app.py` with the venv
-interpreter. `EAGLEIDE_SETUP_ONLY=1 ./start.sh` performs setup without starting
+Landlock status, validates Node.js 18+, and executes the `server_launcher.py`
+foreground supervisor with the venv interpreter. `EAGLEIDE_SETUP_ONLY=1 ./start.sh` performs setup without starting
 the server. Landlock must be enabled on the container host and cannot be
 enabled by the launcher.
 
@@ -1660,7 +1678,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --require-hashes --only-binary=:all: -r requirements-bootstrap.lock
 python -m pip install --require-hashes --only-binary=:all: -r requirements.lock
-HOST=127.0.0.1 PORT=8000 python app.py
+HOST=127.0.0.1 PORT=8000 python server_launcher.py
 ```
 
 Windows PowerShell:

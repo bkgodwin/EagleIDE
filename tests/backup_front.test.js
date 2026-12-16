@@ -32,3 +32,24 @@ test('public standby blocks all features and upgrades, exposes only timing, then
   await new Promise(resolve => setTimeout(resolve, 180));
   assert.equal(await (await fetch(base + '/')).text(), 'normal');
 });
+
+test('an admitted forced run delivers acceptance when standby begins before its response', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eagle-backup-admission-'));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+  const statusPath = path.join(root, 'status.json');
+  const {backupStandby} = await import('../lab_gateway/backup-standby.mjs');
+  const server = http.createServer(), gate = backupStandby(server, {statusPath, assetDir:path.join(__dirname, '../static')});
+  server.on('request', (req,res) => {
+    if (gate.handle(req,res)) return;
+    fs.writeFileSync(statusPath, JSON.stringify({active:true, started:Date.now()/1000}));
+    req.resume();
+    setTimeout(() => {res.writeHead(202, {'Content-Type':'application/json'}); res.end('{"ok":true}');}, 450);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {server.closeAllConnections(); server.close();});
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const accepted = await fetch(base + '/api/admin/backups/run', {method:'POST', body:'{}'});
+  assert.equal(accepted.status, 202); assert.equal((await accepted.json()).ok, true);
+  const duplicate = await fetch(base + '/api/admin/backups/run', {method:'POST', body:'{}'});
+  assert.equal(duplicate.status, 503);
+});

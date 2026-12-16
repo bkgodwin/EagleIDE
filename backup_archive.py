@@ -72,6 +72,26 @@ RESTORED_NAME = re.compile(r"restored \d{8}T\d{6}Z [0-9a-f]{12}\.zip\Z")
 _deployment_locks = {}
 
 
+class BackupPathError(ValueError):
+    """A private operator diagnostic; never put this in public standby state."""
+    def __init__(self, reason, path):
+        self.path = str(path)
+        super().__init__(reason + ": " + json.dumps(self.path, ensure_ascii=False))
+
+
+def error_details(exc):
+    """Keep actionable filesystem details without logging SQL or secret values."""
+    if isinstance(exc, BackupPathError):
+        return str(exc), exc.path
+    if isinstance(exc, OSError):
+        path = str(exc.filename) if exc.filename else None
+        reason = os.strerror(exc.errno) if exc.errno else type(exc).__name__
+        return reason + (": " + json.dumps(path, ensure_ascii=False) if path else ""), path
+    if isinstance(exc, (ValueError, RuntimeError)):
+        return str(exc), None
+    return type(exc).__name__ + "; existing backups were retained", None
+
+
 def lock_deployment(base):
     """A second server must never write while startup restoration is running."""
     if str(base) in _deployment_locks:
@@ -102,7 +122,7 @@ def private_path(path: Path) -> Path:
     path = Path(os.path.abspath(path))
     for part in (path, *path.parents):
         if part.is_symlink() or part.is_junction():
-            raise ValueError("Backup paths must not contain symbolic links or junctions")
+            raise BackupPathError("Backup paths must not contain symbolic links or junctions", part)
     return path
 
 
@@ -155,26 +175,59 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def walk(path):
+def _walk_error(error):
+    raise error
+
+
+def walk(path, *, changing=False):
     private_path(path)
     if not path.exists():
         return
     if path.is_dir():
-        for parent, dirs, files in os.walk(path, followlinks=False):
+        def onerror(error):
+            if not changing or not isinstance(error, FileNotFoundError):
+                raise error
+        for parent, dirs, files in os.walk(path, followlinks=False, onerror=onerror):
             for name in sorted(dirs + files):
                 item = Path(parent) / name
                 private_path(item)
-                mode = item.stat().st_mode
+                try:
+                    info = item.stat()
+                except FileNotFoundError:
+                    if changing:
+                        continue  # An atomic-save temporary file was renamed.
+                    raise
+                mode = info.st_mode
                 if stat.S_ISREG(mode):
-                    if item.stat().st_nlink != 1:
-                        raise ValueError("Hard-linked data cannot be backed up safely")
+                    if info.st_nlink != 1:
+                        raise BackupPathError("Hard-linked data cannot be backed up safely", item)
                     yield item
                 elif not stat.S_ISDIR(mode):
-                    raise ValueError("Special files cannot be included in a server backup")
+                    raise BackupPathError("Special files cannot be included in a server backup", item)
     elif path.is_file() and path.stat().st_nlink == 1:
         yield path
     else:
-        raise ValueError("Invalid backup data file")
+        raise BackupPathError("Invalid backup data file", path)
+
+
+def preflight_sources(sources, folder):
+    """Read-only admission before standby; the frozen worker checks again."""
+    estimate = 0
+    for name, raw_source in sources.items():
+        safe_name(name)
+        source = private_path(Path(raw_source))
+        directory = source.is_dir()
+        for item in walk(source, changing=True):
+            safe_name(name + "/" + item.relative_to(source).as_posix() if directory else name)
+            try:
+                with item.open("rb") as stream:
+                    stream.read(1)
+                    estimate += os.fstat(stream.fileno()).st_size
+            except FileNotFoundError:
+                continue  # Preflight is advisory; the frozen scan stays strict.
+    if shutil.disk_usage(folder).free < estimate * 2 + 256 * 1024 ** 2:
+        raise ValueError("Insufficient disk space for a complete backup and verification")
+    return estimate
 
 
 def safe_name(name):
@@ -243,7 +296,7 @@ def create_archive(base, sources, destination, *, deployment, defaults, trigger,
             target = stage / name
             if source.is_dir():
                 target.mkdir(mode=0o700, parents=True, exist_ok=True)
-                for parent, directories, _ in os.walk(source, followlinks=False):
+                for parent, directories, _ in os.walk(source, followlinks=False, onerror=_walk_error):
                     for directory in directories:
                         child = private_path(Path(parent) / directory)
                         (target / child.relative_to(source)).mkdir(mode=0o700, parents=True, exist_ok=True)

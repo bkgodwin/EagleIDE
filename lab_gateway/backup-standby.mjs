@@ -47,7 +47,11 @@ export function backupStandby(server, {statusPath, assetDir} = {}) {
         return true;
       }
       if (state().active) {unavailable(req, res); req.resume(); return true;}
-      const entry = [res, req]; responses.add(entry); res.once('close', () => responses.delete(entry));
+      // An already-admitted run request must deliver its 202 even if preparation
+      // finishes before Flask sends the response. New requests still gate above.
+      if (!(pathname === '/api/admin/backups/run' && req.method === 'POST')) {
+        const entry = [res, req]; responses.add(entry); res.once('close', () => responses.delete(entry));
+      }
       return false;
     },
     upgrade(_req, socket) {

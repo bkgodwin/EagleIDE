@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 
-from backup_archive import atomic_json, create_archive, private_path, read_json
+from backup_archive import atomic_json, create_archive, private_path, read_json, error_details
 
 
 def process_table():
@@ -178,7 +178,7 @@ def worker(job_path):
                "started": time.time(), "expires": time.time() + 6 * 3600,
                "result": job["result"], "frozen": [], "finished": False}
     atomic_json(journal_path, journal)
-    flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+    flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
     guard = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--watchdog", str(journal_path)], **flags)
     result = {"ok": False, "error": "Backup could not complete; existing backups were retained."}
     try:
@@ -190,8 +190,8 @@ def worker(job_path):
                                 trigger=job["trigger"], commit=job["commit"])
         result = {"ok": True, "backup": record}
     except BaseException as exc:
-        # Public/admin errors never include paths, source, credentials or raw SQL.
-        result["error"] = str(exc) if isinstance(exc, ValueError) else "Backup could not complete; existing backups were retained."
+        # This result is private. Public standby gets timing only.
+        result["error"], result["error_path"] = error_details(exc)
     finally:
         result["seconds"] = max(0.001, time.time() - journal["started"])
         # The result is durable before thaw. The application keeps maintenance

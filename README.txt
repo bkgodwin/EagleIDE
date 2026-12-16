@@ -14,6 +14,11 @@ Full server backup and migration:
 - Admin Settings > Server backups controls scheduled backups (off by default),
   retained automatic archive count, forced backups, sizes and timing estimates.
 - The site shows a standby screen during backups; editor drafts remain mounted.
+  Source checks run first while the site remains available. Blocked links show
+  their exact absolute path in the admin panel, console and private server log.
+  Failed checks do not suspend the server. Links are never followed or deleted.
+  The Linux launcher retains console control across backup pauses; Ctrl+C still
+  stops the server after the snapshot safely releases its writers.
   Forced backups and archived restores are never automatically rotated.
 - Private ZIPs stay in backups/ beside app.py; no archive download route exists.
 - On a prepared host: clone a compatible release, privately copy the ZIP to
@@ -297,7 +302,7 @@ BASIC USAGE
 Use the project virtual environment so the compatible Socket.IO and WebSocket
 packages from requirements.txt take precedence over Linux distribution packages:
 
-  .venv/bin/python app.py                  # Linux/macOS
+  .venv/bin/python server_launcher.py      # Linux/macOS
   .\.venv\Scripts\python.exe app.py        # Windows PowerShell
 
 The server will start at: http://0.0.0.0:8000
@@ -309,7 +314,7 @@ traceback that some package combinations log when a healthy WebSocket disconnect
 --------------------------------------------------
 CUSTOM HOST/PORT
 --------------------------------------------------
-HOST=127.0.0.1 PORT=5000 python app.py
+HOST=127.0.0.1 PORT=5000 python server_launcher.py
 
 --------------------------------------------------
 PRODUCTION DEPLOYMENT
@@ -1244,7 +1249,7 @@ For classroom or multi-user deployment:
    - Mac/Linux: ifconfig or ip addr
 
 2. Start server on all interfaces:
-   HOST=0.0.0.0 PORT=8000 python app.py
+   HOST=0.0.0.0 PORT=8000 python server_launcher.py
 
 3. Students access via:
    http://<server-ip>:8000

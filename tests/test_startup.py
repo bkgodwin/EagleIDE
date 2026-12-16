@@ -17,7 +17,7 @@ class StartupScriptTests(unittest.TestCase):
         self.assertIn("--only-binary=:all:", self.script)
         self.assertIn("include-system-site-packages", self.script)
         self.assertIn("venv_imports_are_healthy", self.script)
-        self.assertIn('exec "$venv_python" "$SCRIPT_DIR/app.py"', self.script)
+        self.assertIn('exec "$venv_python" "$SCRIPT_DIR/server_launcher.py"', self.script)
         self.assertNotIn("source \"$VENV_DIR/bin/activate\"", self.script)
 
     def test_installs_pin_hashes_for_runtime_transitives_and_installer(self):
