@@ -27,16 +27,37 @@ try{
  await page.goto(base,{waitUntil:'networkidle'});await page.locator('#eagleLabViewBtn').click();await page.waitForFunction(()=>!!window.LabExams);
  await page.evaluate(a=>LabExams.teacherReview(a),assignment);const monitor=page.locator('.lab-exam-dashboard');await monitor.waitFor();
  await monitor.locator('[data-view=analytics]').click();await monitor.locator('[data-analysis-status]').filter({hasText:'Prepare coverage'}).waitFor();
+ assert.equal(await monitor.locator('[data-prepare-report]').isDisabled(),true);
+ assert.equal(await monitor.locator('[data-question-performance] tbody tr').count(),2);
+ assert.match(await monitor.locator('[data-question-performance]').innerText(),/1 \/ 1/);
  await page.route('**/api/lab-exams/*/coverage',async route=>{const response=await route.fetch(),body=await response.json();body.thinkingNote='Synthetic model thinking notice.';await route.fulfill({response,json:body});});
- assert.equal(await monitor.locator('[data-analysis-thinking]').isChecked(),false);await monitor.locator('[data-prepare-coverage]').click();await monitor.locator('[data-analysis-content]').getByRole('heading',{name:'Coverage & class performance'}).waitFor({timeout:60000});
+ assert.equal(await monitor.locator('[data-analysis-thinking]').isChecked(),false);await monitor.locator('[data-prepare-coverage]').click();await monitor.locator('[data-analysis-content]').getByRole('cell',{name:'Reasoning',exact:true}).first().waitFor({timeout:60000});
  assert.equal(aiRequests.at(-1).body.thinking,false);assert.match(await monitor.locator('[data-thinking-result]').innerText(),/Synthetic model thinking notice/);await monitor.locator('[data-analysis-thinking]').check();const regenerated=page.waitForResponse(r=>r.url().endsWith('/coverage')&&r.request().method()==='POST');await monitor.locator('[data-prepare-coverage]').click();assert.equal((await regenerated).status(),200);await monitor.locator('[data-status]').filter({hasText:'Coverage saved.'}).waitFor({timeout:60000});await monitor.locator('[data-analysis-content]').getByRole('cell',{name:'Reasoning',exact:true}).first().waitFor({timeout:60000});assert.equal(aiRequests.at(-1).body.thinking,true);
  assert.match(await monitor.locator('[data-analysis-content]').innerText(),/Reasoning/);
  await monitor.locator('[data-prepare-report]').click();await monitor.locator('[data-analysis-narrative] h1').filter({hasText:'Class performance'}).waitFor({timeout:60000});assert.equal(await monitor.locator('[data-analysis-narrative] strong').innerText(),'Strong');assert.equal(await monitor.locator('[data-analysis-narrative] li').count(),1);assert.equal(await page.evaluate(()=>window.examReportInjected),undefined);assert.equal(aiRequests.at(-1).body.thinking,true);assert.match(aiRequests.at(-1).path,/analysis-report$/);
  assert.equal(await monitor.locator('.exam-analysis-metric').count(),4);assert.equal(await monitor.locator('.exam-analysis-panel').count(),4);assert.match(await monitor.locator('.exam-analysis-metric').nth(2).innerText(),/Students with evidence\s+1/);assert.equal(await monitor.locator('.exam-analysis-sections').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
  if(process.env.EAGLE_LAB_SCREENSHOT_DIR){mkdirSync(process.env.EAGLE_LAB_SCREENSHOT_DIR,{recursive:true});await monitor.locator('[data-deep-analytics]').screenshot({path:join(process.env.EAGLE_LAB_SCREENSHOT_DIR,'exam-analytics-desktop.png')});}
- await monitor.locator('.exam-analysis-student summary').first().click();assert.match(await monitor.locator('.exam-analysis-student').first().innerText(),/Reasoning/);
+ await monitor.locator('[data-question-topic]').selectOption('Reasoning');
+ await monitor.locator('[data-question-order]').selectOption('low');
+ assert.match(await monitor.locator('[data-question-performance] tbody tr').first().innerText(),/1 \/ 1/);
+ await monitor.locator('.exam-analysis-student summary').first().click();
+ await monitor.locator('.exam-analysis-student').first().getByRole('cell',{name:'Reasoning',exact:true}).waitFor();
+ const individual=page.waitForEvent('download');
+ await monitor.getByRole('button',{name:'Download student PDF'}).click();
+ const studentPDF = await individual;
+ assert.match(studentPDF.suggestedFilename(),/-Jamie-Lee-attempt-1\.pdf$/);
+ if(process.env.EAGLE_LAB_SCREENSHOT_DIR)await studentPDF.saveAs(join(process.env.EAGLE_LAB_SCREENSHOT_DIR,'student-exam-report.pdf'));
+ await monitor.locator('[data-view=students]').click();
+ await monitor.locator('[data-email="student@example.test"] [data-student-review]').click();
+ const reviewed=page.waitForEvent('download');
+ await monitor.locator('[data-review-pdf]').click();
+ assert.match((await reviewed).suggestedFilename(),/-Jamie-Lee-attempt-1\.pdf$/);
+ await monitor.locator('[data-view=analytics]').click();
+
  const download=page.waitForEvent('download');await monitor.locator('[data-export=pdf]').click();assert.match((await download).suggestedFilename(),/\.pdf$/);
  await page.setViewportSize({width:390,height:844});await monitor.locator('[data-view=analytics]').click();assert.ok(await monitor.locator('[data-deep-analytics]').isVisible());await monitor.locator('.exam-analysis-panel').first().waitFor();assert.equal(await monitor.locator('.exam-analysis-sections').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);assert.equal(await monitor.locator('.exam-analysis-panel').first().evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);if(process.env.EAGLE_LAB_SCREENSHOT_DIR){await monitor.locator('.exam-analysis-panel').first().scrollIntoViewIfNeeded();await page.screenshot({path:join(process.env.EAGLE_LAB_SCREENSHOT_DIR,'exam-analytics-mobile-panel.png')});}
- await monitor.locator('[data-present]').click();await monitor.locator('[data-view=analytics]').click();await monitor.locator('[data-analysis-content]').getByText('Generate a class report to see instructional priorities and suggestions here.').waitFor();
+ await monitor.locator('[data-present]').click();await monitor.locator('[data-view=analytics]').click();await monitor.locator('[data-analysis-content]').getByText('Class reports are hidden in anonymous presentation.').waitFor();
+ await monitor.locator('.exam-analysis-student summary').first().click();
+ assert.equal(await monitor.getByRole('button',{name:'Download student PDF'}).count(),0);
  assert.equal(errors.length,0,errors.join('\n'));console.log('Exam analytics browser workflow passed.');
 }finally{await browser?.close();fixture.kill();}

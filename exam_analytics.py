@@ -96,6 +96,8 @@ def analysis(assignment, students, report, *, include_questions=True):
     coverage = assignment.get('examCoverage') or {}
     stale = bool(coverage) and coverage.get('signature') != signature(assignment)
     entries = normalized_entries(coverage)
+    if not coverage:
+        entries = [{**item, 'coverage': []} for item in pool(assignment)]
     lookup = {(x['id'], x['fingerprint']): x for x in entries}
     catalog = sorted({tag for x in entries for tag in x['coverage']}, key=str.casefold)
     count = max(1, len(entries))
@@ -106,6 +108,9 @@ def analysis(assignment, students, report, *, include_questions=True):
     selected_ids = {r['attemptId'] for r in selected if r['attemptId']}
     by_id = {a.get('id'): (s, a) for s in students for a in s.get('attempts', []) if a.get('id') in selected_ids}
     question_stats, results = {}, []
+    question_ids = dict.fromkeys(item['id'] for item in entries)
+    numbers = {question_id: i for i, question_id in enumerate(question_ids, 1)}
+    versions = {}
     question_result_count = 0
     class_evidence = {tag: [] for tag in catalog}
     for row in selected:
@@ -156,7 +161,9 @@ def analysis(assignment, students, report, *, include_questions=True):
         person = {'name': row['name'], 'attempt': row['attempt'], 'status': row['status'], 'score': row['score'],
                   'maximum': row['maximum'], 'rawPercent': row['rawPercent'], 'percent': row['percent'],
                   'recordedPercent': row.get('recordedPercent'), 'gradingPending': row['gradingPending'], 'gradingExcluded': row.get('gradingExcluded', False),
-                  'enrolled': row['enrolled']}
+                  'enrolled': row['enrolled'], 'studentKey': row['studentKey']}
+        if not report['anonymous']:
+            person['attemptId'] = row['attemptId']
         if include_questions:
             person['questionResults'] = question_results
         person['coverage'] = [{'name': tag, 'percent': weighted(evidence[tag]), 'scored': len(evidence[tag]),
@@ -172,6 +179,8 @@ def analysis(assignment, students, report, *, include_questions=True):
         stat = question_stats.get((item['id'], item['fingerprint']), {'id': item['id'], 'question': item['question'], 'coverage': item['coverage'], 'tested': 0, 'graded': 0, 'scores': []})
         stat = dict(stat); scores = stat.pop('scores')
         stat['meanPercent'] = round(statistics.fmean(scores), 1) if scores else None
+        version = versions[item['id']] = versions.get(item['id'], 0) + 1
+        stat.update(number=numbers[item['id']], version=version)
         questions.append(stat)
     for item in breakdown:
         values = class_evidence[item['name']]

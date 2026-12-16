@@ -596,11 +596,11 @@ def register(app, eagle):
             raise PermissionError('Class owner access required' if owner else 'Exam grading access required')
         return assignment
 
-    def teacher_students(assignment, cls, metadata=False):
+    def teacher_students(assignment, cls, metadata=False, *, member=None):
         enrolled = cls.get('students', [])
         roster = list(dict.fromkeys([*enrolled, *(assignment.get('examStudents') or {})]))
         rows = []
-        for email in roster:
+        for email in (roster if member is None else [member] if member in roster else []):
             state = copy.deepcopy(record(assignment, email))
             if metadata or request.args.get('summary') == '1':
                 summaries = []
@@ -653,7 +653,8 @@ def register(app, eagle):
 
     def analysis_context(assignment, report):
         details = report['details']
-        return {'examName': assignment.get('name',''), 'examTopics': assignment.get('examTopics',''), 'statistics': report['statistics'], 'breakdown': details['breakdown'], 'questions': details['questions'], 'method': details['method']}
+        questions = [{key: value for key, value in item.items() if key not in {'number', 'version'}} for item in details['questions']]
+        return {'examName': assignment.get('name',''), 'examTopics': assignment.get('examTopics',''), 'statistics': report['statistics'], 'breakdown': details['breakdown'], 'questions': questions, 'method': details['method']}
 
     def analysis_snapshot(assignment, report):
         import hashlib
@@ -661,9 +662,9 @@ def register(app, eagle):
         payload = {'coverage': (assignment.get('examCoverage') or {}).get('signature'), 'context': analysis_context(assignment, report), 'selection': selected}
         return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
-    def detailed_report(assignment, cls, options, *, include_questions=False):
+    def detailed_report(assignment, cls, options, *, include_questions=False, member=None):
         # Full immutable evidence is loaded only on the explicit analytics/export path.
-        summaries = teacher_students(assignment, cls, True)
+        summaries = teacher_students(assignment, cls, True, member=member)
         report = report_data(assignment, cls, summaries, options)
         selected = {r['attemptId'] for r in report['rows'] if r['selected'] and r['attemptId']}
         students = []
@@ -673,7 +674,7 @@ def register(app, eagle):
             students.append({**student, 'attempts': attempts})
         import exam_analytics
         report['details'] = exam_analytics.analysis(assignment, students, report, include_questions=include_questions)
-        if report['anonymous']:
+        if report['anonymous'] or member is not None:
             report['details']['narrative'] = None
         elif report['details']['narrative']:
             narrative = dict(report['details']['narrative'])
@@ -860,6 +861,45 @@ def register(app, eagle):
             return jsonify(ok=False, error=str(exc)), 400
         except OSError:
             return jsonify(ok=False, error='Could not export exam results'), 503
+
+    @app.post('/api/lab-exams/<assignment_id>/student-report.pdf')
+    def teacher_student_report(assignment_id):
+        from lab_exam_reports import pdf_bytes
+        try:
+            options = report_options()
+            email, attempt_id = options.get('studentEmail'), options.get('attemptId')
+            if not isinstance(email, str) or not 1 <= len(email) <= 254 or not isinstance(attempt_id, str) or not 1 <= len(attempt_id) <= 128:
+                raise ValueError('Select a student and an exam attempt.')
+            if options.get('presentation_seed'):
+                raise ValueError('Exit anonymous presentation to download a student report.')
+            email = email.strip().lower()
+            if not _pdf_export_slot.acquire(blocking=False):
+                return jsonify(ok=False, error='Another PDF is exporting. Please retry shortly.'), 503
+            try:
+                with eagle._assignment_lock:
+                    assignment = teacher_assignment(assignment_id, owner=False)
+                    attempt = next((item for item in record(assignment, email).get('attempts', []) if item['id'] == attempt_id), None)
+                    if attempt is None:
+                        return jsonify(ok=False, error='Exam attempt not found for this student.'), 404
+                    if attempt['status'] not in {'submitted', 'closed'}:
+                        return jsonify(ok=False, error='The attempt must be submitted or closed before exporting.'), 409
+                    cls = eagle._find_class_by_id(assignment['targetClassId']) or {}
+                    report = detailed_report(assignment, cls, {'attemptSelection': {email: attempt_id}, 'presentation_seed': ''}, include_questions=True, member=email)
+                student = report['details']['students'][0]
+                result = pdf_bytes(report, student_only=True)
+            finally:
+                _pdf_export_slot.release()
+            filename = re.sub(r'[^a-zA-Z0-9]+', '-', student['name']).strip('-')[:48] or 'student'
+            response = Response(result, mimetype='application/pdf')
+            response.headers['Content-Disposition'] = f'attachment; filename="exam-{assignment_id[:12]}-{filename}-attempt-{student["attempt"]}.pdf"'
+            response.headers['X-Content-Type-Options'] = 'nosniff'
+            return response
+        except PermissionError as exc:
+            return jsonify(ok=False, error=str(exc)), 403
+        except ValueError as exc:
+            return jsonify(ok=False, error=str(exc)), 400
+        except OSError:
+            return jsonify(ok=False, error='Could not export student exam results.'), 503
 
     @app.get('/api/lab-exams/<assignment_id>/attempts/<attempt_id>')
     def teacher_attempt(assignment_id, attempt_id):
@@ -1079,7 +1119,11 @@ def register(app, eagle):
                 analytics = report_data(assignment, cls, students)
                 analytics.pop('rows', None)
                 actor = eagle._assignment_actor(request)
-                return jsonify(ok=True, owner=eagle._assignment_access(actor, assignment, owner_only=True), scorePolicy=exam_system.settings(assignment)['scorePolicy'], attemptPolicy=exam_system.settings(assignment)['attemptPolicy'], curve=assignment.get('examCurve',{'strategy':'none'}),curveRevision=assignment.get('curveRevision',0), open=bool(assignment.get('examOpen')), attemptLimit=assignment.get('examAttemptLimit', 1), questionCount=sum(q.get('type') not in DISPLAY_TYPES for q in (assignment.get('quiz') or {}).get('questions', [])), students=students, analytics=analytics)
+                coverage = assignment.get('examCoverage') or {}
+                narrative = assignment.get('examAnalysisReport') or {}
+                analysis_revision = [assignment.get(key) for key in ('revision','examRevision','contentRevision','correctionRevision')]
+                analysis_revision += [coverage.get('preparedAt'), narrative.get('generatedAt')]
+                return jsonify(ok=True, owner=eagle._assignment_access(actor, assignment, owner_only=True), analysisRevision=analysis_revision, scorePolicy=exam_system.settings(assignment)['scorePolicy'], attemptPolicy=exam_system.settings(assignment)['attemptPolicy'], curve=assignment.get('examCurve',{'strategy':'none'}),curveRevision=assignment.get('curveRevision',0), open=bool(assignment.get('examOpen')), attemptLimit=assignment.get('examAttemptLimit', 1), questionCount=sum(q.get('type') not in DISPLAY_TYPES for q in (assignment.get('quiz') or {}).get('questions', [])), students=students, analytics=analytics)
         except PermissionError as exc:
             return jsonify(ok=False, error=str(exc)), 403
         except ValueError as exc:

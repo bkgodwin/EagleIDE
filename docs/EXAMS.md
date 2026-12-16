@@ -314,7 +314,9 @@ another model. Changing a question marks coverage out of date; prepare it again
 after editing.
 
 The page summarizes coverage, question versions, student evidence and final
-exam averages, with question performance and expandable student profiles below. A scored question contributes its earned fraction; a harder
+exam averages, with question performance and expandable student profiles below.
+Question performance is available before AI coverage. Sort questions by average
+or filter by a coverage item. A scored question contributes its earned fraction. A harder
 correct answer receives more positive weight and a harder miss less negative
 weight. The class result is the average of students with scored evidence. Items
 not given to a student are **Not tested**, rather than a failing score; questions
@@ -334,3 +336,11 @@ and skill-or-topic results. Long student pages are scaled to fit one page, so
 very large exams produce smaller text. Anonymous presentation and its PDF omit
 the saved class report. Detailed views are limited to 2,000 selected students and
 the PDF to 30,000 question results; use roster filters for larger classes.
+
+To export one student's report, expand their profile in **Exam analytics** or
+open their attempt in **Attempt review**, then choose **Download student PDF**.
+In analytics, the report uses the attempt selected on the Students tab or the
+exam's attempt policy. In review, it uses the attempt you are viewing. Submitted
+and closed attempts can be exported, including those awaiting manual grades.
+The download contains one page for that student. It is available to teachers
+with grading access.

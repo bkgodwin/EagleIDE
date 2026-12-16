@@ -2099,3 +2099,11 @@ results and 2,000 students; metadata polling stays lightweight.
 `test_exam_analytics.py` and the synthetic
 `exam_analytics_browser_checks.mjs` cover scores, privacy, concurrent
 edits, AI persistence, bank draws, exports and responsive presentation.
+
+Analytics shows saved question scores before coverage is generated. The dashboard
+can sort question versions by average and filter them by coverage. Use the
+same selected attempt as the score register, keep student disclosures on
+refresh, and suppress individual downloads in anonymous presentation.
+The POST student-report PDF route uses normal grading access, binds one
+completed attempt to its student, and shares the PDF export slot. It renders
+only that student's page, with no class narrative, peer data or answer keys.

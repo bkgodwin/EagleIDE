@@ -459,6 +459,41 @@ class LabExamTests(unittest.TestCase):
             result=self.client.post(base+'/analytics',headers=self.teacher_headers,json=invalid)
             self.assertEqual(result.status_code,400,(invalid,result.text))
 
+    def test_student_pdf_is_scoped_to_a_completed_attempt_and_grading_access(self):
+        import re
+        import lab_exam_reports
+
+        exam = self.create()
+        attempt = self.start(exam)
+        base = f'/api/lab-exams/{exam["id"]}'
+        options = {'studentEmail': self.student_email, 'attemptId': attempt['id']}
+        path = base + '/student-report.pdf'
+        self.assertEqual(self.client.post(path, headers=self.teacher_headers, json=options).status_code, 409)
+        self.assertEqual(self.client.post(path, headers=self.student_headers, json=options).status_code, 403)
+        self.assertEqual(self.submit(exam).status_code, 200)
+        self.assertEqual(self.client.post(path, headers=self.teacher_headers, json={**options, 'studentEmail': 'elsewhere@example.test'}).status_code, 404)
+        self.assertEqual(self.client.post(path, headers=self.teacher_headers, json={**options, 'presentation_seed': 'a'*32}).status_code, 400)
+
+        analytics = self.client.post(base+'/analytics', headers=self.teacher_headers, json={}).json['analytics']['details']
+        self.assertFalse(analytics['prepared'])
+        self.assertGreater(sum(item['graded'] for item in analytics['questions']), 0)
+
+        with patch.object(lab_exam_reports, 'pdf_bytes', wraps=lab_exam_reports.pdf_bytes) as render:
+            result = self.client.post(path, headers=self.teacher_headers, json=options)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.mimetype, 'application/pdf')
+        self.assertIn('attempt-1.pdf', result.headers['Content-Disposition'])
+        self.assertIn('no-store', result.headers['Cache-Control'])
+        self.assertTrue(result.data.startswith(b'%PDF-'))
+        self.assertEqual(len(re.findall(rb'/Type\s*/Page\b', result.data)), 1)
+        self.assertTrue(render.call_args.kwargs['student_only'])
+        report = render.call_args.args[0]
+        self.assertIsNone(report['details']['narrative'])
+        student, = report['details']['students']
+        self.assertEqual(student['attemptId'], attempt['id'])
+        self.assertTrue(any(question['status'] == 'pending' for question in student['questionResults']))
+        self.assertTrue(all('answer' not in question for question in student['questionResults']))
+
 
 if __name__ == '__main__':
     unittest.main()

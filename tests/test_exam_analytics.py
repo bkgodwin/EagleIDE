@@ -69,6 +69,7 @@ class CoverageMathTests(unittest.TestCase):
         anonymous=lab_exam_reports.build(assignment,students,seed='a'*32)
         private=analytics.analysis(assignment,students,anonymous)
         self.assertEqual(private['students'][0]['name'],'Student 01')
+        self.assertNotIn('attemptId', private['students'][0])
         self.assertNotIn('learner@example.test',json.dumps(private))
 
     def test_question_results_follow_the_selected_attempt_and_include_voids(self):

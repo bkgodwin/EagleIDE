@@ -144,7 +144,7 @@ def csv_bytes(report):
     return ('\ufeff'+stream.getvalue()).encode('utf-8')
 
 
-def pdf_bytes(report):
+def pdf_bytes(report, *, student_only=False):
     if len(export_rows(report)) > 3000:
         raise ValueError('Export at most 3,000 attempts to PDF; use CSV for larger records')
     from matplotlib import get_data_path
@@ -172,6 +172,70 @@ def pdf_bytes(report):
     def p(text, style=body): return Paragraph(escape(clean(text)), style)
     def percent(value): return f'{value:.1f}%' if value is not None else 'N/A'
     def duration(value): return f'{int(value)//60}:{int(value)%60:02d}'
+    def analysis_table(headers, values, widths, *, compact=False):
+        data = [[p(v, cell) for v in headers]] + [[p(v, cell) for v in row] for row in values]
+        if len(data) == 1:
+            data.append([p('No recorded evidence.', cell)] + [''] * (len(headers)-1))
+        result = (Table if compact else LongTable)(data, colWidths=widths, repeatRows=1, hAlign='LEFT')
+        padding = 2 if compact else 6
+        result.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e2edf6')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f6f8fb')]),('VALIGN',(0,0),(-1,-1),'TOP'),('LINEBELOW',(0,0),(-1,-1),.3,colors.HexColor('#dce5ed')),('TOPPADDING',(0,0),(-1,-1),padding),('BOTTOMPADDING',(0,0),(-1,-1),padding)]))
+        return result
+    def student_page(student):
+        raw = percent(student['rawPercent'])
+        score = f"{student['score']:g} / {student['maximum']:g}" if student['score'] is not None and student['maximum'] else 'Not scored'
+        status = student['status'].replace('_',' ').title() + (' | grading pending' if student['gradingPending'] else '') + (' | excluded from grading' if student['gradingExcluded'] else '')
+        person = [p('EAGLEIDE / STUDENT PERFORMANCE', small), p(student['name'], title),
+                  p(f"{report['examName']} | {report['className']}" if report['className'] else report['examName']),
+                  p('Attempt '+str(student['attempt'] or '—')+' | '+status, small),
+                  analysis_table(['Raw points','Raw percent'] + (['Curved percent'] if report.get('scoreCurve','none') != 'none' else []),
+                                 [[score,raw]+([percent(student['percent'])] if report.get('scoreCurve','none') != 'none' else [])],
+                                 [176]*3 if report.get('scoreCurve','none') != 'none' else [264]*2, compact=True), Spacer(1,8)]
+        if report.get('scoreCurve','none') != 'none':
+            person.append(p('Class curve: '+report['scoreCurve'], small))
+        if student.get('recordedPercent') is not None and student['percent'] is not None and abs(student['recordedPercent']-student['percent']) > .05:
+            person.append(p('Recorded grade under the exam attempt policy: '+percent(student['recordedPercent']), small))
+        question_area = [p('Question results', heading), p('Wording abbreviated; selected attempt.', small)]
+        values=[]
+        for number,q in enumerate(student['questionResults'],1):
+            text=q['question'].strip().replace('\n',' ')
+            if len(text)>180:text=text[:177]+'...'
+            result=(f"{q['score']:g} / {q['maximum']:g}" if q['status']=='scored' else 'Voided' if q['status']=='voided' else 'Awaiting score')
+            values.append([str(number),text or 'Question',result])
+        question_area.append(analysis_table(['#','Question','Result'], values, [22,164,60], compact=True))
+        values=[[item['name'],percent(item['percent']) if item['status']=='scored' else ('Pending' if item['status']=='pending' else 'Unknown' if item['status']=='unknown' else 'Not tested'),str(item['scored'])] for item in student['coverage']]
+        coverage_area = [p('Skills or topics', heading)]
+        if not report['details']['prepared']:
+            coverage_area.append(p('Coverage has not been prepared for this exam.', small))
+        else:
+            note = ('Exam coverage may be out of date. ' if report['details']['stale'] else '')
+            coverage_area += [p(note+'Only scored evidence contributes to results.', small),
+                              analysis_table(['Skill or topic','Result','Scored'], values, [145,61,40], compact=True)]
+        areas = Table([[question_area, coverage_area]], colWidths=[258,258], hAlign='LEFT')
+        areas.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),12),('TOPPADDING',(0,0),(-1,-1),0),('BOTTOMPADDING',(0,0),(-1,-1),0)]))
+        person.append(areas)
+        return KeepInFrame(528, 688, person, mode='shrink', hAlign='LEFT', vAlign='TOP')
+
+    def finish(story):
+        stream=io.BytesIO()
+        def footer(canvas,document):
+            canvas.saveState()
+            if document.page>1:
+                context=clean(report['examName']+' | '+report['className'])
+                while pdfmetrics.stringWidth(context,'ExamReport',7)>510:context=context[:-4]+'...'
+                canvas.setFont('ExamReport',7);canvas.setFillColor(colors.HexColor('#64778b'));canvas.drawString(42,770,context)
+            canvas.setStrokeColor(colors.HexColor('#d8e2eb'));canvas.line(42,36,570,36)
+            canvas.setFont('ExamReport',7);canvas.setFillColor(colors.HexColor('#64778b'))
+            canvas.drawString(42,24,'EagleIDE  |  '+('Anonymous exam report' if report['anonymous'] else 'Private assessment record'))
+            canvas.drawRightString(570,24,f'Page {document.page}');canvas.restoreState()
+        document=SimpleDocTemplate(stream,pagesize=letter,rightMargin=42,leftMargin=42,topMargin=38,bottomMargin=48,title=clean(report['examName'])+(' - Student report' if student_only else ' - Exam report'),author='EagleIDE')
+        document.build(story,onFirstPage=footer,onLaterPages=footer)
+        result=stream.getvalue()
+        if len(result)>PDF_LIMIT:raise ValueError('Exam PDF exceeds 20 MB')
+        return result
+
+    if student_only:
+        return finish([student_page(report['details']['students'][0])])
+
     stats = report['statistics']; width = 528
     story = [p('EAGLEIDE  /  ASSESSMENT REPORT', small),p(report['examName'],title),p(report['className'] or 'Class score report'),p('Student group: '+report.get('scopeLabel','All students'),small),
              p('Generated '+report['generatedAt'][:19].replace('T',' ')+' UTC'+('  |  Anonymous presentation copy' if report['anonymous'] else '  |  Private teacher copy'),small),Spacer(1,12)]
@@ -222,14 +286,6 @@ def pdf_bytes(report):
     register.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e2edf6')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f6f8fb')]),('LINEBELOW',(0,0),(-1,0),.8,colors.HexColor('#8bacc7')),('LINEBELOW',(0,1),(-1,-1),.3,colors.HexColor('#dce5ed')),('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),5),('RIGHTPADDING',(0,0),(-1,-1),5),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
     story.append(register)
     details = report.get('details')
-    def analysis_table(headers, values, widths, *, compact=False):
-        data = [[p(v, cell) for v in headers]] + [[p(v, cell) for v in row] for row in values]
-        if len(data) == 1:
-            data.append([p('No recorded evidence.', cell)] + [''] * (len(headers)-1))
-        result = (Table if compact else LongTable)(data, colWidths=widths, repeatRows=1, hAlign='LEFT')
-        padding = 2 if compact else 6
-        result.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e2edf6')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f6f8fb')]),('VALIGN',(0,0),(-1,-1),'TOP'),('LINEBELOW',(0,0),(-1,-1),.3,colors.HexColor('#dce5ed')),('TOPPADDING',(0,0),(-1,-1),padding),('BOTTOMPADDING',(0,0),(-1,-1),padding)]))
-        return result
     def markdown_inline(text):
         # Escape all input first; only our own markup is passed to ReportLab.
         text = escape(clean(text))
@@ -298,45 +354,11 @@ def pdf_bytes(report):
             story += [PageBreak(), p('AI class report', title), p('Generated '+iso(narrative.get('generatedAt'))+' | '+narrative.get('scope', '')+(' | Results have changed; regenerate for the current group.' if narrative.get('stale') else ''), small)]
             story.extend(markdown_report(narrative['text']))
     elif details is not None:
-        story += [PageBreak(), p('Question and coverage analysis', title), p('Coverage has not been prepared. Prepare a coverage report in the exam dashboard to add skill or topic analysis.', body)]
+        story += [PageBreak(), p('Question performance', title),
+                  p('Prepare coverage in exam analytics to add skill or topic results.', small)]
+        values = [[q['question'], str(q['tested']), str(q['graded']), percent(q['meanPercent'])] for q in details['questions']]
+        story.append(analysis_table(['Question / version','Tested','Scored','Average'], values, [330,60,60,78]))
     if details is not None:
         for student in details['students']:
-            raw = percent(student['rawPercent'])
-            score = f"{student['score']:g} / {student['maximum']:g}" if student['score'] is not None and student['maximum'] else 'Not scored'
-            status = student['status'].replace('_',' ').title() + (' | grading pending' if student['gradingPending'] else '') + (' | excluded from grading' if student['gradingExcluded'] else '')
-            person = [p('STUDENT PERFORMANCE / '+student['name'], heading), p('Attempt '+str(student['attempt'] or '—')+' | '+status, small),
-                      analysis_table(['Raw points','Raw percent'] + (['Curved percent'] if report.get('scoreCurve','none') != 'none' else []),
-                                     [[score,raw]+([percent(student['percent'])] if report.get('scoreCurve','none') != 'none' else [])],
-                                     [176]*3 if report.get('scoreCurve','none') != 'none' else [264]*2, compact=True), Spacer(1,8)]
-            if student.get('recordedPercent') is not None and student['percent'] is not None and abs(student['recordedPercent']-student['percent']) > .05:
-                person.append(p('Recorded grade under the exam attempt policy: '+percent(student['recordedPercent']), small))
-            question_area = [p('Question results', heading), p('Wording abbreviated; selected attempt.', small)]
-            values=[]
-            for number,q in enumerate(student['questionResults'],1):
-                text=q['question'].strip().replace('\n',' ')
-                if len(text)>180:text=text[:177]+'...'
-                result=(f"{q['score']:g} / {q['maximum']:g}" if q['status']=='scored' else 'Voided' if q['status']=='voided' else 'Awaiting score')
-                values.append([str(number),text or 'Question',result])
-            question_area.append(analysis_table(['#','Question','Result'], values, [22,164,60], compact=True))
-            values=[[item['name'],percent(item['percent']) if item['status']=='scored' else ('Pending' if item['status']=='pending' else 'Unknown' if item['status']=='unknown' else 'Not tested'),str(item['scored'])] for item in student['coverage']]
-            coverage_area = [p('Skills or topics', heading), p('Untested, pending and unknown items are excluded.', small), analysis_table(['Skill or topic','Result','Scored'], values, [145,61,40], compact=True)]
-            areas = Table([[question_area, coverage_area]], colWidths=[258,258], hAlign='LEFT')
-            areas.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),12),('TOPPADDING',(0,0),(-1,-1),0),('BOTTOMPADDING',(0,0),(-1,-1),0)]))
-            person.append(areas)
-            story += [PageBreak(), KeepInFrame(528, 688, person, mode='shrink', hAlign='LEFT', vAlign='TOP')]
-    stream=io.BytesIO()
-    def footer(canvas,document):
-        canvas.saveState()
-        if document.page>1:
-            context=clean(report['examName']+' | '+report['className'])
-            while pdfmetrics.stringWidth(context,'ExamReport',7)>510:context=context[:-4]+'...'
-            canvas.setFont('ExamReport',7);canvas.setFillColor(colors.HexColor('#64778b'));canvas.drawString(42,770,context)
-        canvas.setStrokeColor(colors.HexColor('#d8e2eb'));canvas.line(42,36,570,36)
-        canvas.setFont('ExamReport',7);canvas.setFillColor(colors.HexColor('#64778b'))
-        canvas.drawString(42,24,'EagleIDE  |  '+('Anonymous exam report' if report['anonymous'] else 'Private assessment record'))
-        canvas.drawRightString(570,24,f'Page {document.page}');canvas.restoreState()
-    document=SimpleDocTemplate(stream,pagesize=letter,rightMargin=42,leftMargin=42,topMargin=38,bottomMargin=48,title=clean(report['examName'])+' - Exam report',author='EagleIDE')
-    document.build(story,onFirstPage=footer,onLaterPages=footer)
-    result=stream.getvalue()
-    if len(result)>PDF_LIMIT:raise ValueError('Exam PDF exceeds 20 MB')
-    return result
+            story.extend([PageBreak(), student_page(student)])
+    return finish(story)
