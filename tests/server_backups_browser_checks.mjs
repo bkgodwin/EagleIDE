@@ -59,6 +59,14 @@ try {
     await admin.waitForFunction(offset => document.querySelector('#backupLinkPage').textContent.startsWith(offset + '–'), offset);
   }
   assert.match(await admin.locator('#backupLinkRows').textContent(), /link_test_127/);
+  assert.equal(listed.backups[0].path_issue_count,128);
+  await admin.locator('#backupPathDetails > summary').click();
+  await admin.waitForFunction(() => document.querySelector('#backupPathPage').textContent.includes('1–100 of 128'));
+  await admin.locator('#backupPathNext').click();
+  await admin.waitForFunction(() => document.querySelector('#backupPathPage').textContent.includes('101–128 of 128'));
+  assert.match(await admin.locator('#backupPathRows').textContent(),/link_test_127/);
+  await admin.locator('#backupPathSearch').fill('link_test_127');
+  await admin.waitForFunction(() => document.querySelector('#backupPathPage').textContent.includes('1–1 of 1'));
   await admin.locator('#backupLinkSearch').fill('link_test_127');
   await admin.waitForFunction(() => document.querySelector('#backupLinkPage').textContent.includes('1–3 of 3'));
   assert.match(await admin.locator('#backupLinkRows').textContent(), /link_test_127/);
@@ -72,7 +80,7 @@ try {
   await admin.locator('#backupList tr').filter({hasText: listed.backups[0].name}).getByRole('button', {name: 'Delete', exact: true}).click();
   await admin.waitForFunction(() => document.querySelectorAll('#backupList tr').length === 1);
   assert.deepEqual(errors, []);
-  console.log('PASS: complete backup with 384 inert links across 128 account folders, full warning-log pagination/search, OS pause, standby, retained drafts and responsive admin.');
+  console.log('PASS: complete backup with exact distinct filenames, 128 compatibility warnings and 384 inert links, both paged/searchable reports, OS pause, retained drafts and responsive admin.');
 } catch (error) {console.error(logs); throw error;}
 finally {
   await browser?.close();

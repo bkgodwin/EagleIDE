@@ -117,6 +117,14 @@ class BackupLauncherTests(unittest.TestCase):
                 workspace.mkdir(parents=True)
                 (workspace / 'escape').symlink_to('../../../../', target_is_directory=True)
                 (workspace / 'missing').symlink_to('never-created.py')
+                exact_work = {}
+                for name in ('Main.py', 'main.py', 'Unit/a.py', 'unit/b.py'):
+                    path = workspace / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    content = ('Distinct launcher work: ' + name).encode()
+                    with path.open('xb') as stream:
+                        stream.write(content)
+                    exact_work[path.relative_to(root).as_posix()] = content
                 # Keep the real frozen interval observable even on fast CI disks.
                 (root / 'user_files' / 'snapshot-probe.bin').write_bytes(os.urandom(8 * 1024 * 1024))
                 for number in range(2):
@@ -130,8 +138,13 @@ class BackupLauncherTests(unittest.TestCase):
                     self.assertEqual(len(saved['backups']), number + 1)
                     self.assertEqual(saved['backups'][0]['links_count'], 2)
                     self.assertEqual(saved['backups'][0]['link_accounts'], 1)
+                    self.assertEqual(saved['backups'][0]['path_issue_count'], 2)
                     for record in saved['backups']:
-                        validate_archive(root / 'backups' / record['name'])
+                        archive = root / 'backups' / record['name']
+                        validate_archive(archive)
+                        from backup_archive import read_archive_file
+                        for name, content in exact_work.items():
+                            self.assertEqual(read_archive_file(archive, name), content)
                     self.assertEqual(os.tcgetpgrp(terminal), app_pid)
                     self.assertNotIn('EAGLE-TEST-PROMPT> ', output)
                 self.assertIn('Backup completed:', (root / 'server.log').read_text())

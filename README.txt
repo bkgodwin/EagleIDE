@@ -20,7 +20,12 @@ Full server backup and migration:
   The private workspace-link warning log is paged/searchable across all account
   folders, with exact paths and targets. Root/configuration links still block a
   backup and show their exact path. Failed checks do not suspend the server.
-  Backup format 2 restores older format-1 archives and retains the inert link
+  Backup format 3 stores payloads under neutral IDs and preserves exact original
+  filenames in its index, including capitalization and Unicode differences.
+  Filename compatibility warnings are paged/searchable. Restore checks the actual
+  destination filesystem and stops before changing accounts if names would merge
+  or cannot be represented; it never silently renames or drops files.
+  Formats 1 and 2 remain restorable. The backup retains the inert link
   report at user_files/.server-backup-links.json across subsequent backups.
   The Linux launcher retains console control across backup pauses; Ctrl+C still
   stops the server after the snapshot safely releases its writers.

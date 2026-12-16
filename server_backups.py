@@ -18,7 +18,8 @@ from flask import jsonify, request, send_file
 
 from backup_archive import (DIRECTORIES, FILES, ENV_NAMES, PATH_ENV, MANAGED_NAME, RESTORED_NAME,
                             atomic_json, digest, private_path, read_json, validate_archive, remove_tree,
-                            preflight_sources, error_details, decode_link_report, archive_link_report, MAX_LINK_REPORT)
+                            preflight_sources, error_details, decode_link_report, archive_link_report, MAX_LINK_REPORT, archive_path_report)
+from backup_paths import MAX_DIAGNOSTICS
 from backup_runtime import process_table, resume
 
 
@@ -140,6 +141,7 @@ class BackupManager:
                     info = path.stat()
                     records.append({**{k: record[k] for k in ("name", "created", "kind", "bytes", "seconds")},
                                     "links_count": record.get("links_count", 0), "link_accounts": record.get("link_accounts", 0),
+                                    "path_issue_count": record.get("path_issue_count", 0),
                                     "bytes": info.st_size, "unchanged": info.st_size == record["bytes"] and info.st_mtime_ns == record.get("mtime_ns", info.st_mtime_ns)})
             records.sort(key=lambda r: (r["created"], r["name"]), reverse=True)
             return {"ok": True, "settings": self.settings, "backups": records,
@@ -147,6 +149,7 @@ class BackupManager:
                     "last_seconds": self.catalog.get("last_seconds", self.catalog["durations"][-1] if self.catalog["durations"] else None),
                     "last_error": self.catalog.get("last_error", ""),
                     "last_error_path": self.catalog.get("last_error_path"),
+                    "last_path_issue_count": self.catalog.get("last_path_issue_count",0),
                     "last_finished_at": self.catalog.get("last_finished_at"), "ready": bool(self.front_pids),
                     "free_bytes": shutil.disk_usage(self.folder).free,
                     "protected": next((r["name"] for r in records if r["unchanged"]), None)}
@@ -167,6 +170,7 @@ class BackupManager:
                 raise RuntimeError("The most recent valid backup cannot be deleted")
             private_path(self.folder / name).unlink(missing_ok=True)
             private_path((self.folder / name).with_suffix(".links.json")).unlink(missing_ok=True)
+            private_path((self.folder / name).with_suffix(".paths.json")).unlink(missing_ok=True)
             self.catalog["backups"] = [row for row in records if row["name"] != name]
             atomic_json(self.catalog_path, self.catalog)
 
@@ -224,10 +228,61 @@ class BackupManager:
         if logger:
             logger(message, level)
 
+    def _path_failure(self, issues):
+        self.catalog['last_path_issue_count'] = 0
+        if not issues:
+            self.catalog.pop('last_path_report_sha256', None)
+            return
+        report = {'version':1,'issues':issues}
+        if len(json.dumps(report).encode())>MAX_DIAGNOSTICS:
+            raise ValueError('Path conflict report exceeds its byte limit; source data was retained')
+        path = self.folder / '.last-path-errors.json'
+        atomic_json(path,report)
+        self.catalog['last_path_issue_count'] = len(issues)
+        self.catalog['last_path_report_sha256'] = digest(path)
+        self._log(f'Complete private path conflict report: {path} ({len(issues)} issues).','ERROR')
+
+    def path_page(self, name, offset=0, search=''):
+        if type(offset) is not int or offset<0 or len(search)>256:
+            raise ValueError('Invalid path report page or search')
+        with self.lock:
+            if name=='last':
+                path = private_path(self.folder / '.last-path-errors.json')
+                if not path.exists() or digest(path)!=self.catalog.get('last_path_report_sha256'):
+                    raise ValueError('Last path-conflict report is unavailable')
+                report = read_json(path)
+            else:
+                if not (MANAGED_NAME.fullmatch(name or '') or RESTORED_NAME.fullmatch(name or '')):
+                    raise ValueError('Supply a stored backup name')
+                record = next((row for row in self.catalog['backups'] if row['name']==name),None)
+                if record is None: raise ValueError('Backup was not found')
+                archive = private_path(self.folder / name)
+                path = private_path(archive.with_suffix('.paths.json'))
+                report = None
+                if path.exists() and path.stat().st_size<=MAX_DIAGNOSTICS and digest(path)==record.get('path_report_sha256'):
+                    report = read_json(path)
+                if report is None or report.get('archive_sha256')!=record['sha256']:
+                    if digest(archive)!=record['sha256']: raise RuntimeError('Stored backup changed')
+                    report = archive_path_report(archive)
+                    if report['archive_sha256']!=record['sha256']: raise RuntimeError('Stored backup changed')
+                    atomic_json(path,report); record['path_report_sha256']=digest(path)
+                    atomic_json(self.catalog_path,self.catalog)
+            query = search.casefold()
+            matches = [row for row in report['issues'] if not query or any(query in str(value).casefold() for value in row.values())]
+            rows,used = [],0
+            for row in matches[offset:offset+100]:
+                size = len(json.dumps(row).encode())
+                if rows and used+size>252*1024: break
+                rows.append(row); used+=size
+            next_offset = offset+len(rows)
+            return {'ok':True,'issues':rows,'total':len(report['issues']),'matched':len(matches),'offset':offset,
+                    'next_offset':next_offset if next_offset<len(matches) else None}
+
     def _failure(self, exc, phase):
         detail, path = error_details(exc)
         message = "Backup failed during " + phase + ": " + detail
         self.catalog.update(last_error=message, last_error_path=path, last_finished_at=time.time())
+        self._path_failure(getattr(exc,'issues',None))
         self._log(message, "ERROR")
         atomic_json(self.catalog_path, self.catalog)
 
@@ -344,22 +399,28 @@ class BackupManager:
                     self.catalog["last_error"] = ""
                     self.catalog["last_error_path"] = None
                     self.catalog["last_finished_at"] = time.time()
+                    self.catalog['last_path_issue_count'] = 0
                     # Publish the verified record before considering old archives.
                     atomic_json(self.catalog_path, self.catalog)
                     self._log("Backup completed: " + record["name"] + f" ({record['bytes']} bytes, {seconds} seconds).")
                     if record.get("links_count"):
                         self._log(f"Preserved {record['links_count']} workspace links as metadata across {record['link_accounts']} account folders. "
                                   "Targets were not followed. Complete private warning log: " + (self.folder / record["name"]).with_suffix(".links.json").name, "WARNING")
+                    if record.get('path_issue_count'):
+                        self._log(f"Preserved all original filenames; {record['path_issue_count']} destination-compatibility warnings. Complete private report: "
+                                  +(self.folder / record['name']).with_suffix('.paths.json').name,'WARNING')
                     if trigger == "automatic":
                         automatic = sorted((r for r in self.catalog["backups"] if r["kind"] == "automatic"), key=lambda r: r["created"], reverse=True)
                         for old in automatic[self.settings["keep"]:]:
                             private_path(self.folder / old["name"]).unlink(missing_ok=True)
                             private_path((self.folder / old["name"]).with_suffix(".links.json")).unlink(missing_ok=True)
+                            private_path((self.folder / old["name"]).with_suffix(".paths.json")).unlink(missing_ok=True)
                             self.catalog["backups"].remove(old)
                 else:
                     self.catalog.update(last_error="Backup failed during snapshot: " + result.get("error", "Backup worker failed"),
                                         last_error_path=result.get("error_path"), last_finished_at=time.time())
                     self._log(self.catalog["last_error"], "ERROR")
+                    self._path_failure(result.get('path_issues'))
                 if trigger == "automatic":
                     self.settings["next_at"] = time.time() + self.settings["interval_hours"] * 3600
                     atomic_json(self.settings_path, self.settings)
@@ -422,6 +483,7 @@ class BackupManager:
                     "sha256": digest(path), "kind": "restored" if RESTORED_NAME.fullmatch(path.name) else manifest["trigger"],
                     "links_count": manifest.get("workspace_link_report", {}).get("count", 0),
                     "link_accounts": manifest.get("workspace_link_report", {}).get("accounts", 0),
+                    "path_issue_count": manifest.get('path_issue_count',0),
                     "seconds": None, "mtime_ns": path.stat().st_mtime_ns})
             except Exception:
                 self.catalog["last_error"] = "An unrecognized or damaged stored archive was preserved for private inspection."
@@ -532,5 +594,22 @@ def register(app, eagle):
             return jsonify(ok=False, error=str(exc)), 409
         except OSError:
             return jsonify(ok=False, error="Private workspace link report is unavailable"), 503
+
+    @app.get('/api/admin/backups/path-issues')
+    def backup_path_issues():
+        if not eagle._require_admin(request):
+            return jsonify(ok=False,error='Administrator sign-in required'),401
+        try:
+            offset = request.args.get('offset','0')
+            if not offset.isdecimal() or len(offset)>9: raise ValueError('Invalid report offset')
+            response = jsonify(**manager.path_page(request.args.get('name','last'),int(offset),request.args.get('search','')))
+            response.headers['Cache-Control']='private, no-store'
+            return response
+        except ValueError as exc:
+            return jsonify(ok=False,error=str(exc)),400
+        except RuntimeError as exc:
+            return jsonify(ok=False,error=str(exc)),409
+        except OSError:
+            return jsonify(ok=False,error='Private filename report is unavailable'),503
 
     return manager

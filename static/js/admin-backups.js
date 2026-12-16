@@ -5,6 +5,7 @@
   const token = () => window.EagleIDE?.getContext?.().ADMIN_TOKEN || '';
   let owner = '', epoch = 0, sequence = 0, data = null, dirty = false, pending = false, editRevision = null, refreshTimer = null;
   let linkSequence = 0, linkOffset = 0, linkNext = null, linkBack = [], filterTimer = null;
+  const paths = {sequence:0, offset:0, next:null, back:[], timer:null};
   const format = seconds => seconds == null ? 'Not measured yet' : window.BackupStandby.duration(seconds);
   const bytes = value => value < 1048576 ? (value / 1024).toFixed(1) + ' KiB' : value < 1073741824 ? (value / 1048576).toFixed(1) + ' MiB' : (value / 1073741824).toFixed(2) + ' GiB';
   const visible = () => el('backupsPane').classList.contains('active') && el('adminSettingsModal').style.display !== 'none';
@@ -15,6 +16,9 @@
     clearTimeout(filterTimer); filterTimer = null; linkSequence++; linkOffset = 0; linkNext = null; linkBack = [];
     el('backupLinkRows').textContent = ''; el('backupLinkPage').textContent = ''; el('backupLinkSearch').value = '';
     el('backupLinkArchive').replaceChildren(); el('backupLinkDetails').hidden = true; el('backupLinkDetails').open = false;
+    clearTimeout(paths.timer); paths.sequence++; paths.offset=0; paths.next=null; paths.back=[];
+    el('backupPathArchive').replaceChildren(); el('backupPathDetails').hidden=true; el('backupPathDetails').open=false;
+    el('backupPathRows').textContent=''; el('backupPathPage').textContent=''; el('backupPathSearch').value='';
     el('backupList').replaceChildren(); el('backupStatus').textContent = ''; el('backupTiming').textContent = '';
     el('backupNext').textContent = ''; el('backupSpace').textContent = '';
     el('backupEnabled').checked = false; el('backupInterval').value = '24'; el('backupKeep').value = '7'; controls();
@@ -66,6 +70,31 @@
     if (previous !== select.value) firstLinkPage();
     if (el('backupLinkDetails').open && records.length) loadLinks();
   }
+  function firstPathPage() {paths.offset=0; paths.back=[]; paths.next=null; paths.sequence++;}
+  async function loadPaths() {
+    reset(); const name=el('backupPathArchive').value, next=++paths.sequence;
+    if (!owner || !name || data?.active) return;
+    el('backupPathPrevious').disabled=true; el('backupPathNext').disabled=true;
+    el('backupPathRows').textContent='Loading filename report…';
+    try {
+      const result=await api({},'/path-issues?'+new URLSearchParams({name,offset:String(paths.offset),search:el('backupPathSearch').value}));
+      if (next!==paths.sequence || name!==el('backupPathArchive').value) return;
+      paths.next=result.next_offset;
+      el('backupPathPage').textContent=`${result.matched ? result.offset+1 : 0}–${result.offset+result.issues.length} of ${result.matched} matching records · ${result.total} total issues`;
+      el('backupPathRows').textContent=result.issues.length ? result.issues.map(row=>JSON.stringify(row)).join('\n\n') : 'No matching filename issues.';
+      el('backupPathPrevious').disabled=!paths.back.length; el('backupPathNext').disabled=paths.next==null;
+    } catch (error) {if (!error.stale && next===paths.sequence) el('backupPathRows').textContent=error.message;}
+  }
+  function renderPathArchives() {
+    const select=el('backupPathArchive'), previous=select.value, options=[];
+    if (data.last_error && data.last_path_issue_count) options.push({name:'last',label:`Last rejected run · ${data.last_path_issue_count} source conflicts`});
+    for (const row of data.backups) if (row.path_issue_count) options.push({name:row.name,label:`${row.name} · ${row.path_issue_count} compatibility warnings`});
+    select.replaceChildren(); for (const item of options) {const option=node('option',item.label); option.value=item.name; select.append(option);}
+    select.value=options.some(row=>row.name===previous) ? previous : options[0]?.name || '';
+    el('backupPathDetails').hidden=!options.length;
+    if (previous!==select.value) firstPathPage();
+    if (el('backupPathDetails').open && options.length) loadPaths();
+  }
   function render() {
     if (!dirty) {
       editRevision = data.settings.revision;
@@ -80,6 +109,10 @@
     el('backupStatus').textContent = data.active ? (data.phase === 'preparing' ? 'Checking backup inputs. The site remains available until checks pass…' : 'Backup in progress. Please Standby...') :
       data.last_error || (warning ? `Backup completed; ${latest.links_count} workspace links preserved as metadata across ${latest.link_accounts} account folders. See the workspace-link warning log below.` : data.last_finished_at ? 'Backup completed successfully.' : data.ready ? '' : 'Backup controls become available when the server starts with its public listener.');
     el('backupStatus').dataset.state = data.active ? 'running' : data.last_error ? 'error' : warning ? 'warning' : 'success';
+    if (!data.active && !data.last_error && latest?.path_issue_count) {
+      el('backupStatus').textContent+=` Original filenames preserved; ${latest.path_issue_count} destination-compatibility warnings are listed below.`;
+      el('backupStatus').dataset.state='warning';
+    }
     clearTimeout(refreshTimer); refreshTimer = null;
     if (data.active) refreshTimer = setTimeout(() => {if (owner === token() && visible()) return load();}, 1500);
     el('backupList').replaceChildren();
@@ -94,6 +127,7 @@
     }
     if (!data.backups.length) {const row = document.createElement('tr'), cell = node('td', 'No completed server backups yet.'); cell.colSpan = 5; row.append(cell); el('backupList').append(row);}
     renderLinkArchives();
+    renderPathArchives();
     controls();
   }
   async function load() {
@@ -137,6 +171,11 @@
   });
   el('backupLinkPrevious').addEventListener('click', () => {if (linkBack.length) {linkOffset = linkBack.pop(); return loadLinks();}});
   el('backupLinkNext').addEventListener('click', () => {if (linkNext != null) {linkBack.push(linkOffset); linkOffset = linkNext; return loadLinks();}});
+  el('backupPathDetails').addEventListener('toggle',()=>{if (el('backupPathDetails').open) return loadPaths();});
+  el('backupPathArchive').addEventListener('change',()=>{firstPathPage(); return loadPaths();});
+  el('backupPathSearch').addEventListener('input',()=>{clearTimeout(paths.timer); const version=epoch; paths.timer=setTimeout(()=>{if (version===epoch) {firstPathPage(); return loadPaths();}},250);});
+  el('backupPathPrevious').addEventListener('click',()=>{if (paths.back.length) {paths.offset=paths.back.pop(); return loadPaths();}});
+  el('backupPathNext').addEventListener('click',()=>{if (paths.next!=null) {paths.back.push(paths.offset); paths.offset=paths.next; return loadPaths();}});
   window.addEventListener('eagle:backup-complete', () => {reset(); if (owner && visible()) load();});
   window.AdminBackups = Object.freeze({open: load, onAuthChanged: reset});
 })();

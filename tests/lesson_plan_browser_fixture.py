@@ -223,6 +223,9 @@ def main():
                 examples = eagle.USER_FILES_DIR / f'link_test_{number:03}' / 'Examples'
                 examples.mkdir(parents=True)
                 (examples / 'kept.py').write_text(f'print("preserved {number}")')
+                for filename in ('Straße.py','STRASSE.py'):
+                    with (examples / filename).open('x',encoding='utf-8') as source:
+                        source.write(f'print("preserved distinct name {number}: {filename}")')
                 for name, target in [('escape','../../../../'),('outside',str(outside)),('cycle','..')]:
                     link = examples / name
                     try: link.symlink_to(target, target_is_directory=True)

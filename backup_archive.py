@@ -21,9 +21,11 @@ import tempfile
 import time
 import uuid
 import zipfile
+from backup_paths import (PathConflictError, logical_name, namespace, strict_json,
+                          portability_issues, destination_issues)
 
 FORMAT = "eagleide-server-backup"
-VERSION = 2
+VERSION = 3
 LINK_REPORT_PATH = "user_files/.server-backup-links.json"
 LINK_REPORT_FORMAT = "eagleide-workspace-link-metadata"
 MAX_LINK_REPORT = 32 * 1024 * 1024
@@ -81,7 +83,7 @@ class BackupPathError(ValueError):
     """A private operator diagnostic; never put this in public standby state."""
     def __init__(self, reason, path):
         self.path = str(path)
-        super().__init__(reason + ": " + json.dumps(self.path, ensure_ascii=False))
+        super().__init__(reason + ": " + json.dumps(self.path, ensure_ascii=True))
 
 
 def error_details(exc):
@@ -138,7 +140,7 @@ def atomic_json(path: Path, data) -> None:
     try:
         fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(data, stream, ensure_ascii=False, allow_nan=False)
+            json.dump(data, stream, ensure_ascii=True, allow_nan=False)
             stream.flush()
             os.fsync(stream.fileno())
         # Windows readers can briefly deny delete sharing while opening status
@@ -224,7 +226,7 @@ def validate_link_records(records):
         if not isinstance(record, dict) or set(record) != {"path", "source_path", "target", "kind"}:
             raise ValueError("Invalid workspace link metadata")
         if any(not isinstance(record[key], str) or not record[key] or "\x00" in record[key]
-               or len(record[key].encode("utf-8")) > MAX_LINK_TEXT for key in ("path", "source_path", "target")):
+               or len(record[key].encode("utf-8", errors="surrogatepass")) > MAX_LINK_TEXT for key in ("path", "source_path", "target")):
             raise ValueError("Invalid workspace link text")
         path = safe_name(record["path"])
         if path.parts[0] != "user_files" or len(path.parts) < 3 or record["kind"] not in {"symlink", "junction"}:
@@ -249,7 +251,7 @@ def link_report(records):
 def decode_link_report(raw):
     if len(raw) > MAX_LINK_REPORT:
         raise ValueError("Workspace link metadata exceeds its byte limit")
-    report = json.loads(raw)
+    report = strict_json(raw)
     if not isinstance(report, dict) or report.get("format") != LINK_REPORT_FORMAT or type(report.get("version")) is not int or report["version"] != 1:
         raise ValueError("Invalid workspace link report")
     validate_link_records(report.get("links"))
@@ -283,7 +285,7 @@ def workspace_entries(source, *, changing=False):
                                       "target": os.readlink(item), "kind": "junction" if junction else "symlink"}
                             validate_link_records([record])
                             link_count += 1
-                            link_bytes += len(json.dumps(record, ensure_ascii=False).encode("utf-8")) + 2
+                            link_bytes += len(json.dumps(record, ensure_ascii=True).encode("utf-8")) + 2
                             if link_count > MAX_ENTRIES or link_bytes > MAX_LINK_REPORT - 1024:
                                 raise ValueError("Workspace link metadata exceeds its record or byte limit")
                             yield item, "link", record
@@ -317,284 +319,378 @@ def open_regular_source(path):
     return stream
 
 
+def source_inventory(sources, *, changing=False):
+    files, directories, origins, links, issues, roots = {}, set(), {}, [], [], set()
+    def claim(name, item, kind):
+        safe_name(name)
+        origin = str(item)
+        previous = origins.get(name)
+        if previous and previous != (origin, kind):
+            issues.append({'path':name, 'source':origin, 'other':previous[0], 'reason':'Multiple sources claim one exact destination'})
+        else:
+            origins[name] = (origin, kind)
+            if kind == 'directory': directories.add(name)
+            else: files[name] = item
+        if len(origins) > MAX_ENTRIES:
+            raise ValueError('Backup namespace exceeds its entry limit')
+    def ordinary_entries(source):
+        pending = [source]
+        while pending:
+            parent = private_path(pending.pop())
+            try:
+                with os.scandir(parent) as entries:
+                    for entry in entries:
+                        item = private_path(Path(entry.path))
+                        try:
+                            info = item.lstat()
+                        except FileNotFoundError:
+                            if changing: continue
+                            raise
+                        if stat.S_ISDIR(info.st_mode):
+                            yield item, 'directory', None
+                            pending.append(item)
+                        elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                            yield item, 'file', None
+                        else:
+                            raise BackupPathError('Hard-linked or special data cannot be backed up safely', item)
+            except FileNotFoundError:
+                if not changing: raise
+    for name, raw in sources.items():
+        safe_name(name)
+        source = private_path(Path(raw))
+        if not source.exists(): continue
+        roots.add(name.split('/')[0])
+        if source.is_dir():
+            claim(name, source, 'directory')
+            records = workspace_entries(source, changing=changing) if name == 'user_files' else ordinary_entries(source)
+            for item, kind, record in records:
+                logical = name + '/' + item.relative_to(source).as_posix()
+                if kind == 'link':
+                    links.append(record)
+                else:
+                    claim(logical, item, kind)
+        else:
+            info = source.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise BackupPathError('Backup source must be a regular file',source)
+            claim(name, source, 'file')
+    if issues:
+        issues.sort(key=lambda row: (row['path'], row['source'], row['other']))
+        raise PathConflictError(issues, 'Conflicting backup source mappings')
+    nodes = namespace(files, sorted(directories), ROOTS, DIRECTORIES, MAX_ENTRIES)
+    if nodes.get(LINK_REPORT_PATH) == 'directory':
+        raise PathConflictError([{'path':LINK_REPORT_PATH, 'other':'', 'reason':'A directory occupies the private link-report filename'}], 'Reserved metadata conflict')
+    return {'files':files, 'directories':sorted(directories), 'links':links, 'roots':sorted(roots), 'nodes':nodes}
+
+
 def preflight_sources(sources, folder, *, changing=True):
     """Read-only admission before standby; the frozen worker checks again."""
     estimate = 0
-    for name, raw_source in sources.items():
-        safe_name(name)
-        source = private_path(Path(raw_source))
-        directory = source.is_dir()
-        items = ((item for item, kind, _ in workspace_entries(source, changing=changing) if kind == "file")
-                 if name == "user_files" else walk(source, changing=changing))
-        for item in items:
-            safe_name(name + "/" + item.relative_to(source).as_posix() if directory else name)
-            try:
-                with open_regular_source(item) as stream:
-                    stream.read(1)
-                    estimate += os.fstat(stream.fileno()).st_size
-            except FileNotFoundError:
-                if not changing:
-                    raise
+    inventory = source_inventory(sources, changing=changing)
+    for item in inventory['files'].values():
+        try:
+            with open_regular_source(item) as stream:
+                stream.read(1)
+                estimate += os.fstat(stream.fileno()).st_size
+        except FileNotFoundError:
+            if not changing: raise
     if shutil.disk_usage(folder).free < estimate * 2 + 256 * 1024 ** 2:
         raise ValueError("Insufficient disk space for a complete backup and verification")
     return estimate
 
 
-def safe_name(name):
-    if not isinstance(name, str) or not name or "\\" in name or ":" in name or "\x00" in name:
-        raise ValueError("Invalid archive path")
-    path = PurePosixPath(name)
-    if path.is_absolute() or path.as_posix() != name or any(p in {"", ".", ".."} for p in name.split("/")):
-        raise ValueError("Invalid archive path")
-    if path.parts[0] not in ROOTS:
-        raise ValueError("Archive contains an unsupported data root")
-    if len(path.parts) > 1 and path.parts[0] not in DIRECTORIES:
-        raise ValueError("Archive path is not a data directory")
+def safe_name(name, *, portable=False):
+    path = logical_name(name, ROOTS, DIRECTORIES)
     # Portable extraction must never create Windows devices or alternate streams.
-    for part in path.parts:
-        if part.endswith((".", " ")) or re.fullmatch(r"(?i)(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", part):
-            raise ValueError("Archive path is not portable")
+    if portable:
+        if '\\' in name or ':' in name:
+            raise ValueError('Legacy archive path is not portable')
+        for part in path.parts:
+            if part.endswith((".", " ")) or re.fullmatch(r"(?i)(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", part):
+                raise ValueError("Archive path is not portable")
     return path
 
 
 def recover_databases(stage):
-    """Recover copied SQLite journals, then produce self-contained DB snapshots.
-
-All application writers are suspended before copying ANY data. Recovery runs
-against the private copy, never a live connection or the frozen live database.
-Student database files remain byte-for-byte unchanged.
-"""
-    excluded = {"user_files", "sandboxes", "assignment_submissions"}
+    """Recover native stores without borrowing any student or data filename."""
+    payloads = {}
     for directory in DIRECTORIES:
-        if directory in excluded:
+        if directory in {'user_files','sandboxes','assignment_submissions'}:
             continue
-        for path in list(walk(stage / directory)):
-            if not path.exists():  # Recovering a DB removes its copied sidecars.
+        for path in walk(stage / directory):
+            payloads[path.relative_to(stage).as_posix()] = path
+    recover_payload_databases(stage,payloads)
+
+
+def recover_payload_databases(stage, payloads):
+    """Recover native stores under neutral temporary names, never student DBs."""
+    excluded = {'user_files', 'sandboxes', 'assignment_submissions'}
+    for name, payload in list(payloads.items()):
+        if name.split('/')[0] in excluded or name not in payloads:
+            continue
+        with payload.open('rb') as stream:
+            if stream.read(16) != b'SQLite format 3\0':
                 continue
-            with path.open("rb") as stream:
-                if stream.read(16) != b"SQLite format 3\0":
-                    continue
-            destination = path.with_name(path.name + ".snapshot")
-            try:
-                with closing(sqlite3.connect(path, timeout=5)) as source, closing(sqlite3.connect(destination)) as target:
-                    source.backup(target)
-                    if target.execute("PRAGMA integrity_check").fetchone() != ("ok",):
-                        raise ValueError("A copied database failed its integrity check")
-                    target.commit()
-                os.replace(destination, path)
-                for suffix in ("-wal", "-shm", "-journal"):
-                    path.with_name(path.name + suffix).unlink(missing_ok=True)
-            finally:
-                destination.unlink(missing_ok=True)
+        with tempfile.TemporaryDirectory(prefix='.sqlite-', dir=stage) as temporary:
+            work = Path(temporary)
+            database, snapshot = work / 'database', work / 'snapshot'
+            # Moving the private copies keeps peak staging near two data copies.
+            os.replace(payload, database)
+            sidecars = []
+            for suffix in ('-wal', '-shm', '-journal'):
+                key = name + suffix
+                if key in payloads:
+                    os.replace(payloads[key], work / ('database' + suffix))
+                    sidecars.append(key)
+            with closing(sqlite3.connect(database, timeout=5)) as source, closing(sqlite3.connect(snapshot)) as target:
+                source.backup(target)
+                if target.execute('PRAGMA integrity_check').fetchone() != ('ok',):
+                    raise ValueError('A copied database failed its integrity check')
+                target.commit()
+            os.replace(snapshot, payload)
+            for key in sidecars:
+                payloads.pop(key)
 
 
 def create_archive(base, sources, destination, *, deployment, defaults, trigger, commit):
     base, destination = private_path(base), private_path(destination)
-    if trigger not in {"automatic", "forced"} or not MANAGED_NAME.fullmatch(destination.name):
-        raise ValueError("Invalid backup destination")
-    preflight_sources(sources, destination.parent, changing=False)
-    with tempfile.TemporaryDirectory(prefix=".snapshot-", dir=destination.parent) as temporary:
-        stage = Path(temporary)
-        os.chmod(stage, 0o700)
-        links = []
-        for name, raw_source in sources.items():
-            safe_name(name)
-            source = private_path(Path(raw_source))
-            if not source.exists():
-                continue
-            target = stage / name
-            if name == "user_files":
-                target.mkdir(mode=0o700, parents=True, exist_ok=True)
-                for item, kind, record in workspace_entries(source):
-                    output = target / item.relative_to(source)
-                    if kind == "link":
-                        links.append(record)
-                        if len(links) > MAX_ENTRIES:
-                            raise ValueError("Workspace link metadata exceeds its record limit")
-                    elif kind == "directory":
-                        output.mkdir(mode=0o700, parents=True, exist_ok=True)
-                    else:
-                        output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                        with open_regular_source(item) as incoming, output.open("wb") as outgoing:
-                            shutil.copyfileobj(incoming, outgoing, 1024 * 1024)
-                        os.chmod(output, 0o600)
-                continue
-            if source.is_dir():
-                target.mkdir(mode=0o700, parents=True, exist_ok=True)
-                for parent, directories, _ in os.walk(source, followlinks=False, onerror=_walk_error):
-                    for directory in directories:
-                        child = private_path(Path(parent) / directory)
-                        (target / child.relative_to(source)).mkdir(mode=0o700, parents=True, exist_ok=True)
-            for item in walk(source):
-                output = target / item.relative_to(source) if source.is_dir() else target
-                output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                shutil.copyfile(item, output)
-                os.chmod(output, 0o600)
-        # A restored report remains ordinary private data in future backups.
-        # Merge it with current links without recreating or losing old records.
-        report_path = stage / LINK_REPORT_PATH
-        if report_path.exists():
-            if report_path.stat().st_size > MAX_LINK_REPORT:
-                raise ValueError("Workspace link metadata exceeds its byte limit")
-            links.extend(decode_link_report(report_path.read_bytes())["links"])
-        unique = {tuple(row[key] for key in ("path", "source_path", "target", "kind")): row for row in links}
+    if trigger not in {'automatic','forced'} or not MANAGED_NAME.fullmatch(destination.name):
+        raise ValueError('Invalid backup destination')
+    inventory = source_inventory(sources)
+    estimate = sum(item.stat().st_size for item in inventory['files'].values())
+    if estimate > MAX_EXPANDED or shutil.disk_usage(destination.parent).free < estimate * 2 + 256 * 1024 ** 2:
+        raise ValueError('Insufficient disk space or data exceeds the complete backup size limit')
+    with tempfile.TemporaryDirectory(prefix='.snapshot-', dir=destination.parent) as temporary:
+        stage = Path(temporary); os.chmod(stage,0o700)
+        objects = stage / 'objects'; objects.mkdir(mode=0o700)
+        payloads = {}
+        serial = 0
+        def slot(name):
+            nonlocal serial
+            if name not in payloads:
+                serial += 1
+                payloads[name] = objects / f'{serial:012d}'
+            return payloads[name]
+        def put(name, data):
+            if inventory['nodes'].get(name) == 'directory':
+                raise PathConflictError([{'path':name,'other':'','reason':'Directory occupies a generated metadata filename'}], 'Reserved metadata conflict')
+            path = slot(name)
+            path.write_bytes(json.dumps(data,ensure_ascii=True,allow_nan=False).encode('utf-8'))
+            os.chmod(path,0o600)
+        for name,item in sorted(inventory['files'].items()):
+            output = slot(name)
+            with open_regular_source(item) as incoming, output.open('xb') as outgoing:
+                shutil.copyfileobj(incoming,outgoing,1024*1024)
+            os.chmod(output,0o600)
+        links = inventory['links']
+        if LINK_REPORT_PATH in payloads:
+            old = payloads[LINK_REPORT_PATH]
+            if old.stat().st_size > MAX_LINK_REPORT:
+                raise ValueError('Workspace link metadata exceeds its byte limit')
+            links.extend(decode_link_report(old.read_bytes())['links'])
+        unique = {tuple(row[key] for key in ('path','source_path','target','kind')):row for row in links}
         links = [unique[key] for key in sorted(unique)]
         report = link_report(links)
-        if len(json.dumps(report, ensure_ascii=False).encode("utf-8")) > MAX_LINK_REPORT - 1024:
-            raise ValueError("Workspace link metadata exceeds its byte limit")
-        atomic_json(report_path, report)
+        if len(json.dumps(report,ensure_ascii=True).encode()) > MAX_LINK_REPORT - 1024:
+            raise ValueError('Workspace link metadata exceeds its byte limit')
+        put(LINK_REPORT_PATH,report)
         config = dict(defaults)
-        config.update(read_json(stage / "config.txt", {}))
-        if not config.get("admin_email") or not (config.get("admin_password_hash") or config.get("admin_password_encrypted")):
-            raise ValueError("The backup must contain the existing administrator credentials")
-        atomic_json(stage / "config.txt", config)
-        atomic_json(stage / ".server-deployment.json", deployment)
-        recover_databases(stage)
-        validate_state(stage)
-        entries = {}
-        present = []
-        for root in sorted(ROOTS):
-            if (stage / root).exists():
-                present.append(root)
-            for path in walk(stage / root):
-                name = path.relative_to(stage).as_posix()
-                safe_name(name)
-                entries[name] = {"size": path.stat().st_size, "sha256": digest(path)}
-        manifest = {"format": FORMAT, "version": VERSION, "created": time.time(),
-                    "application_commit": commit, "trigger": trigger, "roots": present, "files": entries,
-                    "workspace_link_report": {"path": LINK_REPORT_PATH, **link_summary(links)},
-                    "directories": sorted(p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_dir())}
-        raw = json.dumps(manifest, ensure_ascii=False).encode()
-        if len(entries) > MAX_ENTRIES or len(raw) > MAX_MANIFEST:
-            raise ValueError("Backup inventory is too large")
-        incomplete = destination.with_suffix(".partial")
+        config.update(strict_json(payloads['config.txt'].read_bytes()) if 'config.txt' in payloads else {})
+        if not config.get('admin_email') or not (config.get('admin_password_hash') or config.get('admin_password_encrypted')):
+            raise ValueError('The backup must contain the existing administrator credentials')
+        put('config.txt',config)
+        put('.server-deployment.json',deployment)
+        recover_payload_databases(stage,payloads)
+        validation = stage / '.state'; validation.mkdir(mode=0o700)
+        for name in ('config.txt','.admin_key','users.json','classes.json','.server-deployment.json','lab_data/catalog.json','lab_data/secret.key'):
+            if name in payloads:
+                output = validation / name; output.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+                shutil.copyfile(payloads[name],output)
+        validate_state(validation)
+        directories = inventory['directories']
+        nodes = namespace(payloads,directories,ROOTS,DIRECTORIES,MAX_ENTRIES)
+        directories = sorted(name for name,kind in nodes.items() if kind == 'directory')
+        issues = portability_issues(nodes)
+        entries = {name:{'object':'objects/'+payload.name,'size':payload.stat().st_size,'sha256':digest(payload)}
+                   for name,payload in sorted(payloads.items())}
+        roots = sorted({name.split('/')[0] for name in nodes})
+        manifest = {'format':FORMAT,'version':VERSION,'created':time.time(),'application_commit':commit,
+                    'trigger':trigger,'roots':roots,'files':entries,'directories':directories,
+                    'path_semantics':'exact-posix-components','path_issue_count':len(issues),
+                    'workspace_link_report':{'path':LINK_REPORT_PATH,**link_summary(links)}}
+        raw = json.dumps(manifest,ensure_ascii=True).encode()
+        if len(entries)>MAX_ENTRIES or len(raw)>MAX_MANIFEST:
+            raise ValueError('Backup inventory is too large')
+        incomplete = destination.with_suffix('.partial')
         try:
-            with zipfile.ZipFile(incomplete, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=3, allowZip64=True) as archive:
-                for name in sorted(entries):
-                    archive.write(stage / name, name)
-                archive.writestr("manifest.json", raw)
-            os.chmod(incomplete, 0o600)
+            with zipfile.ZipFile(incomplete,'x',compression=zipfile.ZIP_DEFLATED,compresslevel=3,allowZip64=True) as archive:
+                for name,payload in sorted(payloads.items()):
+                    archive.write(payload,entries[name]['object'])
+                archive.writestr('manifest.json',raw)
+            os.chmod(incomplete,0o600)
             validate_archive(incomplete)
-            with incomplete.open("r+b") as stream:
-                os.fsync(stream.fileno())
-            os.replace(incomplete, destination)
-            sync_directory(destination.parent)
+            with incomplete.open('r+b') as stream: os.fsync(stream.fileno())
+            os.replace(incomplete,destination); sync_directory(destination.parent)
         finally:
             incomplete.unlink(missing_ok=True)
         checksum = digest(destination)
-        sidecar = destination.with_suffix(".links.json")
-        atomic_json(sidecar, {**report, "archive_sha256": checksum})
-        return {"name": destination.name, "created": manifest["created"], "kind": trigger,
-                "bytes": destination.stat().st_size, "sha256": checksum,
-                "links_count": len(links), "link_accounts": link_summary(links)["accounts"],
-                "link_report_sha256": digest(sidecar)}
+        sidecar = destination.with_suffix('.links.json')
+        atomic_json(sidecar,{**report,'archive_sha256':checksum})
+        diagnostics = destination.with_suffix('.paths.json')
+        atomic_json(diagnostics,{'version':1,'archive_sha256':checksum,'issues':issues})
+        return {'name':destination.name,'created':manifest['created'],'kind':trigger,'bytes':destination.stat().st_size,
+                'sha256':checksum,'links_count':len(links),'link_accounts':link_summary(links)['accounts'],
+                'link_report_sha256':digest(sidecar),'path_issue_count':len(issues),'path_report_sha256':digest(diagnostics)}
+
+
+def archive_layout(archive):
+    infos = archive.infolist()
+    if len(infos)>MAX_ENTRIES+1:
+        raise ValueError('Backup has too many entries')
+    names = [item.filename for item in infos]
+    if len(names)!=len(set(names)):
+        raise ValueError('Backup contains exact duplicate ZIP paths')
+    if 'manifest.json' not in names:
+        raise ValueError('Backup manifest is missing')
+    for info in infos:
+        mode = info.external_attr >> 16
+        if stat.S_IFMT(mode) not in {0,stat.S_IFREG} or info.is_dir() or info.flag_bits & 1:
+            raise ValueError('Backup contains an active link, directory entry or encrypted payload')
+    header = archive.getinfo('manifest.json')
+    if header.file_size>MAX_MANIFEST:
+        raise ValueError('Backup manifest is too large')
+    manifest = strict_json(archive.read(header))
+    if not isinstance(manifest,dict) or manifest.get('format')!=FORMAT or type(manifest.get('version')) is not int or manifest['version'] not in {1,2,3}:
+        raise ValueError('Unsupported server backup format or version')
+    version = manifest['version']
+    if version<3 and len(names)!=len({name.casefold() for name in names}):
+        raise ValueError('Legacy backup contains duplicate portable paths')
+    if (type(manifest.get('created')) not in {int,float} or not math.isfinite(manifest['created']) or manifest['created']<=0
+            or manifest.get('trigger') not in {'forced','automatic'} or not isinstance(manifest.get('application_commit'),str)):
+        raise ValueError('Invalid backup metadata')
+    roots, entries, directories = manifest.get('roots'),manifest.get('files'),manifest.get('directories',[])
+    if (not isinstance(roots,list) or any(not isinstance(root,str) or root not in ROOTS for root in roots)
+            or len(roots)!=len(set(roots)) or not isinstance(entries,dict) or len(entries)>MAX_ENTRIES
+            or not isinstance(directories,list) or any(not isinstance(name,str) for name in directories) or len(directories)>MAX_ENTRIES):
+        raise ValueError('Invalid backup inventory')
+    if 'config.txt' not in entries:
+        raise ValueError('Backup administrator configuration is missing')
+    if version==3 and (manifest.get('path_semantics')!='exact-posix-components' or type(manifest.get('path_issue_count')) is not int or manifest['path_issue_count']<0):
+        raise ValueError('Invalid format-3 path semantics')
+    expected, objects, issues, total = {'manifest.json'}, {}, [], 0
+    for name,record in entries.items():
+        parsed = safe_name(name,portable=version<3)
+        if parsed.parts[0] not in roots:
+            raise ValueError('Backup path is outside its declared data roots')
+        if not isinstance(record,dict) or set(record)!=({'object','size','sha256'} if version==3 else {'size','sha256'}):
+            raise ValueError('Invalid backup file record')
+        member = record.get('object') if version==3 else name
+        if version==3 and (not isinstance(member,str) or not re.fullmatch(r'objects/[0-9]{12}',member)):
+            raise ValueError('Invalid format-3 payload ID')
+        previous = objects.setdefault(member,name)
+        if previous!=name:
+            issues.append({'path':name,'other':previous,'reason':'Multiple logical files reference one payload ID'})
+        expected.add(member)
+        if type(record.get('size')) is not int or record['size']<0 or not re.fullmatch('[0-9a-f]{64}',str(record.get('sha256',''))):
+            raise ValueError('Invalid backup file metadata')
+        total += record['size']
+        if total>MAX_EXPANDED:
+            raise ValueError('Backup exceeds the expanded size limit')
+    if issues:
+        raise PathConflictError(issues,'Invalid backup payload mapping')
+    if set(names)!=expected:
+        raise ValueError('Backup is incomplete or contains unexpected ZIP paths')
+    for member,name in objects.items():
+        if archive.getinfo(member).file_size!=entries[name]['size']:
+            raise ValueError('Backup payload size differs from its index')
+    for name in directories:
+        parsed = safe_name(name,portable=version<3)
+        if parsed.parts[0] not in DIRECTORIES or parsed.parts[0] not in roots:
+            raise ValueError('Invalid backup directory')
+    # Version 1 could omit its list of empty root directories.
+    all_directories = directories + [root for root in roots if root in DIRECTORIES and root not in directories]
+    nodes = namespace(entries,all_directories,ROOTS,DIRECTORIES,MAX_ENTRIES)
+    summary = manifest.get('workspace_link_report')
+    if version==1:
+        if summary is not None:
+            raise ValueError('Legacy format 1 cannot declare workspace link metadata')
+    elif (not isinstance(summary,dict) or set(summary)!={'path','count','accounts'} or summary['path']!=LINK_REPORT_PATH
+          or LINK_REPORT_PATH not in entries or any(type(summary[key]) is not int or summary[key]<0 for key in ('count','accounts'))):
+        raise ValueError('Invalid workspace link report declaration')
+    if summary is not None and entries[LINK_REPORT_PATH]['size']>MAX_LINK_REPORT:
+        raise ValueError('Workspace link metadata exceeds its byte limit')
+    if version==3 and len(portability_issues(nodes))!=manifest['path_issue_count']:
+        raise ValueError('Backup path diagnostics differ from its index')
+    return manifest,nodes,total
+
+
+def payload_member(manifest,name):
+    return manifest['files'][name]['object'] if manifest['version']==3 else name
+
+
+def read_archive_file(path,name):
+    with zipfile.ZipFile(path) as archive:
+        manifest,_,_ = archive_layout(archive)
+        return archive.read(payload_member(manifest,name))
 
 
 def validate_archive(path, stage=None):
     private_path(path)
     with zipfile.ZipFile(path) as archive:
-        infos = archive.infolist()
-        if len(infos) > MAX_ENTRIES + 1:
-            raise ValueError("Backup has too many entries")
-        names = [i.filename for i in infos]
-        if len(names) != len(set(names)) or len(names) != len({n.casefold() for n in names}):
-            raise ValueError("Backup contains duplicate paths")
-        info = archive.getinfo("manifest.json")
-        if info.file_size > MAX_MANIFEST:
-            raise ValueError("Backup manifest is too large")
-        manifest = json.loads(archive.read(info))
-        if manifest.get("format") != FORMAT or type(manifest.get("version")) is not int or manifest["version"] not in {1, VERSION}:
-            raise ValueError("Unsupported server backup format or version")
-        if (type(manifest.get("created")) not in {int, float} or not math.isfinite(manifest["created"]) or manifest["created"] <= 0
-                or manifest.get("trigger") not in {"forced", "automatic"} or not isinstance(manifest.get("application_commit"), str)):
-            raise ValueError("Invalid backup metadata")
-        roots, entries = manifest.get("roots"), manifest.get("files")
-        if not isinstance(roots, list) or not set(roots) <= ROOTS or len(set(roots)) != len(roots) or not isinstance(entries, dict):
-            raise ValueError("Invalid backup inventory")
-        if set(names) != set(entries) | {"manifest.json"} or "config.txt" not in entries:
-            raise ValueError("Backup is incomplete")
-        summary = manifest.get("workspace_link_report")
-        if manifest["version"] == 1:
-            if summary is not None:
-                raise ValueError("Legacy backups cannot declare workspace link metadata")
-        elif (not isinstance(summary, dict) or set(summary) != {"path", "count", "accounts"}
-              or summary["path"] != LINK_REPORT_PATH or LINK_REPORT_PATH not in entries
-              or any(type(summary[key]) is not int or summary[key] < 0 for key in ("count", "accounts"))):
-            raise ValueError("Invalid workspace link report declaration")
-        if summary is not None and archive.getinfo(LINK_REPORT_PATH).file_size > MAX_LINK_REPORT:
-            raise ValueError("Workspace link metadata exceeds its byte limit")
-        directories = manifest.get("directories", [])
-        if not isinstance(directories, list) or len(directories) > MAX_ENTRIES:
-            raise ValueError("Invalid backup directories")
-        for directory in directories:
-            name = safe_name(directory)
-            if name.parts[0] not in DIRECTORIES or name.parts[0] not in roots or directory in entries:
-                raise ValueError("Invalid backup directory")
-        total = 0
-        for info in infos:
-            if info.filename == "manifest.json":
-                continue
-            name = safe_name(info.filename)
-            mode = info.external_attr >> 16
-            if (stat.S_IFMT(mode) not in {0, stat.S_IFREG} or info.is_dir() or info.flag_bits & 1
-                    or name.parts[0] not in roots):
-                raise ValueError("Backup contains a link, directory, or unsupported entry")
-            record = entries[info.filename]
-            if (not isinstance(record, dict) or type(record.get("size")) is not int or record["size"] != info.file_size
-                    or not re.fullmatch("[0-9a-f]{64}", str(record.get("sha256", "")))):
-                raise ValueError("Invalid backup file metadata")
-            total += info.file_size
-            if total > MAX_EXPANDED:
-                raise ValueError("Backup exceeds the expanded size limit")
+        manifest,nodes,total = archive_layout(archive)
         if stage is not None:
-            if shutil.disk_usage(stage.parent).free < total + 256 * 1024 ** 2:
-                raise ValueError("Insufficient disk space to restore this backup")
-            for root in roots:
-                if root in DIRECTORIES:
-                    (stage / root).mkdir(mode=0o700, parents=True, exist_ok=True)
-            for directory in directories:
-                (stage / directory).mkdir(mode=0o700, parents=True, exist_ok=True)
-        for info in infos:
-            if info.filename == "manifest.json":
-                continue
-            checksum = hashlib.sha256()
+            private_path(stage)
+            if shutil.disk_usage(stage.parent).free<total+256*1024**2:
+                raise ValueError('Insufficient disk space to restore this backup')
+            issues = destination_issues(stage,nodes)
+            if issues:
+                raise PathConflictError(issues,'Restore filesystem cannot preserve all original filenames')
+            for name in sorted(nodes,key=lambda item:(item.count('/'),item)):
+                if nodes[name]=='directory':
+                    target = stage.joinpath(*name.split('/'))
+                    target.mkdir(mode=0o700)
+        for name,record in manifest['files'].items():
             target = None
+            checksum = hashlib.sha256()
             try:
                 if stage is not None:
-                    path = stage / info.filename
-                    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                    target = path.open("xb")
-                    os.chmod(path, 0o600)
-                with archive.open(info) as source:
+                    path = stage.joinpath(*name.split('/'))
+                    target = path.open('xb'); os.chmod(path,0o600)
+                with archive.open(payload_member(manifest,name)) as source:
                     copied = 0
-                    while chunk := source.read(1024 * 1024):
+                    while chunk := source.read(1024*1024):
                         copied += len(chunk)
-                        if copied > info.file_size:
-                            raise ValueError("Backup file exceeds its declared size")
+                        if copied>record['size']:
+                            raise ValueError('Backup file exceeds its declared size')
                         checksum.update(chunk)
-                        if target:
-                            target.write(chunk)
-                if checksum.hexdigest() != entries[info.filename]["sha256"]:
-                    raise ValueError("Backup checksum verification failed")
+                        if target: target.write(chunk)
+                if copied!=record['size'] or checksum.hexdigest()!=record['sha256']:
+                    raise ValueError('Backup checksum verification failed')
             finally:
                 if target:
-                    target.flush()
-                    os.fsync(target.fileno())
-                    target.close()
+                    try:
+                        target.flush(); os.fsync(target.fileno())
+                    finally:
+                        target.close()
+        summary = manifest.get('workspace_link_report')
         if summary is not None:
-            report = decode_link_report(archive.read(LINK_REPORT_PATH))
-            if link_summary(report["links"]) != {key: summary[key] for key in ("count", "accounts")}:
-                raise ValueError("Workspace link report counts do not match its contents")
+            report = decode_link_report(archive.read(payload_member(manifest,LINK_REPORT_PATH)))
+            if link_summary(report['links'])!={key:summary[key] for key in ('count','accounts')}:
+                raise ValueError('Workspace link report counts do not match its contents')
         return manifest
 
 
 def archive_link_report(path):
-    """Rebuild private diagnostic sidecars from verified v1/v2 archives."""
     manifest = validate_archive(path)
     with zipfile.ZipFile(path) as archive:
-        report = (decode_link_report(archive.read(LINK_REPORT_PATH))
-                  if manifest.get("workspace_link_report") else link_report([]))
-    return {**report, "archive_sha256": digest(path)}
+        report = decode_link_report(archive.read(payload_member(manifest,LINK_REPORT_PATH))) if manifest.get('workspace_link_report') else link_report([])
+    return {**report,'archive_sha256':digest(path)}
+
+
+def archive_path_report(path):
+    manifest = validate_archive(path)
+    nodes = namespace(manifest['files'],manifest.get('directories',[]),ROOTS,DIRECTORIES,MAX_ENTRIES)
+    return {'version':1,'archive_sha256':digest(path),'issues':portability_issues(nodes)}
 
 
 def validate_state(stage):
@@ -772,7 +868,11 @@ def restore_if_requested(base, *, acquire_lock=False):
             atomic_json(journal_path, journal)
             finish_restore(base, journal)
             print("[EagleIDE] Full server restore completed and archived.", flush=True)
-        except BaseException:
+        except BaseException as exc:
+            if isinstance(exc,PathConflictError):
+                report = folder / '.restore-path-conflicts.json'
+                atomic_json(report,{'version':1,'issues':exc.issues})
+                print(f'[EagleIDE] Restore stopped before account replacement. Complete path report: {report}',flush=True)
             if journal_path.exists():
                 finish_restore(base, read_json(journal_path))
             else:
