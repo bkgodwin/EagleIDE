@@ -219,6 +219,33 @@ def pdf_bytes(report):
     register=LongTable(rows,colWidths=[158,30,94,64,50,90,42],repeatRows=1,hAlign='LEFT')
     register.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e2edf6')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f6f8fb')]),('LINEBELOW',(0,0),(-1,0),.8,colors.HexColor('#8bacc7')),('LINEBELOW',(0,1),(-1,-1),.3,colors.HexColor('#dce5ed')),('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),5),('RIGHTPADDING',(0,0),(-1,-1),5),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
     story.append(register)
+    details = report.get('details')
+    if details and details.get('prepared'):
+        story += [PageBreak(), p('Question and skill analysis', title), p(details.get('method', ''), small)]
+        if details.get('stale'):
+            story.append(p('Coverage is out of date because the exam changed. Prepare it again before relying on these results.', body))
+        def analysis_table(headers, values, widths):
+            data = [[p(v, cell) for v in headers]] + [[p(v, cell) for v in row] for row in values]
+            if len(data) == 1:
+                data.append([p('No scored evidence.', cell)] + [''] * (len(headers)-1))
+            result = LongTable(data, colWidths=widths, repeatRows=1, hAlign='LEFT')
+            result.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e2edf6')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f6f8fb')]),('VALIGN',(0,0),(-1,-1),'TOP'),('LINEBELOW',(0,0),(-1,-1),.3,colors.HexColor('#dce5ed')),('TOPPADDING',(0,0),(-1,-1),6),('BOTTOMPADDING',(0,0),(-1,-1),6)]))
+            return result
+        for field, heading_text in [('skills', 'Skill coverage and performance'), ('topics', 'Topic coverage and performance')]:
+            values = [[item['name'], percent(item['coveragePercent']), str(item['questions']), percent(item['meanPercent']), str(item['students'])] for item in details['breakdown'][field]]
+            story += [p(heading_text, heading), analysis_table(['Name','Coverage','Questions','Class result','Students'], values, [210,75,75,93,75]), Spacer(1,16)]
+        values = [[q['question'], ', '.join(q['skills']), ', '.join(q['topics']), str(q['tested']), str(q['graded']), percent(q['meanPercent'])] for q in details['questions']]
+        story += [p('Question performance', heading), analysis_table(['Question / version','Skills','Topics','Tested','Scored','Average'], values, [165,95,95,55,55,63]), Spacer(1,16), p('Student skill and topic profiles', heading), p('Untested items were not received and are excluded; pending items have no saved score.', small)]
+        for student in details['students']:
+            values = [[('Skill: ' if field == 'skills' else 'Topic: ')+item['name'], percent(item['percent']) if item['status']=='scored' else ('Awaiting score' if item['status']=='pending' else 'Coverage unknown' if item['status']=='unknown' else 'Not tested'), str(item['scored'])] for field in ('skills','topics') for item in student[field]]
+            story += [p(student['name']+' / attempt '+str(student['attempt']), heading), analysis_table(['Skill or topic','Result','Scored questions'], values, [308,120,100]), Spacer(1,12)]
+        narrative = details.get('narrative')
+        if narrative:
+            story += [PageBreak(), p('AI class report', title), p('Generated '+iso(narrative.get('generatedAt'))+' | '+narrative.get('scope', '')+(' | Results have changed; regenerate for the current group.' if narrative.get('stale') else ''), small)]
+            for paragraph in narrative['text'].split('\n'):
+                if paragraph.strip(): story.append(p(paragraph))
+    elif details is not None:
+        story += [PageBreak(), p('Question and skill analysis', title), p('Coverage has not been prepared. Prepare a coverage report in the exam dashboard to add question, skill and student analysis.', body)]
     stream=io.BytesIO()
     def footer(canvas,document):
         canvas.saveState()

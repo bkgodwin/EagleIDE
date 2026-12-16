@@ -139,6 +139,8 @@ def main():
                 from flask import request
                 prompt=(request.get_json(silent=True) or {}).get('prompt','')
                 text='AI browser fixture response.'
+                if prompt.startswith('Identify the skills and topics directly assessed'):
+                    text=json.dumps({'skills':['Reasoning'], 'topics':['Foundations']})
                 if prompt.startswith('Grade each exam response against its question'):
                     context=json.loads(prompt.split('\n',1)[1])
                     text=json.dumps({'scores':[{'questionId':q['questionId'],'score':q['maximum']/2} for q in context]})

@@ -22,10 +22,14 @@
       <p class="exam-monitor-message" data-status role="status" aria-live="polite"></p>
       <div class="exam-monitor-metrics" data-metrics></div>
       <div class="exam-monitor-distribution" data-distribution role="img" aria-label="Student attempt statuses"></div>
-      <nav class="exam-monitor-tabs" aria-label="Exam dashboard views"><button type="button" class="is-selected" data-view="students">Students</button><button type="button" data-view="review" disabled>Attempt review</button><button type="button" data-view="insights">Score insights</button></nav>
+      <nav class="exam-monitor-tabs" aria-label="Exam dashboard views"><button type="button" class="is-selected" data-view="students">Students</button><button type="button" data-view="review" disabled>Attempt review</button><button type="button" data-view="insights">Score insights</button><button type="button" data-view="analytics">Question &amp; skill analytics</button></nav>
       <div class="exam-monitor-toolbar" data-group-toolbar><label class="exam-monitor-search"><span class="sr-only">Search students</span><input type="search" placeholder="Search students" data-search autocomplete="off"></label><label><span class="sr-only">Latest student status</span><select data-filter><option value="all">All students</option><option value="active">In progress</option><option value="paused">Paused</option><option value="submitted">Submitted</option><option value="closed">Closed</option><option value="not_started">Not started</option></select></label><label><span class="sr-only">Sort students</span><select data-sort><option value="attention">Needs attention first</option><option value="name">Name A–Z</option></select></label><span class="exam-monitor-updated" data-updated></span><button type="button" class="exam-monitor-button" data-refresh>Refresh</button></div>
       <section data-students><div class="exam-monitor-student-grid" data-roster role="list" aria-label="Students"></div><p class="exam-monitor-empty" data-empty hidden>No students match this view.</p><p class="exam-monitor-footnote">Set class attempts above, or grant an individual retest for an extra attempt. Closing an exam ends pending attempts and preserves saved work.</p></section>
       <section class="exam-monitor-insights" data-insights hidden><div class="exam-insight-summary" data-insight-summary></div><div data-score-plot></div><p class="exam-monitor-footnote" data-cohort-note></p><label class="exam-export-history"><input type="checkbox" data-export-history> Include all attempt history for this student group in exports</label></section>
+      <section class="exam-deep-analytics" data-deep-analytics hidden>
+        <div class="exam-analysis-header"><div><span class="exam-monitor-eyebrow">ASSESSMENT INTELLIGENCE</span><h2>Question &amp; skill analytics</h2><p>See what the exam covers and where students may need support.</p></div><div><button type="button" class="exam-monitor-button" data-prepare-coverage>Prepare coverage report</button> <button type="button" class="exam-monitor-button is-primary" data-prepare-report>Generate class report</button></div></div>
+        <p class="exam-monitor-notice" data-analysis-status role="status"></p><div data-analysis-content></div>
+      </section>
       <section class="exam-monitor-review" data-review-panel hidden><div class="exam-grading-toolbar"><button type="button" class="exam-monitor-button" data-back>← Back to students</button><div class="exam-grading-navigation"><button type="button" class="exam-monitor-button" data-grade-prev aria-label="Previous student's exam">← Previous</button><span data-grade-position></span><button type="button" class="exam-monitor-button" data-grade-next aria-label="Next student's exam">Next →</button></div><label><input type="checkbox" data-manual-only checked> Only manually graded items</label></div><div data-review-content></div></section></div>`;
     root.querySelector('h1').textContent = assignment.name || 'Lab report exam';
     root.querySelector('.exam-monitor-heading>div>p').textContent = (assignment.targetClassName || window.EagleIDE?.getContext?.().teacherClasses?.find(c=>c.id===assignment.targetClassId)?.name || 'Your class')+' · Independent exam dashboard';
@@ -41,7 +45,7 @@
     const backgrounds = [...new Set([...shell?.children||[],...document.querySelectorAll('.modal,.lab-report-overlay')])].filter(el=>el!==root&&el.id!=='topbarPrimary'&&el.id!=='connectionWarning').map(el=>({el,inert:el.inert}));
     backgrounds.forEach(({el})=>{el.inert=true;el.classList.add('exam-monitor-background');});
     document.body.classList.add('exam-monitor-mode');
-    let closed=false, timer, loading=false, mutation=false, data=null, selected=null, reviewMount=null, selectionTicket=0, gradeChain=Promise.resolve(), pendingGrades=0, requestVersion=0, presentationSeed='', manualOnly=true, chartSignature='', presentationNameSearch='', analyticsKey='', analyticsTimer, filteredAnalytics=null;
+    let closed=false, timer, loading=false, mutation=false, data=null, selected=null, reviewMount=null, selectionTicket=0, gradeChain=Promise.resolve(), pendingGrades=0, requestVersion=0, presentationSeed='', manualOnly=true, chartSignature='', presentationNameSearch='', analyticsKey='', analyticsTimer, filteredAnalytics=null, detailSignature='';
     let releaseDialog=null,attemptLimitDirty=false,view='students',extras=null;
     const attemptSelection=new Map();
     const isCurrent = () => !closed && root.isConnected && auth()===original;
@@ -92,8 +96,8 @@
     const keyFor=student=>'participant-'+(orderedStudents().findIndex(s=>s.email===student.email)+1);
 
     function show(nextView) {
-      view=nextView;if(view==='insights'){refreshAnalytics();renderInsights();}
-      $('[data-group-toolbar]').hidden=view==='review';$('[data-students]').hidden=view!=='students'; $('[data-review-panel]').hidden=view!=='review';$('[data-insights]').hidden=view!=='insights';
+      view=nextView;if(view==='insights'||view==='analytics'){analyticsKey='';refreshAnalytics();renderInsights();}
+      $('[data-group-toolbar]').hidden=view==='review';$('[data-students]').hidden=view!=='students'; $('[data-review-panel]').hidden=view!=='review';$('[data-insights]').hidden=view!=='insights';$('[data-deep-analytics]').hidden=view!=='analytics';
       root.querySelectorAll('[data-view]').forEach(button=>{button.classList.toggle('is-selected',button.dataset.view===view);button.setAttribute('aria-current',button.dataset.view===view?'page':'false');});
     }
     function chosenAttempt(student){
@@ -114,14 +118,14 @@
     }
     function refreshAnalytics(){
       if(document.hidden)return;
-      const options=reportOptions(),key=JSON.stringify([options,data.attemptPolicy,data.curveRevision,data.students.map(s=>[s.email,s.attempts.map(a=>[a.id,a.status,a.score,a.gradingRevision,a.gradingPending,a.totalPoints,a.gradingExcluded])])]);
-      if(key===analyticsKey&&(filteredAnalytics||view!=='insights')){if(view==='insights')renderInsights();return;}
+      const options=reportOptions(),key=JSON.stringify([view,options,data.attemptPolicy,data.curveRevision,data.students.map(s=>[s.email,s.attempts.map(a=>[a.id,a.status,a.score,a.gradingRevision,a.gradingPending,a.totalPoints,a.gradingExcluded])])]);
+      if(key===analyticsKey&&(filteredAnalytics||!['insights','analytics'].includes(view))){if(view==='insights'||view==='analytics')renderInsights();return;}
       analyticsKey=key;filteredAnalytics=null;clearTimeout(analyticsTimer);
-      if(options.studentEmails.length===data.students.length&&!options.includeHistory&&!presentationSeed&&!Object.keys(options.attemptSelection).length&&data.analytics){filteredAnalytics=data.analytics;renderInsights();return;}
-      if(view!=='insights')return;renderInsights();
+      if(view==='insights'&&options.studentEmails.length===data.students.length&&!options.includeHistory&&!presentationSeed&&!Object.keys(options.attemptSelection).length&&data.analytics){filteredAnalytics=data.analytics;renderInsights();return;}
+      if(!['insights','analytics'].includes(view))return;renderInsights();
       analyticsTimer=setTimeout(async()=>{
         try{const result=await api(endpoint+'/analytics',options);if(!isCurrent()||key!==analyticsKey)return;filteredAnalytics=result.analytics;renderInsights();}
-        catch(e){if(isCurrent()&&key===analyticsKey){$('[data-cohort-note]').textContent=e.message;$('[data-score-plot]').textContent='Statistics unavailable. Refresh to retry.';analyticsKey='';}}
+        catch(e){if(isCurrent()&&key===analyticsKey){$('[data-cohort-note]').textContent=e.message;$('[data-score-plot]').textContent='Statistics unavailable. Refresh to retry.';if(view==='analytics')$('[data-analysis-status]').textContent=e.message;analyticsKey='';}}
       },150);
     }
     function render() {
@@ -160,6 +164,7 @@
     }
     function renderInsights(){
       const analytics=filteredAnalytics;
+      if(view==='analytics')renderDetailed(analytics?.details);
       $('[data-filtered-average]').textContent=window.LabExamChart.percent(analytics?.statistics.mean);
       if(!analytics){$('[data-insight-summary]').textContent='Updating filtered statistics...';$('[data-score-plot]').replaceChildren();$('[data-cohort-note]').textContent='';chartSignature='';return;}
       const stats=analytics.statistics,format=window.LabExamChart.percent;
@@ -168,6 +173,26 @@
       const report=analytics;
       const signature=JSON.stringify([presentationSeed,report.statistics,report.cohort]);
       if(view==='insights'&&signature!==chartSignature){$('[data-score-plot]').innerHTML=window.LabExamChart.svg(report);window.LabExamChart.bind($('[data-score-plot]'));chartSignature=signature;}
+    }
+    function renderDetailed(details){
+      const status=$('[data-analysis-status]'),box=$('[data-analysis-content]');
+      if(!details){status.textContent='Loading analysis…';box.replaceChildren();detailSignature='';return;}
+      const signature=JSON.stringify(details);if(signature===detailSignature)return;detailSignature=signature;
+      if(!details.prepared){status.textContent='Prepare coverage to map the exam questions to skills and topics.';box.replaceChildren();return;}
+      status.textContent=details.stale?'The exam changed after coverage was prepared. Rebuild coverage before relying on these results.':details.method;
+      const pct=value=>value==null?'—':Number(value).toFixed(1)+'%';
+      const table=(heads,rows)=>`<div class="exam-analysis-table-wrap"><table><thead><tr>${heads.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">No scored evidence yet.</td></tr>`}</tbody></table></div>`;
+      const row=cells=>`<tr>${cells.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`;
+      const topicTable=field=>table(['Name','Coverage','Questions','Class result','Students scored'],details.breakdown[field].map(x=>row([x.name,pct(x.coveragePercent),x.questions,pct(x.meanPercent),x.students])));
+      const questions=table(['Question / version','Skills','Topics','Tested','Scored','Average'],details.questions.map(q=>row([q.question,q.skills.join(', '),q.topics.join(', '),q.tested,q.graded,pct(q.meanPercent)])));
+      const students=details.students.map(s=>`<details class="exam-analysis-student"><summary>${esc(s.name)} · attempt ${esc(s.attempt)}</summary>${table(['Skill / topic','Result','Evidence'],['skills','topics'].flatMap(field=>s[field].map(x=>row([`${field==='skills'?'Skill':'Topic'}: ${x.name}`,x.status==='scored'?pct(x.percent):x.status==='pending'?'Awaiting score':x.status==='unknown'?'Coverage unknown':'Not tested',x.scored+' scored']))))}</details>`).join('')||'<p>No completed attempts in this group.</p>';
+      const narrative=details.narrative?`<p>Generated ${esc(new Date(details.narrative.generatedAt*1000).toLocaleString())} · ${esc(details.narrative.scope)}${details.narrative.stale?' · Results have changed; regenerate for the current group.':''}</p><div class="exam-analysis-narrative">${esc(details.narrative.text)}</div>`:'<p>No class report has been generated.</p>';
+      box.innerHTML=`<div class="exam-analysis-sections"><section><h3>Skill coverage &amp; class performance</h3>${topicTable('skills')}</section><section><h3>Topic coverage &amp; class performance</h3>${topicTable('topics')}</section><section><h3>Question performance</h3>${questions}</section><section><h3>Student skill profiles</h3><p>Not tested means this student did not receive a question covering that item. It does not reduce their result.</p>${students}</section><section><h3>AI class report</h3><p>Reports reflect the selected student group and scores at the time they were generated.</p>${narrative}</section></div>`;
+    }
+    async function runAnalysis(kind,button){
+      button.disabled=true;message(kind==='coverage'?'Preparing question coverage; this may take several minutes…':'Generating class report…');
+      try{await api(endpoint+'/'+(kind==='coverage'?'coverage':'analysis-report'),kind==='coverage'?{}:reportOptions(),600000);if(!isCurrent())return;analyticsKey='';filteredAnalytics=null;refreshAnalytics();message(kind==='coverage'?'Coverage saved.':'Class report saved.');}
+      catch(e){message(e.message,true);}finally{if(button.isConnected)button.disabled=false;}
     }
     function gradingStudents(){return(data?filteredStudents():[]).filter(s=>s.enrolled&&s.attempts?.some(a=>['submitted','closed'].includes(a.status))).sort(nameSort);}
     function syncGradingNavigation(){
@@ -301,6 +326,8 @@
       if(button.hasAttribute('data-present'))return togglePresentation();
       if(button.dataset.export)return download(button.dataset.export,button);
       if(button.hasAttribute('data-open-insights'))return show('insights');
+      if(button.hasAttribute('data-prepare-coverage'))return runAnalysis('coverage',button);
+      if(button.hasAttribute('data-prepare-report'))return runAnalysis('report',button);
       if(button.hasAttribute('data-grade-prev'))return nextStudent(-1);
       if(button.hasAttribute('data-grade-next'))return nextStudent(1);
       if(button.hasAttribute('data-pause-log'))return pauseLog(button);
