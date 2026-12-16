@@ -298,12 +298,14 @@ errors without partially importing the file. See [CSV format help](EXAM_CSV.md).
 
 ## Coverage and class analytics
 
-Open the exam dashboard and choose **Question & skill analytics**. **Prepare
+Open the exam dashboard and choose **Exam analytics**. **Prepare
 coverage report** asks the configured AI to identify skills and topics for each
-question version. Review the tags before interpreting the results. Coverage is
+question version in one combined list. It favors skills or topics based on the
+nature of the assessment. Existing separate skill and topic tags appear together;
+case-only duplicates merge. Review the tags before interpreting the results. Coverage is
 the percentage of authored versions tagged with an item; randomized draws do not
 necessarily give every student the same coverage. The report supports up to 150
-question versions and 160 distinct labels per category. Preparing coverage may
+question versions and 160 distinct labels. Preparing coverage may
 take several minutes because questions are analyzed individually. **Enable AI
 thinking** applies to coverage and class reports and is off by default. Models
 may ignore the setting or require thinking; the dashboard reports known model
@@ -311,8 +313,8 @@ limitations. If a model still runs out of output, turn thinking off or choose
 another model. Changing a question marks coverage out of date; prepare it again
 after editing.
 
-The page shows question averages, class skill and topic performance, and expandable
-student profiles. A scored question contributes its earned fraction; a harder
+The page summarizes coverage, question versions, student evidence and final
+exam averages, with question performance and expandable student profiles below. A scored question contributes its earned fraction; a harder
 correct answer receives more positive weight and a harder miss less negative
 weight. The class result is the average of students with scored evidence. Items
 not given to a student are **Not tested**, rather than a failing score; questions
@@ -324,7 +326,11 @@ score curves do not change the underlying question evidence.
 **Generate class report** sends aggregate exam evidence to the configured AI and
 saves the text and generation scope for teachers. The page flags the report when
 the selected group or results have changed. Review the AI's suggestions before
-using them. The PDF report includes score statistics, the score register, skill
-and topic coverage, question performance, student profiles and the saved class
-report. Anonymous presentation and its PDF omit the saved report. Detailed views
-are limited to 2,000 selected students; use roster filters for larger classes.
+using them. The page renders the saved report as Markdown. The PDF includes score
+statistics, the score register, combined coverage and question performance, the
+class report, and a separate page for each selected student. Each student page
+shows raw points and percentage, curved percentage if applicable, question results
+and skill-or-topic results. Long student pages are scaled to fit one page, so
+very large exams produce smaller text. Anonymous presentation and its PDF omit
+the saved class report. Detailed views are limited to 2,000 selected students and
+the PDF to 30,000 question results; use roster filters for larger classes.

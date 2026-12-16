@@ -10,6 +10,7 @@ import time
 DISPLAY = {'text_box', 'image', 'video', 'diagram'}
 MANUAL = {'written', 'written_code', 'coding_response', 'image_upload', 'diagram_response'}
 MAX_ITEMS = 150
+MAX_QUESTION_RESULTS = 30000
 
 
 def fingerprint(q):
@@ -33,25 +34,50 @@ def signature(assignment):
 
 
 def parse_tags(value, names):
+    """Validate one shared vocabulary; accept old two-list output for compatibility."""
     if not isinstance(value, dict):
         raise ValueError('The AI did not return a coverage object.')
-    output = {}
-    for field in ('skills', 'topics'):
-        tags = value.get(field)
-        if not isinstance(tags, list) or len(tags) > 8 or any(not isinstance(t, str) or not t.strip() or len(t.strip()) > 80 for t in tags):
+    tags = value.get('coverage')
+    if tags is None and 'skills' in value and 'topics' in value:
+        skills, topics = value['skills'], value['topics']
+        if not isinstance(skills, list) or not isinstance(topics, list):
             raise ValueError('The AI returned invalid coverage tags.')
-        result = []
+        tags = skills + topics
+    if not isinstance(tags, list) or not tags or len(tags) > 8 or any(not isinstance(t, str) or not t.strip() or len(t.strip()) > 80 for t in tags):
+        raise ValueError('Each question needs 1–8 valid coverage labels.')
+    result = []
+    for raw in tags:
+        tag = ' '.join(raw.split())
+        if tag.casefold() not in names and len(names) >= 160:
+            raise ValueError('Coverage contains too many distinct labels.')
+        canonical = names.setdefault(tag.casefold(), tag)
+        if canonical not in result:
+            result.append(canonical)
+    return result
+
+
+def normalized_entries(coverage):
+    """Merge legacy skill/topic tags across questions without changing saved data."""
+    names = {}
+    entries = []
+    for original in coverage.get('items', []):
+        item = dict(original)
+        tags = original.get('coverage')
+        if tags is None:
+            tags = (original.get('skills') or []) + (original.get('topics') or [])
+        unified = []
         for raw in tags:
-            tag = ' '.join(raw.split())
-            if tag.casefold() not in names[field] and len(names[field]) >= 160:
-                raise ValueError('Coverage contains too many distinct labels.')
-            canonical = names[field].setdefault(tag.casefold(), tag)
-            if canonical not in result:
-                result.append(canonical)
-        output[field] = result
-    if not output['skills'] and not output['topics']:
-        raise ValueError('Each question needs at least one skill or topic.')
-    return output
+            if not isinstance(raw, str) or not raw.strip():
+                continue
+            name = ' '.join(raw.split())
+            canonical = names.setdefault(name.casefold(), name)
+            if canonical not in unified:
+                unified.append(canonical)
+        item['coverage'] = unified
+        item.pop('skills', None)
+        item.pop('topics', None)
+        entries.append(item)
+    return entries
 
 
 def weighted(evidence):
@@ -66,74 +92,89 @@ def weighted(evidence):
     return round(100 * numerator / denominator, 1) if denominator else None
 
 
-def analysis(assignment, students, report):
+def analysis(assignment, students, report, *, include_questions=True):
     coverage = assignment.get('examCoverage') or {}
     stale = bool(coverage) and coverage.get('signature') != signature(assignment)
-    entries = coverage.get('items', [])
+    entries = normalized_entries(coverage)
     lookup = {(x['id'], x['fingerprint']): x for x in entries}
-    catalog = {field: sorted({tag for x in entries for tag in x.get(field, [])}, key=str.casefold) for field in ('skills', 'topics')}
+    catalog = sorted({tag for x in entries for tag in x['coverage']}, key=str.casefold)
     count = max(1, len(entries))
-    breakdown = {field: [{'name': tag, 'questions': sum(tag in x.get(field, []) for x in entries), 'coveragePercent': round(100 * sum(tag in x.get(field, []) for x in entries) / count, 1)} for tag in catalog[field]] for field in catalog}
-    selected = {r['attemptId']: r for r in report['rows'] if r['selected'] and r['attemptId']}
-    if entries and len(selected) > 2000:
+    breakdown = [{'name': tag, 'questions': sum(tag in x['coverage'] for x in entries), 'coveragePercent': round(100 * sum(tag in x['coverage'] for x in entries) / count, 1)} for tag in catalog]
+    selected = [r for r in report['rows'] if r['selected']]
+    if len(selected) > 2000:
         raise ValueError('Select at most 2,000 students for detailed analysis.')
-    by_id = {a.get('id'): (s, a) for s in students for a in s.get('attempts', []) if a.get('id') in selected}
-    question_stats = {}
-    results = []
-    class_evidence = {field: {tag: [] for tag in catalog[field]} for field in catalog}
-    for aid, row in selected.items():
-        if aid not in by_id:
-            continue
-        student, attempt = by_id[aid]
-        if not student.get('enrolled') or attempt.get('status') not in {'submitted', 'closed'} or attempt.get('gradingExcluded'):
-            continue
-        answers = {r.get('questionId'): r for r in attempt.get('responses', [])}
-        evidence = {field: {tag: [] for tag in catalog[field]} for field in catalog}
-        tested = {field: set() for field in catalog}
+    selected_ids = {r['attemptId'] for r in selected if r['attemptId']}
+    by_id = {a.get('id'): (s, a) for s in students for a in s.get('attempts', []) if a.get('id') in selected_ids}
+    question_stats, results = {}, []
+    question_result_count = 0
+    class_evidence = {tag: [] for tag in catalog}
+    for row in selected:
+        source = by_id.get(row['attemptId'])
+        student, attempt = source if source else ({}, {})
+        complete = attempt.get('status') in {'submitted', 'closed'}
+        eligible = complete and student.get('enrolled') and not attempt.get('gradingExcluded')
+        answers = {r.get('questionId'): r for r in attempt.get('responses', [])} if complete else {}
+        evidence = {tag: [] for tag in catalog}
+        tested, question_results = set(), []
         unknown = False
-        for q in (attempt.get('quiz') or {}).get('questions', []):
-            if q.get('type') in DISPLAY or q.get('id') in attempt.get('voidedQuestions', []):
+        attempt_questions = (attempt.get('quiz') or {}).get('questions', []) if entries or include_questions else []
+        for q in attempt_questions:
+            if q.get('type') in DISPLAY:
                 continue
             item = lookup.get((q.get('id'), fingerprint(q)))
-            if not item:
+            voided = q.get('id') in attempt.get('voidedQuestions', [])
+            if not item and not voided:
                 unknown = True
-                continue
-            key = (item['id'], item['fingerprint'])
-            stat = question_stats.setdefault(key, {'id': item['id'], 'question': item['question'], 'skills': item['skills'], 'topics': item['topics'], 'tested': 0, 'graded': 0, 'scores': []})
-            stat['tested'] += 1
-            for field in catalog:
-                tested[field].update(item[field])
             r = answers.get(q['id'], {})
-            points = q.get('points')
-            score = r.get('pointsEarned')
-            if q.get('type') in MANUAL and r.get('manualScore') is None:
+            points, score = q.get('points'), r.get('pointsEarned')
+            valid = (complete and not voided and not (q.get('type') in MANUAL and r.get('manualScore') is None)
+                     and type(points) in (int, float) and type(score) in (int, float)
+                     and math.isfinite(points) and math.isfinite(score) and points > 0 and 0 <= score <= points)
+            state = 'voided' if voided else 'scored' if valid else 'pending'
+            if include_questions:
+                question_result_count += 1
+                if question_result_count > MAX_QUESTION_RESULTS:
+                    raise ValueError('Select a smaller group for the detailed PDF (at most 30,000 question results).')
+                question_results.append({'id': q.get('id', ''), 'question': str(q.get('question', ''))[:1000], 'score': score if valid else None,
+                                         'maximum': points if type(points) in (int, float) and math.isfinite(points) and points > 0 else None,
+                                         'status': state})
+            if not item or voided:
                 continue
-            if type(points) not in (int, float) or type(score) not in (int, float) or not math.isfinite(points) or not math.isfinite(score) or points <= 0 or score < 0 or score > points:
+            tested.update(item['coverage'])
+            key = (item['id'], item['fingerprint'])
+            if eligible:
+                stat = question_stats.setdefault(key, {'id': item['id'], 'question': item['question'], 'coverage': item['coverage'], 'tested': 0, 'graded': 0, 'scores': []})
+                stat['tested'] += 1
+            if not valid:
                 continue
             fraction = score / points
-            stat['graded'] += 1
-            stat['scores'].append(100 * fraction)
-            for field in catalog:
-                for tag in item[field]:
-                    evidence[field][tag].append((fraction, item.get('difficulty', 5)))
-        person = {'name': row['name'], 'attempt': row['attempt']}
-        for field in catalog:
-            person[field] = [{'name': tag, 'percent': weighted(evidence[field][tag]), 'scored': len(evidence[field][tag]), 'status': 'scored' if evidence[field][tag] else 'pending' if tag in tested[field] else 'unknown' if unknown else 'untested'} for tag in catalog[field]]
-            for tag in catalog[field]:
-                # Equal student contribution to class averages.
-                value = weighted(evidence[field][tag])
+            if eligible:
+                stat['graded'] += 1
+                stat['scores'].append(100 * fraction)
+            for tag in item['coverage']:
+                evidence[tag].append((fraction, item.get('difficulty', 5)))
+        person = {'name': row['name'], 'attempt': row['attempt'], 'status': row['status'], 'score': row['score'],
+                  'maximum': row['maximum'], 'rawPercent': row['rawPercent'], 'percent': row['percent'],
+                  'recordedPercent': row.get('recordedPercent'), 'gradingPending': row['gradingPending'], 'gradingExcluded': row.get('gradingExcluded', False),
+                  'enrolled': row['enrolled']}
+        if include_questions:
+            person['questionResults'] = question_results
+        person['coverage'] = [{'name': tag, 'percent': weighted(evidence[tag]), 'scored': len(evidence[tag]),
+                               'status': 'scored' if evidence[tag] else 'pending' if tag in tested else 'unknown' if unknown else 'untested'} for tag in catalog]
+        if eligible:
+            for tag in catalog:
+                value = weighted(evidence[tag])
                 if value is not None:
-                    class_evidence[field][tag].append(value)
+                    class_evidence[tag].append(value)
         results.append(person)
     questions = []
     for item in entries:
-        stat = question_stats.get((item['id'], item['fingerprint']), {'id': item['id'], 'question': item['question'], 'skills': item['skills'], 'topics': item['topics'], 'tested': 0, 'graded': 0, 'scores': []})
+        stat = question_stats.get((item['id'], item['fingerprint']), {'id': item['id'], 'question': item['question'], 'coverage': item['coverage'], 'tested': 0, 'graded': 0, 'scores': []})
         stat = dict(stat); scores = stat.pop('scores')
         stat['meanPercent'] = round(statistics.fmean(scores), 1) if scores else None
         questions.append(stat)
-    for field in catalog:
-        for item in breakdown[field]:
-            values = class_evidence[field][item['name']]
-            item['meanPercent'] = round(statistics.fmean(values), 1) if values else None
-            item['students'] = len(values)
-    return {'prepared': bool(coverage), 'stale': stale, 'preparedAt': coverage.get('preparedAt'), 'questions': questions, 'breakdown': breakdown, 'students': results, 'narrative': assignment.get('examAnalysisReport') or None, 'method': 'Coverage is the percentage of question versions tagged. Scores use saved question credit, with harder successes weighted more and harder misses less. Class values average student results; untested and ungraded skills are excluded. The selected attempt is used; average-grade policies use their latest eligible attempt for this analysis.'}
+    for item in breakdown:
+        values = class_evidence[item['name']]
+        item['meanPercent'] = round(statistics.fmean(values), 1) if values else None
+        item['students'] = len(values)
+    return {'prepared': bool(coverage), 'stale': stale, 'preparedAt': coverage.get('preparedAt'), 'questions': questions, 'breakdown': breakdown, 'students': results, 'narrative': assignment.get('examAnalysisReport') or None, 'method': 'Coverage is the percentage of question versions tagged. Scores use saved question credit, with harder successes weighted more and harder misses less. Class values average student results; untested and ungraded items are excluded. The selected attempt is used; average-grade policies use their latest eligible attempt for this analysis.'}

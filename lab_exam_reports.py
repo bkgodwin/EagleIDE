@@ -1,9 +1,11 @@
-"""Private, bounded exam statistics and score-only CSV / portrait PDF reports."""
+"""Private, bounded exam statistics, CSV and portrait PDF reports."""
 from __future__ import annotations
 
 import csv
 import io
 import math
+import re
+import textwrap
 import exam_system
 import exam_curves
 import statistics
@@ -62,7 +64,7 @@ def build(assignment, students, class_name='', seed='', options=None):
             row = {'email': '' if seed else student['email'], 'name': label, 'studentId':'' if seed else student.get('student_id',''),
                    'studentKey': student['email'] if not seed else f'anonymous-{index+1}', 'attemptId': attempt.get('id', ''),
                    'attempt': number if attempts else 0, 'status': attempt.get('status', 'not_started'), 'score': score, 'maximum': maximum, 'percent': percent, 'rawPercent':raw_percent,
-                   'gradingPending': bool(attempt.get('gradingPending')), 'released': bool(attempt.get('scoresReleasedAt')),
+                   'gradingPending': bool(attempt.get('gradingPending')), 'gradingExcluded': bool(attempt.get('gradingExcluded')), 'released': bool(attempt.get('scoresReleasedAt')),
                    'activeSeconds': max(0, finite(attempt.get('durationSeconds'))), 'elapsedSeconds': max(0, finite(attempt.get('elapsedSeconds'))),
                    'pauseCount': attempt.get('pauseCount', len(pause_events(attempt))), 'startedAt': attempt.get('startedAt'),
                    'endedAt': attempt.get('submittedAt') or attempt.get('endedAt'), 'enrolled': bool(student.get('enrolled')), 'inCohort': False, 'selected': False}
@@ -152,7 +154,7 @@ def pdf_bytes(report):
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.graphics.shapes import Drawing, Rect, Line, PolyLine, Circle, String
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, LongTable, TableStyle, PageBreak
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, LongTable, TableStyle, PageBreak, KeepInFrame
     with _font_lock:
         if 'ExamReport' not in pdfmetrics.getRegisteredFontNames():
             fonts = Path(get_data_path())/'fonts'/'ttf'
@@ -220,32 +222,108 @@ def pdf_bytes(report):
     register.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e2edf6')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f6f8fb')]),('LINEBELOW',(0,0),(-1,0),.8,colors.HexColor('#8bacc7')),('LINEBELOW',(0,1),(-1,-1),.3,colors.HexColor('#dce5ed')),('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),5),('RIGHTPADDING',(0,0),(-1,-1),5),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
     story.append(register)
     details = report.get('details')
+    def analysis_table(headers, values, widths, *, compact=False):
+        data = [[p(v, cell) for v in headers]] + [[p(v, cell) for v in row] for row in values]
+        if len(data) == 1:
+            data.append([p('No recorded evidence.', cell)] + [''] * (len(headers)-1))
+        result = (Table if compact else LongTable)(data, colWidths=widths, repeatRows=1, hAlign='LEFT')
+        padding = 2 if compact else 6
+        result.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e2edf6')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f6f8fb')]),('VALIGN',(0,0),(-1,-1),'TOP'),('LINEBELOW',(0,0),(-1,-1),.3,colors.HexColor('#dce5ed')),('TOPPADDING',(0,0),(-1,-1),padding),('BOTTOMPADDING',(0,0),(-1,-1),padding)]))
+        return result
+    def markdown_inline(text):
+        # Escape all input first; only our own markup is passed to ReportLab.
+        text = escape(clean(text))
+        text = re.sub(r'\[([^\]\n]+)\]\(([^)\s]+)\)', r'\1 (\2)', text)
+        text = re.sub(r'\*\*([^*\n]+)\*\*|__([^_\n]+)__', lambda m: '<b>'+str(m.group(1) or m.group(2))+'</b>', text)
+        text = re.sub(r'(?<!\*)\*([^*\n]+)\*(?!\*)|(?<!_)_([^_\n]+)_(?!_)', lambda m: '<i>'+str(m.group(1) or m.group(2))+'</i>', text)
+        return re.sub(r'`([^`\n]+)`', r'\1', text)
+    def markdown_report(text):
+        # Render common Markdown without allowing model-supplied HTML or links to execute.
+        result, lines, paragraph, fenced = [], text.splitlines(), [], False
+        def flush():
+            if paragraph:
+                result.append(Paragraph(markdown_inline(' '.join(paragraph)), body))
+                paragraph.clear()
+        def columns(line):
+            return [part.strip() for part in line.strip().strip('|').split('|')]
+        index = 0
+        while index < len(lines):
+            line = lines[index].rstrip()
+            index += 1
+            if line.lstrip().startswith('```'):
+                flush(); fenced = not fenced; continue
+            if fenced:
+                flush()
+                for chunk in textwrap.wrap(line, width=90, replace_whitespace=False, drop_whitespace=False) or [' ']:
+                    result.append(p(chunk, small))
+                continue
+            if not line.strip():
+                flush(); continue
+            if index < len(lines) and '|' in line:
+                separator = columns(lines[index])
+                headers = columns(line)
+                if 1 < len(headers) <= 8 and len(separator) == len(headers) and all(re.fullmatch(r':?-{3,}:?', col) for col in separator):
+                    flush(); index += 1
+                    rows = [[Paragraph(markdown_inline(col), cell) for col in headers]]
+                    while index < len(lines) and '|' in lines[index] and lines[index].strip():
+                        row = columns(lines[index]); index += 1
+                        row = (row + [''] * len(headers))[:len(headers)]
+                        rows.append([Paragraph(markdown_inline(col), cell) for col in row])
+                    grid = LongTable(rows, colWidths=[528/len(headers)]*len(headers), repeatRows=1, hAlign='LEFT')
+                    grid.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e2edf6')),('GRID',(0,0),(-1,-1),.3,colors.HexColor('#dce5ed')),('VALIGN',(0,0),(-1,-1),'TOP')]))
+                    result.extend([grid, Spacer(1,8)]); continue
+            match = re.match(r'^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$', line)
+            if match:
+                flush(); result.append(Paragraph(markdown_inline(match.group(1)), heading)); continue
+            match = re.match(r'^(\s*)([-+*]|\d+[.)])\s+(.*)$', line)
+            if match:
+                flush()
+                marker = '&#8226;' if match.group(2) in '-+*' else escape(match.group(2))
+                indent = min(36, 10 + len(match.group(1))*4)
+                list_style = ParagraphStyle('ReportList', parent=body, leftIndent=indent, firstLineIndent=-10, spaceAfter=3)
+                result.append(Paragraph(marker+' '+markdown_inline(match.group(3)), list_style)); continue
+            paragraph.append(line.strip())
+        flush()
+        return result
     if details and details.get('prepared'):
-        story += [PageBreak(), p('Question and skill analysis', title), p(details.get('method', ''), small)]
+        story += [PageBreak(), p('Question and coverage analysis', title), p(details.get('method', ''), small)]
         if details.get('stale'):
             story.append(p('Coverage is out of date because the exam changed. Prepare it again before relying on these results.', body))
-        def analysis_table(headers, values, widths):
-            data = [[p(v, cell) for v in headers]] + [[p(v, cell) for v in row] for row in values]
-            if len(data) == 1:
-                data.append([p('No scored evidence.', cell)] + [''] * (len(headers)-1))
-            result = LongTable(data, colWidths=widths, repeatRows=1, hAlign='LEFT')
-            result.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e2edf6')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f6f8fb')]),('VALIGN',(0,0),(-1,-1),'TOP'),('LINEBELOW',(0,0),(-1,-1),.3,colors.HexColor('#dce5ed')),('TOPPADDING',(0,0),(-1,-1),6),('BOTTOMPADDING',(0,0),(-1,-1),6)]))
-            return result
-        for field, heading_text in [('skills', 'Skill coverage and performance'), ('topics', 'Topic coverage and performance')]:
-            values = [[item['name'], percent(item['coveragePercent']), str(item['questions']), percent(item['meanPercent']), str(item['students'])] for item in details['breakdown'][field]]
-            story += [p(heading_text, heading), analysis_table(['Name','Coverage','Questions','Class result','Students'], values, [210,75,75,93,75]), Spacer(1,16)]
-        values = [[q['question'], ', '.join(q['skills']), ', '.join(q['topics']), str(q['tested']), str(q['graded']), percent(q['meanPercent'])] for q in details['questions']]
-        story += [p('Question performance', heading), analysis_table(['Question / version','Skills','Topics','Tested','Scored','Average'], values, [165,95,95,55,55,63]), Spacer(1,16), p('Student skill and topic profiles', heading), p('Untested items were not received and are excluded; pending items have no saved score.', small)]
-        for student in details['students']:
-            values = [[('Skill: ' if field == 'skills' else 'Topic: ')+item['name'], percent(item['percent']) if item['status']=='scored' else ('Awaiting score' if item['status']=='pending' else 'Coverage unknown' if item['status']=='unknown' else 'Not tested'), str(item['scored'])] for field in ('skills','topics') for item in student[field]]
-            story += [p(student['name']+' / attempt '+str(student['attempt']), heading), analysis_table(['Skill or topic','Result','Scored questions'], values, [308,120,100]), Spacer(1,12)]
+        values = [[item['name'], percent(item['coveragePercent']), str(item['questions']), percent(item['meanPercent']), str(item['students'])] for item in details['breakdown']]
+        story += [p('Coverage and class performance', heading), analysis_table(['Skill or topic','Coverage','Questions','Class result','Students'], values, [210,75,75,93,75]), Spacer(1,16)]
+        values = [[q['question'], ', '.join(q['coverage']), str(q['tested']), str(q['graded']), percent(q['meanPercent'])] for q in details['questions']]
+        story += [p('Question performance', heading), analysis_table(['Question / version','Coverage','Tested','Scored','Average'], values, [195,160,55,55,63]), Spacer(1,16)]
         narrative = details.get('narrative')
         if narrative:
             story += [PageBreak(), p('AI class report', title), p('Generated '+iso(narrative.get('generatedAt'))+' | '+narrative.get('scope', '')+(' | Results have changed; regenerate for the current group.' if narrative.get('stale') else ''), small)]
-            for paragraph in narrative['text'].split('\n'):
-                if paragraph.strip(): story.append(p(paragraph))
+            story.extend(markdown_report(narrative['text']))
     elif details is not None:
-        story += [PageBreak(), p('Question and skill analysis', title), p('Coverage has not been prepared. Prepare a coverage report in the exam dashboard to add question, skill and student analysis.', body)]
+        story += [PageBreak(), p('Question and coverage analysis', title), p('Coverage has not been prepared. Prepare a coverage report in the exam dashboard to add skill or topic analysis.', body)]
+    if details is not None:
+        for student in details['students']:
+            raw = percent(student['rawPercent'])
+            score = f"{student['score']:g} / {student['maximum']:g}" if student['score'] is not None and student['maximum'] else 'Not scored'
+            status = student['status'].replace('_',' ').title() + (' | grading pending' if student['gradingPending'] else '') + (' | excluded from grading' if student['gradingExcluded'] else '')
+            person = [p('STUDENT PERFORMANCE / '+student['name'], heading), p('Attempt '+str(student['attempt'] or '—')+' | '+status, small),
+                      analysis_table(['Raw points','Raw percent'] + (['Curved percent'] if report.get('scoreCurve','none') != 'none' else []),
+                                     [[score,raw]+([percent(student['percent'])] if report.get('scoreCurve','none') != 'none' else [])],
+                                     [176]*3 if report.get('scoreCurve','none') != 'none' else [264]*2, compact=True), Spacer(1,8)]
+            if student.get('recordedPercent') is not None and student['percent'] is not None and abs(student['recordedPercent']-student['percent']) > .05:
+                person.append(p('Recorded grade under the exam attempt policy: '+percent(student['recordedPercent']), small))
+            question_area = [p('Question results', heading), p('Wording abbreviated; selected attempt.', small)]
+            values=[]
+            for number,q in enumerate(student['questionResults'],1):
+                text=q['question'].strip().replace('\n',' ')
+                if len(text)>180:text=text[:177]+'...'
+                result=(f"{q['score']:g} / {q['maximum']:g}" if q['status']=='scored' else 'Voided' if q['status']=='voided' else 'Awaiting score')
+                values.append([str(number),text or 'Question',result])
+            question_area.append(analysis_table(['#','Question','Result'], values, [22,164,60], compact=True))
+            values=[[item['name'],percent(item['percent']) if item['status']=='scored' else ('Pending' if item['status']=='pending' else 'Unknown' if item['status']=='unknown' else 'Not tested'),str(item['scored'])] for item in student['coverage']]
+            coverage_area = [p('Skills or topics', heading), p('Untested, pending and unknown items are excluded.', small), analysis_table(['Skill or topic','Result','Scored'], values, [145,61,40], compact=True)]
+            areas = Table([[question_area, coverage_area]], colWidths=[258,258], hAlign='LEFT')
+            areas.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),12),('TOPPADDING',(0,0),(-1,-1),0),('BOTTOMPADDING',(0,0),(-1,-1),0)]))
+            person.append(areas)
+            story += [PageBreak(), KeepInFrame(528, 688, person, mode='shrink', hAlign='LEFT', vAlign='TOP')]
     stream=io.BytesIO()
     def footer(canvas,document):
         canvas.saveState()
