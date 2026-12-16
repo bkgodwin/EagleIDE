@@ -1,0 +1,37 @@
+// Synthetic end-to-end coverage, saved report and bank-aware analytics in a real browser.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+import {isAbsolute} from 'node:path';
+const moduleName=process.env.EAGLE_LAB_PLAYWRIGHT_MODULE||'playwright';
+const {chromium}=await import(isAbsolute(moduleName)?pathToFileURL(moduleName).href:moduleName);
+const fixture=spawn(process.env.EAGLE_LAB_PYTHON||'python',['tests/lesson_plan_browser_fixture.py','--lab','--mock-ai'],{cwd:new URL('..',import.meta.url),stdio:['ignore','pipe','pipe']});
+let stderr='';fixture.stderr.on('data',x=>stderr+=x);
+const base=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(Error('Fixture timeout '+stderr)),30000);fixture.on('exit',code=>reject(Error('Fixture exited '+code+' '+stderr)));fixture.stdout.on('data',x=>{output+=x;for(const line of output.split(/\r?\n/))try{const value=JSON.parse(line);if(value.url){clearTimeout(timer);resolve(value.url);}}catch{}});});
+let browser;const errors=[];
+try{
+ browser=await chromium.launch({headless:true,...(process.env.EAGLE_LAB_BROWSER?{executablePath:process.env.EAGLE_LAB_BROWSER}:{})});
+ const context=await browser.newContext({viewport:{width:1440,height:900}});
+ await context.addInitScript(()=>sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({teacherToken:'agenda-teacher',currentTeacher:{email:'teacher@example.test',role:'teacher'}})));
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const th={'X-Teacher-Token':'agenda-teacher'},sh={'X-User-Token':'agenda-student'};
+ async function post(path,headers,data){const r=await context.request.post(base+path,{headers,data});assert.equal(r.status(),200,await r.text());return r.json();}
+ const created=await post('/api/assignments/create',th,{classId:'agenda-class',name:'Analysis exam',examTopics:'Foundations',assignmentType:'exam',examDate:'2026-12-16',examQuestionCount:1,quiz:{questions:[{id:'q1',type:'multiple_choice',question:'Choose the language.',options:['Python','Ethernet'],correctAnswer:0,points:1},{id:'q2',type:'multiple_choice',question:'Choose the protocol.',options:['TCP','Apple'],correctAnswer:0,points:1}]}});
+ const assignment=created.assignment,endpoint='/api/lab-exams/'+assignment.id;
+ await post(endpoint+'/teacher',th,{action:'open'});
+ await post(endpoint+'/session',sh,{action:'start',clientId:'a'.repeat(32)});
+ const view=await context.request.get(base+'/api/lab-reports/'+assignment.id+'/report',{headers:{...sh,'X-Exam-Client':'a'.repeat(32)}}).then(r=>r.json());
+ const q=view.quiz.questions.find(q=>q.type==='multiple_choice');
+ await post('/api/quiz/submit',{...sh,'X-Exam-Client':'a'.repeat(32)},{assignmentId:assignment.id,quizResponses:[{questionId:q.id,answer:0}]});
+ await page.goto(base,{waitUntil:'networkidle'});await page.locator('#eagleLabViewBtn').click();await page.waitForFunction(()=>!!window.LabExams);
+ await page.evaluate(a=>LabExams.teacherReview(a),assignment);const monitor=page.locator('.lab-exam-dashboard');await monitor.waitFor();
+ await monitor.locator('[data-view=analytics]').click();await monitor.locator('[data-analysis-status]').filter({hasText:'Prepare coverage'}).waitFor();
+ await monitor.locator('[data-prepare-coverage]').click();await monitor.locator('[data-analysis-content]').getByRole('heading',{name:'Skill coverage & class performance'}).waitFor({timeout:60000});
+ assert.match(await monitor.locator('[data-analysis-content]').innerText(),/Reasoning/);
+ await monitor.locator('[data-prepare-report]').click();await monitor.locator('[data-analysis-content]').getByText('AI browser fixture response.').waitFor({timeout:60000});
+ await monitor.locator('.exam-analysis-student summary').first().click();assert.match(await monitor.locator('.exam-analysis-student').first().innerText(),/Reasoning/);
+ const download=page.waitForEvent('download');await monitor.locator('[data-export=pdf]').click();assert.match((await download).suggestedFilename(),/\.pdf$/);
+ await page.setViewportSize({width:390,height:844});await monitor.locator('[data-view=analytics]').click();assert.ok(await monitor.locator('[data-deep-analytics]').isVisible());
+ await monitor.locator('[data-present]').click();await monitor.locator('[data-view=analytics]').click();await monitor.locator('[data-analysis-content]').getByText('No class report has been generated.').waitFor();
+ assert.equal(errors.length,0,errors.join('\n'));console.log('Exam analytics browser workflow passed.');
+}finally{await browser?.close();fixture.kill();}

@@ -294,3 +294,33 @@ automatic score visibility still applies. CSV includes raw and curved percentage
 The builder also provides **Download CSV template** and **Import questions from
 CSV**. Imports preview questions before adding them to the draft and report row
 errors without partially importing the file. See [CSV format help](EXAM_CSV.md).
+
+
+## Coverage and class analytics
+
+Open the exam dashboard and choose **Question & skill analytics**. **Prepare
+coverage report** asks the configured AI to identify skills and topics for each
+question version. Review the tags before interpreting the results. Coverage is
+the percentage of authored versions tagged with an item; randomized draws do not
+necessarily give every student the same coverage. The report supports up to 150
+question versions and 160 distinct labels per category. Preparing coverage may
+take several minutes because questions are analyzed individually. Changing a
+question marks coverage out of date; prepare it again after editing.
+
+The page shows question averages, class skill and topic performance, and expandable
+student profiles. A scored question contributes its earned fraction; a harder
+correct answer receives more positive weight and a harder miss less negative
+weight. The class result is the average of students with scored evidence. Items
+not given to a student are **Not tested**, rather than a failing score; questions
+awaiting a manual score and voided questions do not contribute. Unmatched older
+question versions show **Coverage unknown**. Analytics use the selected completed
+attempt; for average-grade policies they use the latest eligible attempt. Exam
+score curves do not change the underlying question evidence.
+
+**Generate class report** sends aggregate exam evidence to the configured AI and
+saves the text and generation scope for teachers. The page flags the report when
+the selected group or results have changed. Review the AI's suggestions before
+using them. The PDF report includes score statistics, the score register, skill
+and topic coverage, question performance, student profiles and the saved class
+report. Anonymous presentation and its PDF omit the saved report. Detailed views
+are limited to 2,000 selected students; use roster filters for larger classes.

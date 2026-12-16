@@ -2059,3 +2059,29 @@ last still-present imported batch, retaining unrelated draft edits. Its bounded
 20-batch ID history is retained with the account-scoped recovery journal and ends
 on a completed save/close. Structural operations stay disabled for linked started
 attempts; server authoring validation remains authoritative.
+
+
+## Exam coverage and class analytics
+
+`exam_analytics.py` keeps deterministic coverage fingerprints and calculates
+question, skill, topic and student evidence from saved scores on the selected
+completed attempt. Harder correct work has greater positive weight and harder
+misses less negative weight; pending, voided, untested and unmapped questions
+never contribute zero. Class skill results average individual student results.
+Coverage percentage counts tagged authored question versions, not expected
+random-draw probability. The average-grade policy uses its latest eligible
+attempt for question evidence.
+
+Owner-only `coverage` and `analysis-report` routes use the shared AI dispatcher,
+release the assignment lock during generation, recheck access/content/score
+snapshots before atomic save and bound model inputs, output and concurrency.
+Coverage uses one question version per call and reuses prior tag names; the class
+report sends aggregate evidence only. These private assignment fields must be
+removed from student payloads. Anonymous analytics and exports never include the
+saved report. Explicit analytics/PDF requests hydrate only selected immutable
+attempts; metadata polling stays lightweight. Changed questions are marked stale,
+unknown coverage is not reported as untested, and saved AI text is labeled stale
+when its evidence or selected group changes. PDF and the dashboard display the
+same evidence, with scope and generation time. `test_exam_analytics.py` and the
+synthetic `exam_analytics_browser_checks.mjs` cover scores, privacy, concurrent
+edits, AI persistence, bank draws, exports and responsive presentation.

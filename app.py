@@ -10674,7 +10674,7 @@ def _student_assignment_payload(assignment: dict, student_email: str, *, include
             payload["fileControlError"] = str(exc) if isinstance(exc, ValueError) else "Could not create your assignment file. Refresh or tell your teacher."
     payload.pop("submissions", None)
     payload.pop("examStudents", None)
-    for private in ("examGraders", "examCorrections", "examSettings", "examSections", "_examAuditPending", "_archiveRequested"):
+    for private in ("examGraders", "examCorrections", "examSettings", "examSections", "examCoverage", "examAnalysisReport", "_examAuditPending", "_archiveRequested"):
         payload.pop(private, None)
     if lab_exams.enabled(assignment):
         payload["exam"] = {**lab_exams.student_summary(assignment, student_email), **exam_builder.timing(sys.modules[__name__], assignment, student_email)}
