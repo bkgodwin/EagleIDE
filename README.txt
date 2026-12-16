@@ -14,9 +14,14 @@ Full server backup and migration:
 - Admin Settings > Server backups controls scheduled backups (off by default),
   retained automatic archive count, forced backups, sizes and timing estimates.
 - The site shows a standby screen during backups; editor drafts remain mounted.
-  Source checks run first while the site remains available. Blocked links show
-  their exact absolute path in the admin panel, console and private server log.
-  Failed checks do not suspend the server. Links are never followed or deleted.
+  Source checks run first while the site remains available. Links inside account
+  workspaces are preserved as text metadata; targets are never followed, copied
+  through the link, or recreated on restore. All ordinary files remain included.
+  The private workspace-link warning log is paged/searchable across all account
+  folders, with exact paths and targets. Root/configuration links still block a
+  backup and show their exact path. Failed checks do not suspend the server.
+  Backup format 2 restores older format-1 archives and retains the inert link
+  report at user_files/.server-backup-links.json across subsequent backups.
   The Linux launcher retains console control across backup pauses; Ctrl+C still
   stops the server after the snapshot safely releases its writers.
   Forced backups and archived restores are never automatically rotated.

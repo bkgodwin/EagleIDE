@@ -2302,6 +2302,15 @@
             <p id="backupTiming"></p><p id="backupNext"></p><p id="backupSpace"></p><p id="backupStatus" role="status" aria-live="polite"></p>
             <p class="admin-setting-help">Forced backups are kept until you delete them. The newest valid backup is always protected. Running programs stop during the pause; open editor drafts stay in place.</p>
             <div class="cleanup-table-wrap"><table class="backup-table"><thead><tr><th>Created</th><th>Type</th><th>Size</th><th>Duration</th><th>Actions</th></tr></thead><tbody id="backupList"></tbody></table></div>
+            <details id="backupLinkDetails" hidden>
+              <summary id="backupLinkSummary">Workspace-link warning log</summary>
+              <p>These links were preserved as text metadata. Their targets were not copied, and restore will not recreate the links. All ordinary workspace files remain included.</p>
+              <label>Backup archive<select id="backupLinkArchive" aria-label="Backup archive for workspace-link warnings"></select></label>
+              <label>Find an account, path or target<input id="backupLinkSearch" type="search" maxlength="256" autocomplete="off"></label>
+              <p id="backupLinkPage" role="status" aria-live="polite"></p>
+              <pre id="backupLinkRows" tabindex="0" aria-label="Preserved workspace-link records"></pre>
+              <div class="cleanup-actions"><button id="backupLinkPrevious" class="btn secondary" type="button" disabled>Previous links</button><button id="backupLinkNext" class="btn secondary" type="button" disabled>Next links</button></div>
+            </details>
             <details><summary>Restore or migrate this server</summary><p>Clone a compatible EagleIDE version onto a supported host, copy the archive into backups/ as restore.zip (or restore), then run ./start.sh. Recovery runs before account setup and archives the input as restored plus a date stamp. Existing data is replaced; a failed restore leaves it intact.</p><p>Archives contain private accounts, student work, and secret keys. Transfer them using private server access. DNS, TLS, external services, AI models, and Proxmox machines are managed separately. <a href="/static/docs/server-backups.html" target="_blank" rel="noopener">Backup and recovery guide</a></p></details>
           </section>
           <section class="admin-settings-pane" data-admin-settings-pane="cleanup" id="cleanupPane">

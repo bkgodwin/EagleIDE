@@ -151,7 +151,12 @@ class ServerBackupTests(unittest.TestCase):
         link = self.work / "linked-secret"
         try: link.symlink_to(self.source / ".admin_key")
         except OSError: return  # Windows installations may deny symlink creation.
-        with self.assertRaisesRegex(ValueError, "symbolic links"): self.backup()
+        linked_backup, linked_record = self.backup()
+        self.assertEqual(linked_record["links_count"], 1)
+        with zipfile.ZipFile(linked_backup) as saved:
+            report = json.loads(saved.read(archive.LINK_REPORT_PATH))
+            self.assertEqual(report["links"][0]["source_path"], str(link))
+            self.assertNotIn(link.relative_to(self.source).as_posix(), saved.namelist())
 
     def test_missing_pve_key_is_rejected_before_creating_a_backup(self):
         lab = self.source / "lab_data"; lab.mkdir()
@@ -269,14 +274,15 @@ class ServerBackupTests(unittest.TestCase):
         self.assertIn("Synthetic failure", manager.catalog["last_error"])
         self.assertGreaterEqual(manager.snapshot()["last_seconds"], 5)
 
-    def test_link_preflight_reports_exact_path_without_standby_or_worker(self):
+    def test_non_workspace_link_preflight_reports_exact_path_without_standby_or_worker(self):
         eagle = self.fake_eagle()
         logs = []
         eagle._append_server_log = lambda message, level: logs.append((message, level))
         eagle.app.add_url_rule('/ping', 'ping', lambda: 'available')
         manager = register(eagle.app, eagle); self.addCleanup(manager.close)
         manager.active, manager.phase = True, 'preparing'
-        blocked = self.work / 'linked-data.py'
+        blocked = self.source / 'assignments' / 'linked-data.py'
+        blocked.parent.mkdir()
         blocked.write_text('synthetic')
         original = Path.is_symlink
         def linked(path):

@@ -23,7 +23,12 @@ import uuid
 import zipfile
 
 FORMAT = "eagleide-server-backup"
-VERSION = 1
+VERSION = 2
+LINK_REPORT_PATH = "user_files/.server-backup-links.json"
+LINK_REPORT_FORMAT = "eagleide-workspace-link-metadata"
+MAX_LINK_REPORT = 32 * 1024 * 1024
+MAX_LINK_TEXT = 32768
+MAX_LINK_RECORD = 128 * 1024
 DIRECTORIES = (
     "assignments", "assignment_submissions", "notebooks", "user_files", "sandboxes",
     "lesson_plans", "background_assets", "wiki_data", "wiki_backups", "network_data",
@@ -210,21 +215,126 @@ def walk(path, *, changing=False):
         raise BackupPathError("Invalid backup data file", path)
 
 
-def preflight_sources(sources, folder):
+def validate_link_records(records):
+    """Validate inert text only. Link destinations are never filesystem paths here."""
+    if not isinstance(records, list) or len(records) > MAX_ENTRIES:
+        raise ValueError("Workspace link metadata exceeds its record limit")
+    seen = set()
+    for record in records:
+        if not isinstance(record, dict) or set(record) != {"path", "source_path", "target", "kind"}:
+            raise ValueError("Invalid workspace link metadata")
+        if any(not isinstance(record[key], str) or not record[key] or "\x00" in record[key]
+               or len(record[key].encode("utf-8")) > MAX_LINK_TEXT for key in ("path", "source_path", "target")):
+            raise ValueError("Invalid workspace link text")
+        path = safe_name(record["path"])
+        if path.parts[0] != "user_files" or len(path.parts) < 3 or record["kind"] not in {"symlink", "junction"}:
+            raise ValueError("Only links inside account workspaces may be stored as metadata")
+        if len(json.dumps(record).encode("utf-8")) > MAX_LINK_RECORD:
+            raise ValueError("Workspace link record exceeds its display byte limit")
+        key = tuple(record[key] for key in ("path", "source_path", "target", "kind"))
+        if key in seen:
+            raise ValueError("Duplicate workspace link metadata")
+        seen.add(key)
+    return records
+
+
+def link_summary(records):
+    return {"count": len(records), "accounts": len({PurePosixPath(row["path"]).parts[1] for row in records})}
+
+
+def link_report(records):
+    return {"format": LINK_REPORT_FORMAT, "version": 1, "links": validate_link_records(records)}
+
+
+def decode_link_report(raw):
+    if len(raw) > MAX_LINK_REPORT:
+        raise ValueError("Workspace link metadata exceeds its byte limit")
+    report = json.loads(raw)
+    if not isinstance(report, dict) or report.get("format") != LINK_REPORT_FORMAT or type(report.get("version")) is not int or report["version"] != 1:
+        raise ValueError("Invalid workspace link report")
+    validate_link_records(report.get("links"))
+    return report
+
+
+def workspace_entries(source, *, changing=False):
+    """Walk real account directories; yield links as text without descending."""
+    source = private_path(source)
+    if not source.exists():
+        return
+    if not source.is_dir():
+        raise BackupPathError("Workspace data root must be a real directory", source)
+    pending = [source]
+    link_bytes = link_count = 0
+    while pending:
+        directory = private_path(pending.pop())
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    item = Path(entry.path)
+                    try:
+                        # DirEntry.stat omits link counts on Windows.
+                        info = item.lstat()
+                        junction = item.is_junction()
+                        if stat.S_ISLNK(info.st_mode) or junction:
+                            relative = item.relative_to(source)
+                            if len(relative.parts) < 2:
+                                raise BackupPathError("Account workspace roots must not be symbolic links or junctions", item)
+                            record = {"path": "user_files/" + relative.as_posix(), "source_path": str(item),
+                                      "target": os.readlink(item), "kind": "junction" if junction else "symlink"}
+                            validate_link_records([record])
+                            link_count += 1
+                            link_bytes += len(json.dumps(record, ensure_ascii=False).encode("utf-8")) + 2
+                            if link_count > MAX_ENTRIES or link_bytes > MAX_LINK_REPORT - 1024:
+                                raise ValueError("Workspace link metadata exceeds its record or byte limit")
+                            yield item, "link", record
+                        elif stat.S_ISDIR(info.st_mode):
+                            safe_name("user_files/" + item.relative_to(source).as_posix())
+                            yield item, "directory", None
+                            pending.append(item)
+                        elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                            yield item, "file", None
+                        else:
+                            raise BackupPathError("Hard-linked or special workspace files cannot be backed up safely", item)
+                    except FileNotFoundError:
+                        if not changing:
+                            raise
+        except FileNotFoundError:
+            if not changing:
+                raise
+
+
+def open_regular_source(path):
+    private_path(path)
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0))
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise BackupPathError("Backup source must remain a regular file", path)
+        stream = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    return stream
+
+
+def preflight_sources(sources, folder, *, changing=True):
     """Read-only admission before standby; the frozen worker checks again."""
     estimate = 0
     for name, raw_source in sources.items():
         safe_name(name)
         source = private_path(Path(raw_source))
         directory = source.is_dir()
-        for item in walk(source, changing=True):
+        items = ((item for item, kind, _ in workspace_entries(source, changing=changing) if kind == "file")
+                 if name == "user_files" else walk(source, changing=changing))
+        for item in items:
             safe_name(name + "/" + item.relative_to(source).as_posix() if directory else name)
             try:
-                with item.open("rb") as stream:
+                with open_regular_source(item) as stream:
                     stream.read(1)
                     estimate += os.fstat(stream.fileno()).st_size
             except FileNotFoundError:
-                continue  # Preflight is advisory; the frozen scan stays strict.
+                if not changing:
+                    raise
     if shutil.disk_usage(folder).free < estimate * 2 + 256 * 1024 ** 2:
         raise ValueError("Insufficient disk space for a complete backup and verification")
     return estimate
@@ -282,18 +392,33 @@ def create_archive(base, sources, destination, *, deployment, defaults, trigger,
     base, destination = private_path(base), private_path(destination)
     if trigger not in {"automatic", "forced"} or not MANAGED_NAME.fullmatch(destination.name):
         raise ValueError("Invalid backup destination")
-    estimate = sum(item.stat().st_size for source in sources.values() for item in walk(Path(source)))
-    if shutil.disk_usage(destination.parent).free < estimate * 2 + 256 * 1024 ** 2:
-        raise ValueError("Insufficient disk space for a complete backup and verification")
+    preflight_sources(sources, destination.parent, changing=False)
     with tempfile.TemporaryDirectory(prefix=".snapshot-", dir=destination.parent) as temporary:
         stage = Path(temporary)
         os.chmod(stage, 0o700)
+        links = []
         for name, raw_source in sources.items():
             safe_name(name)
             source = private_path(Path(raw_source))
             if not source.exists():
                 continue
             target = stage / name
+            if name == "user_files":
+                target.mkdir(mode=0o700, parents=True, exist_ok=True)
+                for item, kind, record in workspace_entries(source):
+                    output = target / item.relative_to(source)
+                    if kind == "link":
+                        links.append(record)
+                        if len(links) > MAX_ENTRIES:
+                            raise ValueError("Workspace link metadata exceeds its record limit")
+                    elif kind == "directory":
+                        output.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    else:
+                        output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                        with open_regular_source(item) as incoming, output.open("wb") as outgoing:
+                            shutil.copyfileobj(incoming, outgoing, 1024 * 1024)
+                        os.chmod(output, 0o600)
+                continue
             if source.is_dir():
                 target.mkdir(mode=0o700, parents=True, exist_ok=True)
                 for parent, directories, _ in os.walk(source, followlinks=False, onerror=_walk_error):
@@ -305,6 +430,19 @@ def create_archive(base, sources, destination, *, deployment, defaults, trigger,
                 output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 shutil.copyfile(item, output)
                 os.chmod(output, 0o600)
+        # A restored report remains ordinary private data in future backups.
+        # Merge it with current links without recreating or losing old records.
+        report_path = stage / LINK_REPORT_PATH
+        if report_path.exists():
+            if report_path.stat().st_size > MAX_LINK_REPORT:
+                raise ValueError("Workspace link metadata exceeds its byte limit")
+            links.extend(decode_link_report(report_path.read_bytes())["links"])
+        unique = {tuple(row[key] for key in ("path", "source_path", "target", "kind")): row for row in links}
+        links = [unique[key] for key in sorted(unique)]
+        report = link_report(links)
+        if len(json.dumps(report, ensure_ascii=False).encode("utf-8")) > MAX_LINK_REPORT - 1024:
+            raise ValueError("Workspace link metadata exceeds its byte limit")
+        atomic_json(report_path, report)
         config = dict(defaults)
         config.update(read_json(stage / "config.txt", {}))
         if not config.get("admin_email") or not (config.get("admin_password_hash") or config.get("admin_password_encrypted")):
@@ -324,6 +462,7 @@ def create_archive(base, sources, destination, *, deployment, defaults, trigger,
                 entries[name] = {"size": path.stat().st_size, "sha256": digest(path)}
         manifest = {"format": FORMAT, "version": VERSION, "created": time.time(),
                     "application_commit": commit, "trigger": trigger, "roots": present, "files": entries,
+                    "workspace_link_report": {"path": LINK_REPORT_PATH, **link_summary(links)},
                     "directories": sorted(p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_dir())}
         raw = json.dumps(manifest, ensure_ascii=False).encode()
         if len(entries) > MAX_ENTRIES or len(raw) > MAX_MANIFEST:
@@ -342,8 +481,13 @@ def create_archive(base, sources, destination, *, deployment, defaults, trigger,
             sync_directory(destination.parent)
         finally:
             incomplete.unlink(missing_ok=True)
+        checksum = digest(destination)
+        sidecar = destination.with_suffix(".links.json")
+        atomic_json(sidecar, {**report, "archive_sha256": checksum})
         return {"name": destination.name, "created": manifest["created"], "kind": trigger,
-                "bytes": destination.stat().st_size, "sha256": digest(destination)}
+                "bytes": destination.stat().st_size, "sha256": checksum,
+                "links_count": len(links), "link_accounts": link_summary(links)["accounts"],
+                "link_report_sha256": digest(sidecar)}
 
 
 def validate_archive(path, stage=None):
@@ -359,7 +503,7 @@ def validate_archive(path, stage=None):
         if info.file_size > MAX_MANIFEST:
             raise ValueError("Backup manifest is too large")
         manifest = json.loads(archive.read(info))
-        if manifest.get("format") != FORMAT or type(manifest.get("version")) is not int or manifest["version"] != VERSION:
+        if manifest.get("format") != FORMAT or type(manifest.get("version")) is not int or manifest["version"] not in {1, VERSION}:
             raise ValueError("Unsupported server backup format or version")
         if (type(manifest.get("created")) not in {int, float} or not math.isfinite(manifest["created"]) or manifest["created"] <= 0
                 or manifest.get("trigger") not in {"forced", "automatic"} or not isinstance(manifest.get("application_commit"), str)):
@@ -369,6 +513,16 @@ def validate_archive(path, stage=None):
             raise ValueError("Invalid backup inventory")
         if set(names) != set(entries) | {"manifest.json"} or "config.txt" not in entries:
             raise ValueError("Backup is incomplete")
+        summary = manifest.get("workspace_link_report")
+        if manifest["version"] == 1:
+            if summary is not None:
+                raise ValueError("Legacy backups cannot declare workspace link metadata")
+        elif (not isinstance(summary, dict) or set(summary) != {"path", "count", "accounts"}
+              or summary["path"] != LINK_REPORT_PATH or LINK_REPORT_PATH not in entries
+              or any(type(summary[key]) is not int or summary[key] < 0 for key in ("count", "accounts"))):
+            raise ValueError("Invalid workspace link report declaration")
+        if summary is not None and archive.getinfo(LINK_REPORT_PATH).file_size > MAX_LINK_REPORT:
+            raise ValueError("Workspace link metadata exceeds its byte limit")
         directories = manifest.get("directories", [])
         if not isinstance(directories, list) or len(directories) > MAX_ENTRIES:
             raise ValueError("Invalid backup directories")
@@ -427,7 +581,20 @@ def validate_archive(path, stage=None):
                     target.flush()
                     os.fsync(target.fileno())
                     target.close()
+        if summary is not None:
+            report = decode_link_report(archive.read(LINK_REPORT_PATH))
+            if link_summary(report["links"]) != {key: summary[key] for key in ("count", "accounts")}:
+                raise ValueError("Workspace link report counts do not match its contents")
         return manifest
+
+
+def archive_link_report(path):
+    """Rebuild private diagnostic sidecars from verified v1/v2 archives."""
+    manifest = validate_archive(path)
+    with zipfile.ZipFile(path) as archive:
+        report = (decode_link_report(archive.read(LINK_REPORT_PATH))
+                  if manifest.get("workspace_link_report") else link_report([]))
+    return {**report, "archive_sha256": digest(path)}
 
 
 def validate_state(stage):
@@ -485,10 +652,17 @@ def validate_state(stage):
     return deployment
 
 
-def remove_tree(path):
+def remove_tree(path, *, restored_roots=False):
     private_path(path)
     # Refuse links throughout an old data tree before any recursive removal.
-    list(walk(path))
+    if restored_roots and path.is_dir():
+        for root in path.iterdir():
+            entries = workspace_entries(root) if root.name == "user_files" else walk(root)
+            for _ in entries:
+                pass
+    else:
+        for _ in walk(path):
+            pass
     if path.is_dir():
         shutil.rmtree(path)
     else:
@@ -522,7 +696,9 @@ def finish_restore(base, journal):
                 os.replace(original, target)
             elif root not in journal["original"] and not pending.exists():
                 remove_tree(target)
-    remove_tree(stage); remove_tree(old)
+    # Live workspace links may be in the replaced old tree. rmtree unlinks
+    # their directory entries; the validated walker never visits their targets.
+    remove_tree(stage, restored_roots=True); remove_tree(old, restored_roots=True)
     (base / ".restore-journal.json").unlink()
     sync_directory(base)
 
@@ -576,7 +752,9 @@ def restore_if_requested(base, *, acquire_lock=False):
                 sync_directory(directory)
             sync_directory(stage)
             for root in ROOTS:
-                list(walk(base / root))
+                entries = workspace_entries(base / root) if root == "user_files" else walk(base / root)
+                for _ in entries:
+                    pass
             journal = {"id": identity, "roots": sorted(ROOTS), "started": [],
                        "original": [r for r in ROOTS if (base / r).exists()], "source": source.name,
                        "archive": "restored " + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + " " + identity[:12] + ".zip",

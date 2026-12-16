@@ -1489,9 +1489,18 @@ Backup workers/watchdogs start separate sessions so keyboard signals cannot kill
 both the paused application's recovery helpers. Keep this foreground ownership.
 Read-only source preflight runs in the manager thread before standby or exam
 pauses; the frozen worker validates again to reject changes after preflight.
-Linked inputs fail closed with the exact offending absolute path in authorized
-admin metadata, console and private server log only. Never put paths/errors in
-public standby state. Preparation failures are polled without needing an overlay.
+Format-2 archives preserve links strictly below real `user_files/<account>/`
+directories as inert path/source-path/target/kind metadata. Never follow them or
+recreate them on restore. Checksummed `user_files/.server-backup-links.json`
+retains current and previously restored records across subsequent backups.
+Legacy format-1 archives remain readable. Workspace/account roots and links in
+other data roots still fail closed. Restore cleanup may unlink old workspace
+links after validating their parent tree; never visit their targets.
+Private per-archive `.links.json` sidecars and admin-only paged/searchable warning
+logs expose exact paths/targets across hundreds of account folders. Ordinary
+inventory/public standby must never embed those records. Reports have a 32 MiB
+explicit bound, pages cap at 100 records / 256 KiB, and no account-count cutoff.
+Preparation failures are polled without needing an overlay.
 `app.py` acquires the deployment lock and restores BEFORE any configuration/store
 imports; preserve this ordering. The public Node front uses
 `lab_gateway/backup-standby.mjs` and private `.status.json` to serve standby while
@@ -1510,7 +1519,7 @@ storage schemas. Add every new persistence root/environment override to the
 archive inventory. Whole-server capture includes bookmarks and recovery history,
 unlike portable wiki exports. Never restore executable code or arbitrary paths.
 
-Verification: `python -m unittest tests.test_server_backups tests.test_backup_runtime tests.test_backup_launcher`
+Verification: `python -m unittest tests.test_server_backups tests.test_backup_workspace_links tests.test_backup_runtime tests.test_backup_launcher`
 and `node --test tests/backup_front.test.js`. The opt-in
 `tests/server_backups_browser_checks.mjs` starts the synthetic fixture with
 `--server-backups` and uses existing EAGLE_LAB_* and EAGLE_PLAYWRIGHT_MODULE
@@ -1521,6 +1530,12 @@ The Linux launcher test uses a temporary deployment and interactive Bash PTY,
 the actual `start.sh` and a setup-only-prepared `.venv`. It checks dangling-link
 rejection before standby, exact private diagnostics, two verified ZIPs, foreground
 ownership and Ctrl+C cleanup. CI prepares that venv before the full suite.
+`test_backup_workspace_links.py` verifies 128 accounts and 384 links, all source
+account/work bytes, SQLite integrity, restored administrator/teacher/student
+access and disabled-account state, metadata carry-forward, v1 compatibility,
+malformed-report rejection, private log pagination and unchanged outside targets.
+The browser walkthrough seeds the same report scale and checks every log page
+and a last-account search on desktop/narrow light/dark layouts.
 
 CSV reads return metadata followed by `workspace_data.py` pages of at most 50
 records and 40 columns, with a 512 KB page-content budget and 256 KB record cap.
