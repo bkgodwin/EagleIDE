@@ -30,6 +30,8 @@ Required runtime components:
 |-- backup_paths.py              Exact filename namespaces, compatibility reports and restore-volume probes
 |-- exam_builder.py              Dedicated exam validation, private archive, pool/version selection and grading scale
 |-- exam_curves.py               Reversible class-local score transforms and cohort previews
+|-- exam_analytics.py            Unified coverage, student evidence, and question-score analysis
+|-- lab_exam_reports.py          Class statistics, CSV and individual-page PDF reports
 |-- openrouter_ai.py             Private provider settings, key-filtered model catalog and bounded OpenRouter transport
 |-- exam_question_ai.py          Authenticated, validated AI question proposals and remix without exam mutations
 |-- spa_assets.py                Content versions for IDE scripts and stylesheet imports
@@ -475,7 +477,7 @@ layout width with screen width, never keyboard-sensitive visualViewport width.
 `LabExams.ownsTarget` lets the exam's clipboard guard govern only its mounted
 report and registered diagram; ordinary IDE class clipboard restrictions still
 apply elsewhere. Do not exempt an arbitrary `.CodeMirror` or CSS class.
-`lab_exam_reports.py` owns score-only statistics and CSV / portrait vector PDF
+`lab_exam_reports.py` owns score statistics, CSV and portrait vector PDF
 exports. Teacher-only POST `analytics` and POST/GET `export.csv|pdf` validate the
 exact filtered roster and selected attempt IDs; dashboard polling remains
 metadata-only. Student status filters use the latest attempt, while scores use
@@ -2064,7 +2066,7 @@ attempts; server authoring validation remains authoritative.
 ## Exam coverage and class analytics
 
 `exam_analytics.py` keeps deterministic coverage fingerprints and calculates
-question, skill, topic and student evidence from saved scores on the selected
+question, unified skill-or-topic and student evidence from saved scores on the selected
 completed attempt. Harder correct work has greater positive weight and harder
 misses less negative weight; pending, voided, untested and unmapped questions
 never contribute zero. Class skill results average individual student results.
@@ -2075,16 +2077,33 @@ attempt for question evidence.
 Owner-only `coverage` and `analysis-report` routes use the shared AI dispatcher,
 release the assignment lock during generation, recheck access/content/score
 snapshots before atomic save and bound model inputs, output and concurrency.
-Coverage uses one question version per call, requests bounded structured JSON,
-and reuses prior tag names; the class report sends aggregate evidence only. The
+Coverage uses one question version per call, a bounded whole-exam outline and a
+single skill-or-topic vocabulary with structured JSON; legacy separate skill and
+topic tags merge case-insensitively without rewriting stored data. Reuse prior
+names; the class report sends aggregate evidence only. The
 teacher's default-off thinking toggle applies independently to both requests; keep
 the dispatcher's 4,096-token cap and show model capability/mandatory-thinking
-notes. Do not automatically replay truncated or invalid output. These private assignment fields must be
-removed from student payloads. Anonymous analytics and exports never include the
+notes. Do not automatically replay truncated or invalid output. Remove these
+private assignment fields from student payloads. Anonymous analytics and exports never include the
 saved report. Explicit analytics/PDF requests hydrate only selected immutable
 attempts; metadata polling stays lightweight. Changed questions are marked stale,
 unknown coverage is not reported as untested, and saved AI text is labeled stale
 when its evidence or selected group changes. PDF and the dashboard display the
-same evidence, with scope and generation time. `test_exam_analytics.py` and the
-synthetic `exam_analytics_browser_checks.mjs` cover scores, privacy, concurrent
+same evidence, with scope and generation time. The analytics page uses overview
+cards and two evidence columns that become labeled cards on narrow viewports.
+Render the saved class report as sanitized Markdown in the browser and as escaped
+Markdown in PDF. PDF exports include one page per selected student, including raw/curved scores, selected
+question results and unified coverage; compact oversized profiles to one page.
+Only PDF requests include question-level student results, bounded to 30,000
+results and 2,000 students; metadata polling stays lightweight.
+`test_exam_analytics.py` and the synthetic
+`exam_analytics_browser_checks.mjs` cover scores, privacy, concurrent
 edits, AI persistence, bank draws, exports and responsive presentation.
+
+Analytics shows saved question scores before coverage is generated. The dashboard
+can sort question versions by average and filter them by coverage. Use the
+same selected attempt as the score register, keep student disclosures on
+refresh, and suppress individual downloads in anonymous presentation.
+The POST student-report PDF route uses normal grading access, binds one
+completed attempt to its student, and shares the PDF export slot. It renders
+only that student's page, with no class narrative, peer data or answer keys.

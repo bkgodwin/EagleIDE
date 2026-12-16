@@ -8,6 +8,7 @@
   const latest = student => student.attempts?.at(-1);
   const status = student => latest(student)?.status || 'not_started';
   const statusLabel = {active:'In progress',paused:'Paused',submitted:'Submitted',closed:'Closed',not_started:'Not started'};
+  const completed = attempt => ['submitted','closed'].includes(attempt?.status);
   const manualTypes=new Set(['written','written_code','coding_response','image_upload','diagram_response']);
   let current = null;
 
@@ -17,18 +18,18 @@
     const root = document.createElement('section');
     root.className = 'lab-exam-dashboard';
     root.setAttribute('role','main'); root.setAttribute('aria-labelledby','examMonitorTitle');
-    root.innerHTML = `<header class="exam-monitor-header"><span class="exam-monitor-eyebrow">TEACHER WORKSPACE / EXAM MONITOR</span><button type="button" class="exam-monitor-button" data-close aria-label="Close exam dashboard">← Back to assignments</button><div class="exam-monitor-display-tools"><button type="button" class="exam-monitor-button" data-present aria-pressed="false">Present anonymously</button><button type="button" class="exam-monitor-button" data-export="csv">CSV</button><button type="button" class="exam-monitor-button" data-export="pdf">PDF report</button></div></header>
+    root.innerHTML = `<header class="exam-monitor-header"><span class="exam-monitor-eyebrow">TEACHER WORKSPACE / EXAM MONITOR</span><button type="button" class="exam-monitor-button" data-close aria-label="Close exam dashboard">← Back to assignments</button><div class="exam-monitor-display-tools"><button type="button" class="exam-monitor-button" data-present aria-pressed="false">Present anonymously</button><button type="button" class="exam-monitor-button" data-export="csv">CSV</button><button type="button" class="exam-monitor-button" data-export="pdf">Class PDF</button></div></header>
       <div class="exam-monitor-scroll"><section class="exam-monitor-heading"><div><h1 id="examMonitorTitle"></h1><p>Live progress and access for your class</p></div><div class="exam-monitor-session"><span data-class-state class="exam-monitor-badge">Loading</span><div class="exam-monitor-session-actions"><button type="button" class="exam-monitor-button is-primary" data-exam-action="open">Open class exam</button><button type="button" class="exam-monitor-button is-danger" data-exam-action="close">Close class exam</button><button type="button" class="exam-monitor-button" data-exam-action="release_scores">Release graded scores</button><button type="button" class="exam-monitor-button" data-exam-action="release_test">Release test for review</button><button type="button" class="exam-monitor-button" data-exam-action="hide_test">Hide test review</button><button type="button" class="exam-monitor-button" data-preview-exam>Preview / test exam</button></div><div class="exam-monitor-attempt-limit"><label>Total attempts per student<input type="number" data-class-attempts min="1" max="100" step="1" value="1"></label><button type="button" class="exam-monitor-button" data-exam-action="set_attempts">Apply to whole class</button><small>Includes attempts already used. Individual retests remain available. Saved and active attempts are kept.</small></div></div></section>
       <p class="exam-monitor-message" data-status role="status" aria-live="polite"></p>
       <div class="exam-monitor-metrics" data-metrics></div>
       <div class="exam-monitor-distribution" data-distribution role="img" aria-label="Student attempt statuses"></div>
-      <nav class="exam-monitor-tabs" aria-label="Exam dashboard views"><button type="button" class="is-selected" data-view="students">Students</button><button type="button" data-view="review" disabled>Attempt review</button><button type="button" data-view="insights">Score insights</button><button type="button" data-view="analytics">Question &amp; skill analytics</button></nav>
+      <nav class="exam-monitor-tabs" aria-label="Exam dashboard views"><button type="button" class="is-selected" data-view="students">Students</button><button type="button" data-view="review" disabled>Attempt review</button><button type="button" data-view="insights">Score insights</button><button type="button" data-view="analytics">Exam analytics</button></nav>
       <div class="exam-monitor-toolbar" data-group-toolbar><label class="exam-monitor-search"><span class="sr-only">Search students</span><input type="search" placeholder="Search students" data-search autocomplete="off"></label><label><span class="sr-only">Latest student status</span><select data-filter><option value="all">All students</option><option value="active">In progress</option><option value="paused">Paused</option><option value="submitted">Submitted</option><option value="closed">Closed</option><option value="not_started">Not started</option></select></label><label><span class="sr-only">Sort students</span><select data-sort><option value="attention">Needs attention first</option><option value="name">Name A–Z</option></select></label><span class="exam-monitor-updated" data-updated></span><button type="button" class="exam-monitor-button" data-refresh>Refresh</button></div>
       <section data-students><div class="exam-monitor-student-grid" data-roster role="list" aria-label="Students"></div><p class="exam-monitor-empty" data-empty hidden>No students match this view.</p><p class="exam-monitor-footnote">Set class attempts above, or grant an individual retest for an extra attempt. Closing an exam ends pending attempts and preserves saved work.</p></section>
       <section class="exam-monitor-insights" data-insights hidden><div class="exam-insight-summary" data-insight-summary></div><div data-score-plot></div><p class="exam-monitor-footnote" data-cohort-note></p><label class="exam-export-history"><input type="checkbox" data-export-history> Include all attempt history for this student group in exports</label></section>
       <section class="exam-deep-analytics" data-deep-analytics hidden>
-        <div class="exam-analysis-header"><div><span class="exam-monitor-eyebrow">ASSESSMENT INTELLIGENCE</span><h2>Question &amp; skill analytics</h2><p>See what the exam covers and where students may need support.</p></div><div class="exam-analysis-actions"><label class="exam-analysis-thinking"><input type="checkbox" data-analysis-thinking> Enable AI thinking</label><small>Applies to coverage and class reports. Support varies by model; some models always reason.</small><span class="exam-analysis-thinking-result" data-thinking-result role="status" aria-live="polite"></span><div><button type="button" class="exam-monitor-button" data-prepare-coverage>Prepare coverage report</button> <button type="button" class="exam-monitor-button is-primary" data-prepare-report>Generate class report</button></div></div></div>
-        <p class="exam-monitor-notice" data-analysis-status role="status"></p><div data-analysis-content></div>
+        <div class="exam-analysis-header"><div class="exam-analysis-intro"><h2>Exam analytics</h2><p>Understand what this exam measures and where your class may need support.</p></div><div class="exam-analysis-actions"><label class="exam-analysis-thinking"><input type="checkbox" data-analysis-thinking> Enable AI thinking</label><small>Applies to coverage and class reports. Support varies by model; some models always reason.</small><span class="exam-analysis-thinking-result" data-thinking-result role="status" aria-live="polite"></span><div><button type="button" class="exam-monitor-button" data-prepare-coverage>Prepare coverage report</button> <button type="button" class="exam-monitor-button is-primary" data-prepare-report>Generate class report</button></div></div></div>
+        <p class="exam-monitor-notice" data-analysis-status role="status"></p><div data-analysis-content aria-busy="true"></div>
       </section>
       <section class="exam-monitor-review" data-review-panel hidden><div class="exam-grading-toolbar"><button type="button" class="exam-monitor-button" data-back>← Back to students</button><div class="exam-grading-navigation"><button type="button" class="exam-monitor-button" data-grade-prev aria-label="Previous student's exam">← Previous</button><span data-grade-position></span><button type="button" class="exam-monitor-button" data-grade-next aria-label="Next student's exam">Next →</button></div><label><input type="checkbox" data-manual-only checked> Only manually graded items</label></div><div data-review-content></div></section></div>`;
     root.querySelector('h1').textContent = assignment.name || 'Lab report exam';
@@ -47,7 +48,9 @@
     document.body.classList.add('exam-monitor-mode');
     let closed=false, timer, loading=false, mutation=false, data=null, selected=null, reviewMount=null, selectionTicket=0, gradeChain=Promise.resolve(), pendingGrades=0, requestVersion=0, presentationSeed='', manualOnly=true, chartSignature='', presentationNameSearch='', analyticsKey='', analyticsTimer, filteredAnalytics=null, detailSignature='';
     let releaseDialog=null,attemptLimitDirty=false,view='students',extras=null;
-    const attemptSelection=new Map();
+    const attemptSelection = new Map();
+    const openProfiles = new Set();
+    let questionTopic = '', questionOrder = 'exam', exportingStudent = false, generatingAnalysis = false;
     const isCurrent = () => !closed && root.isConnected && auth()===original;
     const $ = selector => root.querySelector(selector);
     const message = (text,error=false) => { if(!isCurrent())return; $('[data-status]').textContent=text; $('[data-status]').classList.toggle('is-error',error); };
@@ -103,8 +106,8 @@
     function chosenAttempt(student){
       const attempts=student.attempts||[],reference=attemptSelection.get(student.email);
       if(reference&&attempts.some(a=>a.id===reference))return attempts.find(a=>a.id===reference);
-      const candidates=attempts.filter(a=>['submitted','closed'].includes(a.status)&&!a.gradingPending&&a.score!=null&&a.totalPoints>0&&a.score>=0&&a.score<=a.totalPoints);
-      if(data.attemptPolicy==='latest')return candidates.at(-1)||latest(student);
+      const candidates=attempts.filter(a=>completed(a)&&!a.gradingExcluded&&!a.gradingPending&&a.score!=null&&a.totalPoints>0&&a.score>=0&&a.score<=a.totalPoints);
+      if(['latest','average'].includes(data.attemptPolicy))return candidates.at(-1)||latest(student);
       return candidates.reduce((best,a)=>!best||attemptPercent(a)>=attemptPercent(best)?a:best,null)||latest(student);
     }
     function filteredStudents(){
@@ -117,15 +120,19 @@
         scopeLabel:(presentationSeed?'Presentation group':'Student group')+' / '+(filter==='all'?'All statuses':statusLabel[filter])+(search?' / '+search:'')};
     }
     function refreshAnalytics(){
-      if(document.hidden)return;
-      const options=reportOptions(),key=JSON.stringify([view,options,data.attemptPolicy,data.curveRevision,data.students.map(s=>[s.email,s.attempts.map(a=>[a.id,a.status,a.score,a.gradingRevision,a.gradingPending,a.totalPoints,a.gradingExcluded])])]);
+      if(document.hidden||!data)return;
+      const options=reportOptions(),key=JSON.stringify([view,options,data.analysisRevision,data.attemptPolicy,data.curveRevision,data.students.map(s=>[s.email,s.attempts.map(a=>[a.id,a.status,a.score,a.gradingRevision,a.gradingPending,a.totalPoints,a.gradingExcluded])])]);
       if(key===analyticsKey&&(filteredAnalytics||!['insights','analytics'].includes(view))){if(view==='insights'||view==='analytics')renderInsights();return;}
       analyticsKey=key;filteredAnalytics=null;clearTimeout(analyticsTimer);
       if(view==='insights'&&options.studentEmails.length===data.students.length&&!options.includeHistory&&!presentationSeed&&!Object.keys(options.attemptSelection).length&&data.analytics){filteredAnalytics=data.analytics;renderInsights();return;}
       if(!['insights','analytics'].includes(view))return;renderInsights();
       analyticsTimer=setTimeout(async()=>{
         try{const result=await api(endpoint+'/analytics',options);if(!isCurrent()||key!==analyticsKey)return;filteredAnalytics=result.analytics;renderInsights();}
-        catch(e){if(isCurrent()&&key===analyticsKey){$('[data-cohort-note]').textContent=e.message;$('[data-score-plot]').textContent='Statistics unavailable. Refresh to retry.';if(view==='analytics')$('[data-analysis-status]').textContent=e.message;analyticsKey='';}}
+        catch(e){if(isCurrent()&&key===analyticsKey){$('[data-cohort-note]').textContent=e.message;$('[data-score-plot]').textContent='Statistics unavailable. Refresh to retry.';if(view==='analytics'){
+          $('[data-analysis-status]').textContent=e.message;
+          $('[data-analysis-content]').setAttribute('aria-busy','false');
+        }
+        analyticsKey='';}}
       },150);
     }
     function render() {
@@ -149,7 +156,8 @@
       visible.sort((a,b)=>presentationSeed?orderedStudents().indexOf(a)-orderedStudents().indexOf(b):($('[data-sort]').value==='attention'?priority(a)-priority(b):0)||nameSort(a,b));
       $('[data-roster]').innerHTML=visible.map(s=>{
         const a=latest(s),chosen=chosenAttempt(s),attempts=s.attempts||[],name=labelFor(s);
-        const attemptOptions='<option value="highest">Highest score</option>'+attempts.map((item,i)=>`<option value="${esc(item.id)}" ${attemptSelection.get(s.email)===item.id?'selected':''}>Attempt ${i+1} / ${item.gradingPending?'Needs grading':item.score!=null?window.LabExamChart.percent(attemptPercent(item)):statusLabel[item.status]}</option>`).join('');
+        const policyLabel = {latest:'Latest graded attempt',average:'Latest graded attempt (average policy)'}[data.attemptPolicy] || 'Highest graded attempt';
+        const attemptOptions='<option value="highest">'+policyLabel+'</option>'+attempts.map((item,i)=>`<option value="${esc(item.id)}" ${attemptSelection.get(s.email)===item.id?'selected':''}>Attempt ${i+1} / ${item.gradingPending?'Needs grading':item.score!=null?window.LabExamChart.percent(attemptPercent(item)):statusLabel[item.status]}</option>`).join('');
         const initials=presentationSeed?'•':s.name.split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase();
         const count=attempts.reduce((n,a)=>n+(a.pauseCount||0),0),percent=a?.questionCount?Math.round(a.answeredCount*100/a.questionCount):0;
         const access=s.access==='unlocked'?'Individually unlocked':s.access==='locked'?'Individually locked':'Class access';
@@ -164,7 +172,7 @@
     }
     function renderInsights(){
       const analytics=filteredAnalytics;
-      if(view==='analytics')renderDetailed(analytics?.details);
+      if(view==='analytics')renderDetailed(analytics);
       $('[data-filtered-average]').textContent=window.LabExamChart.percent(analytics?.statistics.mean);
       if(!analytics){$('[data-insight-summary]').textContent='Updating filtered statistics...';$('[data-score-plot]').replaceChildren();$('[data-cohort-note]').textContent='';chartSignature='';return;}
       const stats=analytics.statistics,format=window.LabExamChart.percent;
@@ -174,26 +182,169 @@
       const signature=JSON.stringify([presentationSeed,report.statistics,report.cohort]);
       if(view==='insights'&&signature!==chartSignature){$('[data-score-plot]').innerHTML=window.LabExamChart.svg(report);window.LabExamChart.bind($('[data-score-plot]'));chartSignature=signature;}
     }
-    function renderDetailed(details){
-      const status=$('[data-analysis-status]'),box=$('[data-analysis-content]');
-      if(!details){status.textContent='Loading analysis…';box.replaceChildren();detailSignature='';return;}
-      const signature=JSON.stringify(details);if(signature===detailSignature)return;detailSignature=signature;
-      if(!details.prepared){status.textContent='Prepare coverage to map the exam questions to skills and topics.';box.replaceChildren();return;}
-      status.textContent=details.stale?'The exam changed after coverage was prepared. Rebuild coverage before relying on these results.':details.method;
-      const pct=value=>value==null?'—':Number(value).toFixed(1)+'%';
-      const table=(heads,rows)=>`<div class="exam-analysis-table-wrap"><table><thead><tr>${heads.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${heads.length}">No scored evidence yet.</td></tr>`}</tbody></table></div>`;
-      const row=cells=>`<tr>${cells.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`;
-      const topicTable=field=>table(['Name','Coverage','Questions','Class result','Students scored'],details.breakdown[field].map(x=>row([x.name,pct(x.coveragePercent),x.questions,pct(x.meanPercent),x.students])));
-      const questions=table(['Question / version','Skills','Topics','Tested','Scored','Average'],details.questions.map(q=>row([q.question,q.skills.join(', '),q.topics.join(', '),q.tested,q.graded,pct(q.meanPercent)])));
-      const students=details.students.map(s=>`<details class="exam-analysis-student"><summary>${esc(s.name)} · attempt ${esc(s.attempt)}</summary>${table(['Skill / topic','Result','Evidence'],['skills','topics'].flatMap(field=>s[field].map(x=>row([`${field==='skills'?'Skill':'Topic'}: ${x.name}`,x.status==='scored'?pct(x.percent):x.status==='pending'?'Awaiting score':x.status==='unknown'?'Coverage unknown':'Not tested',x.scored+' scored']))))}</details>`).join('')||'<p>No completed attempts in this group.</p>';
-      const narrative=details.narrative?`<p>Generated ${esc(new Date(details.narrative.generatedAt*1000).toLocaleString())} · ${esc(details.narrative.scope)}${details.narrative.stale?' · Results have changed; regenerate for the current group.':''}</p><div class="exam-analysis-narrative">${esc(details.narrative.text)}</div>`:'<p>No class report has been generated.</p>';
-      box.innerHTML=`<div class="exam-analysis-sections"><section><h3>Skill coverage &amp; class performance</h3>${topicTable('skills')}</section><section><h3>Topic coverage &amp; class performance</h3>${topicTable('topics')}</section><section><h3>Question performance</h3>${questions}</section><section><h3>Student skill profiles</h3><p>Not tested means this student did not receive a question covering that item. It does not reduce their result.</p>${students}</section><section><h3>AI class report</h3><p>Reports reflect the selected student group and scores at the time they were generated.</p>${narrative}</section></div>`;
+    function syncAnalysisControls(details) {
+      const managesReports = data?.owner && !presentationSeed;
+      $('[data-prepare-coverage]').disabled = generatingAnalysis || !managesReports || assignment.assignmentType !== 'exam';
+      $('[data-prepare-report]').disabled = generatingAnalysis || !managesReports || !details?.prepared || details.stale;
+      $('[data-analysis-thinking]').disabled = generatingAnalysis || !managesReports;
+      $('[data-prepare-coverage]').textContent = details?.prepared ? 'Refresh coverage' : 'Prepare coverage report';
+      $('[data-prepare-report]').textContent = details?.narrative ? 'Regenerate class report' : 'Generate class report';
     }
-    async function runAnalysis(kind){
-      const controls=[$('[data-analysis-thinking]'),$('[data-prepare-coverage]'),$('[data-prepare-report]')];if(controls.some(el=>el.disabled))return;
-      controls.forEach(el=>el.disabled=true);$('[data-thinking-result]').textContent='';message(kind==='coverage'?'Preparing question coverage; this may take several minutes…':'Generating class report…');
-      try{const thinking=$('[data-analysis-thinking]').checked;const result=await api(endpoint+'/'+(kind==='coverage'?'coverage':'analysis-report'),kind==='coverage'?{thinking}:{...reportOptions(),thinking},600000);if(!isCurrent())return;$('[data-thinking-result]').textContent=result.thinkingNote||'';analyticsKey='';filteredAnalytics=null;refreshAnalytics();message((kind==='coverage'?'Coverage saved.':'Class report saved.')+(result.thinkingNote?' '+result.thinkingNote:''));}
-      catch(e){if(isCurrent())$('[data-thinking-result]').textContent=e.thinkingNote||'';message(e.message+(e.thinkingNote?' '+e.thinkingNote:''),true);}finally{controls.forEach(el=>{if(el.isConnected)el.disabled=false;});}
+
+    function renderDetailed(analytics) {
+      const status = $('[data-analysis-status]');
+      const box = $('[data-analysis-content]');
+      const details = analytics?.details;
+      syncAnalysisControls(details);
+      box.setAttribute('aria-busy', String(!details));
+      status.classList.toggle('is-stale', !!details?.stale);
+      if (!details) {
+        status.textContent = 'Loading analysis…';
+        // A change in scope, including presentation mode, invalidates private content.
+        box.replaceChildren();
+        detailSignature = '';
+        return;
+      }
+      const signature = JSON.stringify([details, analytics.statistics.mean]);
+      if (signature === detailSignature) return;
+      detailSignature = signature;
+
+      status.textContent = details.stale
+        ? 'The exam changed. Refresh coverage before generating a class report.'
+        : details.prepared
+          ? ''
+          : 'Prepare coverage to see performance by skill or topic. Saved question results are available below.';
+
+      const pct = value => value == null ? '—' : Number(value).toFixed(1) + '%';
+      const table = (headers, rows, empty) => {
+        const headings = headers.map(label => `<th scope="col">${esc(label)}</th>`).join('');
+        const body = rows.map(cells => `<tr>${cells.map((value, i) => `<td data-label="${esc(headers[i])}">${esc(value)}</td>`).join('')}</tr>`).join('');
+        return rows.length
+          ? `<div class="exam-analysis-table-wrap"><table><thead><tr>${headings}</tr></thead><tbody>${body}</tbody></table></div>`
+          : `<p class="exam-analysis-empty">${esc(empty)}</p>`;
+      };
+      const coverage = table(
+        ['Skill or topic', 'Coverage', 'Class result', 'Students scored'],
+        details.breakdown.map(item => [item.name, `${pct(item.coveragePercent)} · ${item.questions} versions`, pct(item.meanPercent), item.students]),
+        'Coverage has not been prepared.'
+      );
+      const topicOptions = details.breakdown.map(item => `<option value="${esc(item.name)}">${esc(item.name)}</option>`).join('');
+      if (!details.breakdown.some(item => item.name === questionTopic)) questionTopic = '';
+      const studentProfiles = [...details.students].sort((a,b) => Number(completed(b)) - Number(completed(a)) || a.name.localeCompare(b.name));
+      const evidence = studentProfiles.filter(s => s.enrolled && !s.gradingExcluded && completed(s) && s.coverage.some(item => item.status === 'scored')).length;
+      const metrics = [
+        ['Coverage items', details.prepared ? details.breakdown.length : '—', 'Skills or topics identified'],
+        ['Question versions', details.questions.length, 'In the exam pool'],
+        ['Students with evidence', details.prepared ? evidence : '—', 'At least one scored coverage item'],
+        ['Final exam average', pct(analytics.statistics.mean), 'Fully graded recorded scores']
+      ];
+      const metricsHtml = metrics.map(([label,value,caption]) => `<div class="exam-analysis-metric"><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(caption)}</small></div>`).join('');
+      const narrative = details.narrative;
+      const reportHtml = narrative
+        ? `<p class="exam-analysis-report-meta">${esc(new Date(narrative.generatedAt*1000).toLocaleString())} · ${esc(narrative.scope)}</p>
+           ${narrative.stale ? '<p class="exam-analysis-report-warning">Results or the selected group changed since this report was generated.</p>' : ''}
+           <div class="exam-analysis-narrative" data-analysis-narrative></div>`
+        : `<p class="exam-analysis-empty">${presentationSeed ? 'Class reports are hidden in anonymous presentation.' : 'Generate a class report to see instructional priorities and suggestions here.'}</p>`;
+      box.innerHTML = `
+        <div class="exam-analysis-overview" aria-label="Analysis overview">${metricsHtml}</div>
+        <details class="exam-analysis-method"><summary>How coverage and results are calculated</summary><p>${esc(details.method)}</p></details>
+        <div class="exam-analysis-sections">
+          <section class="exam-analysis-panel"><header><h3>Coverage &amp; class performance</h3></header>${coverage}</section>
+          <section class="exam-analysis-panel"><header><h3>Question performance</h3>
+            <div class="exam-analysis-filters">
+              <label>Coverage<select data-question-topic ${topicOptions ? '' : 'disabled'}><option value="">All coverage items</option>${topicOptions}</select></label>
+              <label>Sort by<select data-question-order><option value="exam">Exam order</option><option value="low">Lowest average</option><option value="high">Highest average</option></select></label>
+            </div></header><div data-question-performance></div>
+          </section>
+          <section class="exam-analysis-panel"><header><h3>Student profiles</h3><p>Choose a student to review results for their selected attempt.</p></header><div data-analysis-students></div></section>
+          <section class="exam-analysis-panel"><header><h3>AI class report</h3></header>${reportHtml}</section>
+        </div>`;
+
+      const topic = $('[data-question-topic]'), order = $('[data-question-order]');
+      topic.value = questionTopic;
+      order.value = questionOrder;
+      const updateQuestions = () => {
+        questionTopic = topic.value;
+        questionOrder = order.value;
+        const rows = details.questions.filter(item => !questionTopic || item.coverage.includes(questionTopic));
+        if (questionOrder !== 'exam') {
+          const direction = questionOrder === 'low' ? 1 : -1;
+          rows.sort((a,b) => (a.meanPercent == null) - (b.meanPercent == null) || direction * (a.meanPercent - b.meanPercent));
+        }
+        $('[data-question-performance]').innerHTML = table(
+          ['Question / version', 'Coverage', 'Scored / tested', 'Average'],
+          rows.map(item => [`Q${item.number}${item.version > 1 ? '.'+item.version : ''} · ${item.question}`, item.coverage.join(', ') || '—', `${item.graded} / ${item.tested}`, pct(item.meanPercent)]),
+          'No questions match this coverage item.'
+        );
+      };
+      topic.onchange = order.onchange = updateQuestions;
+      updateQuestions();
+
+      const list = $('[data-analysis-students]');
+      const visibleKeys = new Set(studentProfiles.map(student => student.studentKey));
+      for (const key of openProfiles) if (!visibleKeys.has(key)) openProfiles.delete(key);
+      if (!studentProfiles.length) list.innerHTML = '<p class="exam-analysis-empty">No students in this group.</p>';
+      for (const student of studentProfiles) {
+        const profile = document.createElement('details');
+        profile.className = 'exam-analysis-student';
+        profile.open = openProfiles.has(student.studentKey);
+        const attempt = student.attempt ? `Attempt ${student.attempt}` : statusLabel.not_started;
+        const score = student.gradingPending ? 'Grading pending' : pct(student.percent);
+        profile.innerHTML = `<summary><span>${esc(student.name)}</span><small>${esc(attempt)} · ${esc(score)}</small></summary>`;
+        const renderProfile = () => {
+          if (!profile.open || profile.childElementCount > 1) return;
+          const rows = student.coverage.map(item => [
+            item.name,
+            item.status === 'scored' ? pct(item.percent) : {pending:'Awaiting score', unknown:'Coverage unknown', untested:'Not tested'}[item.status],
+            item.scored
+          ]);
+          if (student.gradingExcluded) profile.insertAdjacentHTML('beforeend', '<p class="exam-analysis-report-warning">This attempt is excluded from class grading.</p>');
+          if (!presentationSeed && completed(student)) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'exam-monitor-button exam-analysis-student-pdf';
+            button.textContent = 'Download student PDF';
+            button.onclick = () => downloadStudent(button, student.studentKey, student.attemptId);
+            profile.append(button);
+          }
+          profile.insertAdjacentHTML('beforeend', table(['Skill or topic', 'Result', 'Scored questions'], rows, 'Coverage is unavailable for this exam.'));
+        };
+        profile.ontoggle = () => {
+          if (profile.open) openProfiles.add(student.studentKey);
+          else openProfiles.delete(student.studentKey);
+          renderProfile();
+        };
+        list.append(profile);
+        renderProfile();
+      }
+      const target = box.querySelector('[data-analysis-narrative]');
+      if (target) renderMarkdownTo(target, narrative.text, 'python', {
+        sanitize: {FORBID_TAGS: ['img', 'form', 'input', 'button', 'style'], FORBID_ATTR: ['style']},
+        maxCodeBlocks: 5
+      });
+    }
+
+    async function runAnalysis(kind) {
+      if (generatingAnalysis) return;
+      const thinking = $('[data-analysis-thinking]').checked;
+      generatingAnalysis = true;
+      syncAnalysisControls(filteredAnalytics?.details);
+      $('[data-thinking-result]').textContent = '';
+      message(kind === 'coverage' ? 'Preparing question coverage. This may take several minutes.' : 'Generating class report…');
+      try {
+        const result = await api(endpoint + '/' + (kind === 'coverage' ? 'coverage' : 'analysis-report'),
+          kind === 'coverage' ? {thinking} : {...reportOptions(), thinking}, 600000);
+        $('[data-thinking-result]').textContent = result.thinkingNote || '';
+        analyticsKey = '';
+        refreshAnalytics();
+        message(kind === 'coverage' ? 'Coverage saved.' : 'Class report saved.');
+      } catch (error) {
+        if (isCurrent()) $('[data-thinking-result]').textContent = error.thinkingNote || '';
+        message(error.message, true);
+      } finally {
+        generatingAnalysis = false;
+        if (isCurrent()) syncAnalysisControls(filteredAnalytics?.details);
+      }
     }
     function gradingStudents(){return(data?filteredStudents():[]).filter(s=>s.enrolled&&s.attempts?.some(a=>['submitted','closed'].includes(a.status))).sort(nameSort);}
     function syncGradingNavigation(){
@@ -218,6 +369,7 @@
       if(!data||pendingGrades){message('Wait for scores to finish saving before presenting.');return;}
       if(selected?.unsaved.size){message('Save or correct unsaved scores before presenting.',true);return;}
       if(!presentationSeed)presentationNameSearch=$('[data-search]').value.trim().toLocaleLowerCase();
+      openProfiles.clear();
       presentationSeed=presentationSeed?'':[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('');
       root.classList.toggle('is-presenting',!!presentationSeed);
       root.querySelector('.exam-pause-log')?.remove();reviewMount?.();reviewMount=null;selected=null;$('[data-review-content]').replaceChildren();$('[data-view=review]').disabled=true;
@@ -243,8 +395,52 @@
       try{const response=await fetch(endpoint+'/export.'+format,{method:'POST',body:JSON.stringify(options),headers:{...JSON.parse(original),'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(60000)])});
         if(!response.ok){const result=await response.json();throw Error(result.error||'Export failed');}
         const blob=await response.blob();if(!isCurrent()||scope!==JSON.stringify(reportOptions()))return;
-        const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='exam-'+assignment.id.slice(0,12)+(seed?'-anonymous':'')+'.'+format;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);message((seed?'Anonymous ':'')+format.toUpperCase()+' report downloaded.');
+        saveDownload(blob,'exam-'+assignment.id.slice(0,12)+(seed?'-anonymous':'')+'.'+format);
+        message((seed?'Anonymous ':'')+format.toUpperCase()+' report downloaded.');
       }catch(e){if(isCurrent())message(e.message,true);}finally{if(button.isConnected)button.disabled=false;}
+    }
+    function saveDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+
+    async function downloadStudent(button, email, attemptId) {
+      if (exportingStudent || presentationSeed || !email || !attemptId) return;
+      if (pendingGrades || selected?.unsaved.size) {
+        message('Save your grading changes before downloading a report.', true);
+        return;
+      }
+      const originalView = view;
+      const reviewTicket = selectionTicket;
+      exportingStudent = true;
+      button.disabled = true;
+      message('Preparing student PDF…');
+      try {
+        const response = await fetch(endpoint + '/student-report.pdf', {
+          method: 'POST', cache: 'no-store',
+          headers: {...JSON.parse(original), 'Content-Type': 'application/json'},
+          signal: AbortSignal.any([abort.signal, AbortSignal.timeout(60000)]),
+          body: JSON.stringify({studentEmail: email, attemptId})
+        });
+        if (!response.ok) throw Error((await response.json()).error || 'Could not export the student PDF.');
+        const blob = await response.blob();
+        if (!isCurrent() || presentationSeed || originalView !== view || reviewTicket !== selectionTicket) return;
+        const attachment = response.headers.get('Content-Disposition') || '';
+        const filename = /filename="([a-zA-Z0-9.-]+)"/.exec(attachment)?.[1] || 'student-exam-report.pdf';
+        saveDownload(blob, filename);
+        message('Student PDF downloaded.');
+      } catch (error) {
+        if (isCurrent() && !presentationSeed) message(error.message, true);
+      } finally {
+        exportingStudent = false;
+        if (button.isConnected) button.disabled = false;
+      }
     }
     function schedule(){clearTimeout(timer);if(isCurrent()&&!document.hidden)timer=setTimeout(()=>load(),7000);}
     async function load() {
@@ -291,7 +487,7 @@
         if(ticket!==selectionTicket||!isCurrent())return;
         reviewMount?.();selected={email,attempt:result.attempt,unsaved:new Set()};
         const a=selected.attempt, complete=['submitted','closed'].includes(a.status), box=$('[data-review-content]'), responses=Object.fromEntries((a.responses||[]).map(r=>[r.questionId,r]));
-        box.innerHTML=`<header class="exam-monitor-review-heading"><div><span class="exam-monitor-eyebrow">STUDENT ATTEMPTS</span><h2>${esc(student.name)}</h2><p>${esc(student.email)}</p></div><label>Attempt<select data-attempt-select>${student.attempts.map((item,index)=>`<option value="${esc(item.id)}" ${item.id===a.id?'selected':''}>Attempt ${index+1} · ${statusLabel[item.status]}</option>`).join('')}</select></label></header><div class="exam-monitor-review-summary"><span class="exam-monitor-badge is-${a.status}">${statusLabel[a.status]}</span><span>${duration(a.durationSeconds)} active</span><span>${duration(a.elapsedSeconds)} elapsed</span><strong data-attempt-total>${a.score??'—'} points${a.percent!=null?' · '+window.LabExamChart.percent(a.percent):''}${a.gradingPending?' · Needs manual grading':''}</strong>${complete?'<button type="button" class="exam-monitor-button" data-release-attempt></button>':''}${complete&&assignment.assignmentType==='exam'?'<button type="button" class="exam-monitor-button" data-release-test-attempt></button>':''}</div>
+        box.innerHTML=`<header class="exam-monitor-review-heading"><div><span class="exam-monitor-eyebrow">STUDENT ATTEMPTS</span><h2>${esc(student.name)}</h2><p>${esc(student.email)}</p></div><label>Attempt<select data-attempt-select>${student.attempts.map((item,index)=>`<option value="${esc(item.id)}" ${item.id===a.id?'selected':''}>Attempt ${index+1} · ${statusLabel[item.status]}</option>`).join('')}</select></label></header><div class="exam-monitor-review-summary"><span class="exam-monitor-badge is-${a.status}">${statusLabel[a.status]}</span><span>${duration(a.durationSeconds)} active</span><span>${duration(a.elapsedSeconds)} elapsed</span><strong data-attempt-total>${a.score??'—'} points${a.percent!=null?' · '+window.LabExamChart.percent(a.percent):''}${a.gradingPending?' · Needs manual grading':''}</strong>${complete?'<button type="button" class="exam-monitor-button" data-review-pdf>Download student PDF</button><button type="button" class="exam-monitor-button" data-release-attempt></button>':''}${complete&&assignment.assignmentType==='exam'?'<button type="button" class="exam-monitor-button" data-release-test-attempt></button>':''}</div>
           <details class="exam-monitor-events"><summary>Activity and pause history (${a.events?.length||0})</summary><ol>${(a.events||[]).map(e=>`<li><time>${esc(new Date(e.at*1000).toLocaleString())}</time><span>${esc(e.reason)}</span></li>`).join('')||'<li>No pauses recorded.</li>'}</ol></details>${complete?'':'<p class="exam-monitor-notice">This is saved work from an ongoing attempt. End or submit the attempt before grading.</p>'}<div class="lab-report-document exam-monitor-responses">${window.LabReportContent.sections(a.quiz.questions,{answers:Object.fromEntries((a.responses||[]).map(r=>[r.questionId,r.answer])),readOnly:true,showSolutions:true,scores:complete?responses:null,previewId:'exam-review'})}</div>`;
         reviewMount=window.LabReportContent.mount(box,{assignmentId:assignment.id,classId:assignment.targetClassId,studentEmail:email});
         box.querySelector('[data-attempt-select]').onchange=event=>review(email,event.target.value);
@@ -329,6 +525,7 @@
       if(button.hasAttribute('data-open-insights'))return show('insights');
       if(button.hasAttribute('data-prepare-coverage'))return runAnalysis('coverage');
       if(button.hasAttribute('data-prepare-report'))return runAnalysis('report');
+      if(button.hasAttribute('data-review-pdf') && selected)return downloadStudent(button,selected.email,selected.attempt.id);
       if(button.hasAttribute('data-grade-prev'))return nextStudent(-1);
       if(button.hasAttribute('data-grade-next'))return nextStudent(1);
       if(button.hasAttribute('data-pause-log'))return pauseLog(button);
