@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const module = process.env.EAGLE_PLAYWRIGHT_MODULE || 'playwright';
 const {chromium, webkit} = await import(module.includes(':') ? pathToFileURL(module).href : module);
-const fixture = spawn(process.env.EAGLE_LAB_PYTHON || 'python', ['tests/lesson_plan_browser_fixture.py', '--lab', '--server-backups'], {cwd: new URL('..', import.meta.url), detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
+const fixture = spawn(process.env.EAGLE_LAB_PYTHON || 'python', ['tests/lesson_plan_browser_fixture.py', '--lab', '--server-backups', '--backup-link-log'], {cwd: new URL('..', import.meta.url), detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
 let browser, logs = '', base;
 fixture.stderr.on('data', chunk => {logs = (logs + chunk).slice(-6000);});
 const touch = process.env.EAGLE_LAB_TEST_ENGINE === 'webkit';
@@ -51,6 +51,17 @@ try {
   const listed = await (await context.request.get(base + '/api/admin/backups', {headers: {'X-Admin-Token': 'agenda-admin'}})).json();
   assert.equal(listed.backups.length, 1, JSON.stringify(listed)); assert.equal(listed.backups[0].kind, 'forced');
   assert.ok(listed.estimated_seconds > 0); assert.ok(listed.backups[0].bytes > 0);
+  assert.equal(listed.backups[0].links_count, 384); assert.equal(listed.backups[0].link_accounts, 128);
+  await admin.locator('#backupLinkSummary').click();
+  await admin.waitForFunction(() => document.querySelector('#backupLinkPage').textContent.includes('1–100 of 384'));
+  for (const offset of [101,201,301]) {
+    await admin.locator('#backupLinkNext').click();
+    await admin.waitForFunction(offset => document.querySelector('#backupLinkPage').textContent.startsWith(offset + '–'), offset);
+  }
+  assert.match(await admin.locator('#backupLinkRows').textContent(), /link_test_127/);
+  await admin.locator('#backupLinkSearch').fill('link_test_127');
+  await admin.waitForFunction(() => document.querySelector('#backupLinkPage').textContent.includes('1–3 of 3'));
+  assert.match(await admin.locator('#backupLinkRows').textContent(), /link_test_127/);
   assert.equal((await context.request.get(base + '/backups/' + listed.backups[0].name)).status(), 404);
   assert.equal((await context.request.delete(base + '/api/admin/backups', {headers: {'X-Admin-Token': 'agenda-admin'}, data: {name: listed.backups[0].name}})).status(), 409);
   await admin.setViewportSize({width: 390, height: 900}); assert.ok(await admin.locator('#backupsPane').evaluate(node => node.scrollWidth <= node.clientWidth + 1));
@@ -61,7 +72,7 @@ try {
   await admin.locator('#backupList tr').filter({hasText: listed.backups[0].name}).getByRole('button', {name: 'Delete', exact: true}).click();
   await admin.waitForFunction(() => document.querySelectorAll('#backupList tr').length === 1);
   assert.deepEqual(errors, []);
-  console.log('PASS: complete backup, OS pause, blocked mutations, standby, estimates, retained drafts, private archives and responsive admin.');
+  console.log('PASS: complete backup with 384 inert links across 128 account folders, full warning-log pagination/search, OS pause, standby, retained drafts and responsive admin.');
 } catch (error) {console.error(logs); throw error;}
 finally {
   await browser?.close();

@@ -4,6 +4,7 @@
   const el = id => document.getElementById(id);
   const token = () => window.EagleIDE?.getContext?.().ADMIN_TOKEN || '';
   let owner = '', epoch = 0, sequence = 0, data = null, dirty = false, pending = false, editRevision = null, refreshTimer = null;
+  let linkSequence = 0, linkOffset = 0, linkNext = null, linkBack = [], filterTimer = null;
   const format = seconds => seconds == null ? 'Not measured yet' : window.BackupStandby.duration(seconds);
   const bytes = value => value < 1048576 ? (value / 1024).toFixed(1) + ' KiB' : value < 1073741824 ? (value / 1048576).toFixed(1) + ' MiB' : (value / 1073741824).toFixed(2) + ' GiB';
   const visible = () => el('backupsPane').classList.contains('active') && el('adminSettingsModal').style.display !== 'none';
@@ -11,6 +12,9 @@
     if (owner === token()) return;
     owner = token(); epoch++; sequence++; data = null; dirty = false; pending = false; editRevision = null;
     clearTimeout(refreshTimer); refreshTimer = null;
+    clearTimeout(filterTimer); filterTimer = null; linkSequence++; linkOffset = 0; linkNext = null; linkBack = [];
+    el('backupLinkRows').textContent = ''; el('backupLinkPage').textContent = ''; el('backupLinkSearch').value = '';
+    el('backupLinkArchive').replaceChildren(); el('backupLinkDetails').hidden = true; el('backupLinkDetails').open = false;
     el('backupList').replaceChildren(); el('backupStatus').textContent = ''; el('backupTiming').textContent = '';
     el('backupNext').textContent = ''; el('backupSpace').textContent = '';
     el('backupEnabled').checked = false; el('backupInterval').value = '24'; el('backupKeep').value = '7'; controls();
@@ -35,6 +39,33 @@
     return result;
   }
   function node(tag, text) {const result = document.createElement(tag); result.textContent = text; return result;}
+  function firstLinkPage() {linkOffset = 0; linkNext = null; linkBack = []; linkSequence++;}
+  async function loadLinks() {
+    reset();
+    const name = el('backupLinkArchive').value, next = ++linkSequence;
+    if (!owner || !name || data?.active) return;
+    el('backupLinkPrevious').disabled = true; el('backupLinkNext').disabled = true;
+    el('backupLinkRows').textContent = 'Loading workspace-link records…';
+    try {
+      const result = await api({}, '/links?' + new URLSearchParams({name, offset:String(linkOffset), search:el('backupLinkSearch').value}));
+      if (next !== linkSequence || name !== el('backupLinkArchive').value) return;
+      linkNext = result.next_offset;
+      el('backupLinkPage').textContent = `${result.matched ? result.offset + 1 : 0}–${result.offset + result.links.length} of ${result.matched} matching records · ${result.total} total links across ${result.accounts} account folders`;
+      el('backupLinkRows').textContent = result.links.length ? result.links.map(row => JSON.stringify({path:row.source_path, workspace_path:row.path, target:row.target, kind:row.kind})).join('\n\n') : 'No matching workspace links.';
+      el('backupLinkPrevious').disabled = !linkBack.length;
+      el('backupLinkNext').disabled = linkNext == null;
+    } catch (error) {if (!error.stale && next === linkSequence) el('backupLinkRows').textContent = error.message;}
+  }
+  function renderLinkArchives() {
+    const select = el('backupLinkArchive'), previous = select.value;
+    const records = data.backups.filter(row => row.links_count > 0);
+    select.replaceChildren();
+    for (const record of records) {const option = node('option', `${record.name} · ${record.links_count} links / ${record.link_accounts} account folders`); option.value = record.name; select.append(option);}
+    select.value = records.some(row => row.name === previous) ? previous : records[0]?.name || '';
+    el('backupLinkDetails').hidden = !records.length;
+    if (previous !== select.value) firstLinkPage();
+    if (el('backupLinkDetails').open && records.length) loadLinks();
+  }
   function render() {
     if (!dirty) {
       editRevision = data.settings.revision;
@@ -45,9 +76,10 @@
     el('backupTiming').textContent = `Estimated site pause: ${format(data.estimated_seconds)} · Last backup: ${format(data.last_seconds)}`;
     el('backupNext').textContent = data.settings.enabled ? 'Next automatic backup: ' + new Date(data.settings.next_at * 1000).toLocaleString() : 'Automatic backups are off.';
     el('backupSpace').textContent = `Free server space: ${bytes(data.free_bytes)} · Stored archives: ${data.backups.length}`;
+    const latest = data.backups[0], warning = latest?.links_count > 0;
     el('backupStatus').textContent = data.active ? (data.phase === 'preparing' ? 'Checking backup inputs. The site remains available until checks pass…' : 'Backup in progress. Please Standby...') :
-      data.last_error || (data.last_finished_at ? 'Backup completed successfully.' : data.ready ? '' : 'Backup controls become available when the server starts with its public listener.');
-    el('backupStatus').dataset.state = data.active ? 'running' : data.last_error ? 'error' : 'success';
+      data.last_error || (warning ? `Backup completed; ${latest.links_count} workspace links preserved as metadata across ${latest.link_accounts} account folders. See the workspace-link warning log below.` : data.last_finished_at ? 'Backup completed successfully.' : data.ready ? '' : 'Backup controls become available when the server starts with its public listener.');
+    el('backupStatus').dataset.state = data.active ? 'running' : data.last_error ? 'error' : warning ? 'warning' : 'success';
     clearTimeout(refreshTimer); refreshTimer = null;
     if (data.active) refreshTimer = setTimeout(() => {if (owner === token() && visible()) return load();}, 1500);
     el('backupList').replaceChildren();
@@ -61,6 +93,7 @@
       el('backupList').append(row);
     }
     if (!data.backups.length) {const row = document.createElement('tr'), cell = node('td', 'No completed server backups yet.'); cell.colSpan = 5; row.append(cell); el('backupList').append(row);}
+    renderLinkArchives();
     controls();
   }
   async function load() {
@@ -96,6 +129,14 @@
   el('backupSave').addEventListener('click', save);
   el('backupNow').addEventListener('click', () => mutate({method: 'POST', body: '{}'}, '/run'));
   el('backupRefresh').addEventListener('click', load);
+  el('backupLinkDetails').addEventListener('toggle', () => {if (el('backupLinkDetails').open) return loadLinks();});
+  el('backupLinkArchive').addEventListener('change', () => {firstLinkPage(); return loadLinks();});
+  el('backupLinkSearch').addEventListener('input', () => {
+    clearTimeout(filterTimer); const version = epoch;
+    filterTimer = setTimeout(() => {if (version === epoch) {firstLinkPage(); return loadLinks();}}, 250);
+  });
+  el('backupLinkPrevious').addEventListener('click', () => {if (linkBack.length) {linkOffset = linkBack.pop(); return loadLinks();}});
+  el('backupLinkNext').addEventListener('click', () => {if (linkNext != null) {linkBack.push(linkOffset); linkOffset = linkNext; return loadLinks();}});
   window.addEventListener('eagle:backup-complete', () => {reset(); if (owner && visible()) load();});
   window.AdminBackups = Object.freeze({open: load, onAuthChanged: reset});
 })();

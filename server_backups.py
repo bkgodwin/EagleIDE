@@ -18,7 +18,7 @@ from flask import jsonify, request, send_file
 
 from backup_archive import (DIRECTORIES, FILES, ENV_NAMES, PATH_ENV, MANAGED_NAME, RESTORED_NAME,
                             atomic_json, digest, private_path, read_json, validate_archive, remove_tree,
-                            preflight_sources, error_details)
+                            preflight_sources, error_details, decode_link_report, archive_link_report, MAX_LINK_REPORT)
 from backup_runtime import process_table, resume
 
 
@@ -139,6 +139,7 @@ class BackupManager:
                 if path.is_file():
                     info = path.stat()
                     records.append({**{k: record[k] for k in ("name", "created", "kind", "bytes", "seconds")},
+                                    "links_count": record.get("links_count", 0), "link_accounts": record.get("link_accounts", 0),
                                     "bytes": info.st_size, "unchanged": info.st_size == record["bytes"] and info.st_mtime_ns == record.get("mtime_ns", info.st_mtime_ns)})
             records.sort(key=lambda r: (r["created"], r["name"]), reverse=True)
             return {"ok": True, "settings": self.settings, "backups": records,
@@ -165,8 +166,53 @@ class BackupManager:
             if not valid or valid[0]["name"] == name:
                 raise RuntimeError("The most recent valid backup cannot be deleted")
             private_path(self.folder / name).unlink(missing_ok=True)
+            private_path((self.folder / name).with_suffix(".links.json")).unlink(missing_ok=True)
             self.catalog["backups"] = [row for row in records if row["name"] != name]
             atomic_json(self.catalog_path, self.catalog)
+
+    def link_page(self, name, offset=0, search=""):
+        if (not isinstance(name, str) or not (MANAGED_NAME.fullmatch(name) or RESTORED_NAME.fullmatch(name))
+                or type(offset) is not int or offset < 0 or not isinstance(search, str) or len(search) > 256):
+            raise ValueError("Supply a stored backup name, nonnegative offset and search of at most 256 characters")
+        # Serialize bounded report reads with deletion/rotation. The normal
+        # inventory contains counts only, never hundreds of account paths.
+        with self.lock:
+            record = next((row for row in self.catalog["backups"] if row["name"] == name), None)
+            if record is None:
+                raise ValueError("Backup was not found")
+            archive = private_path(self.folder / name)
+            report_path = private_path(archive.with_suffix(".links.json"))
+            if not archive.is_file():
+                raise ValueError("Backup was not found")
+            report = None
+            if report_path.exists() and report_path.stat().st_size <= MAX_LINK_REPORT:
+                try:
+                    if digest(report_path) == record.get("link_report_sha256"):
+                        report = decode_link_report(report_path.read_bytes())
+                except (ValueError, OSError):
+                    pass
+            if report is None or report.get("archive_sha256") != record["sha256"]:
+                if digest(archive) != record["sha256"]:
+                    raise RuntimeError("Stored backup changed; its link report cannot be trusted")
+                report = archive_link_report(archive)
+                if report["archive_sha256"] != record["sha256"]:
+                    raise RuntimeError("Stored backup changed while rebuilding its link report")
+                atomic_json(report_path, report)
+                record["link_report_sha256"] = digest(report_path)
+                atomic_json(self.catalog_path, self.catalog)
+            records = report["links"]
+            query = search.casefold()
+            matches = [row for row in records if not query or any(query in row[key].casefold() for key in ("path", "source_path", "target"))]
+            rows, used = [], 0
+            for row in matches[offset:offset + 100]:
+                size = len(json.dumps(row).encode("utf-8"))
+                if rows and used + size > 252 * 1024:
+                    break
+                rows.append(row); used += size
+            next_offset = offset + len(rows)
+            return {"ok": True, "name": name, "links": rows, "total": len(records), "matched": len(matches),
+                    "accounts": len({row["path"].split("/")[1] for row in records}), "offset": offset,
+                    "next_offset": next_offset if next_offset < len(matches) else None}
 
     def _log(self, message, level="INFO"):
         message = " ".join(str(message).splitlines())
@@ -301,10 +347,14 @@ class BackupManager:
                     # Publish the verified record before considering old archives.
                     atomic_json(self.catalog_path, self.catalog)
                     self._log("Backup completed: " + record["name"] + f" ({record['bytes']} bytes, {seconds} seconds).")
+                    if record.get("links_count"):
+                        self._log(f"Preserved {record['links_count']} workspace links as metadata across {record['link_accounts']} account folders. "
+                                  "Targets were not followed. Complete private warning log: " + (self.folder / record["name"]).with_suffix(".links.json").name, "WARNING")
                     if trigger == "automatic":
                         automatic = sorted((r for r in self.catalog["backups"] if r["kind"] == "automatic"), key=lambda r: r["created"], reverse=True)
                         for old in automatic[self.settings["keep"]:]:
                             private_path(self.folder / old["name"]).unlink(missing_ok=True)
+                            private_path((self.folder / old["name"]).with_suffix(".links.json")).unlink(missing_ok=True)
                             self.catalog["backups"].remove(old)
                 else:
                     self.catalog.update(last_error="Backup failed during snapshot: " + result.get("error", "Backup worker failed"),
@@ -370,6 +420,8 @@ class BackupManager:
                 manifest = validate_archive(path)
                 self.catalog["backups"].append({"name": path.name, "created": manifest["created"], "bytes": path.stat().st_size,
                     "sha256": digest(path), "kind": "restored" if RESTORED_NAME.fullmatch(path.name) else manifest["trigger"],
+                    "links_count": manifest.get("workspace_link_report", {}).get("count", 0),
+                    "link_accounts": manifest.get("workspace_link_report", {}).get("accounts", 0),
                     "seconds": None, "mtime_ns": path.stat().st_mtime_ns})
             except Exception:
                 self.catalog["last_error"] = "An unrecognized or damaged stored archive was preserved for private inspection."
@@ -462,5 +514,23 @@ def register(app, eagle):
             return jsonify(ok=False, error=str(exc)), 409
         except OSError:
             return jsonify(ok=False, error="Backup could not start"), 503
+
+    @app.get("/api/admin/backups/links")
+    def backup_links():
+        if not eagle._require_admin(request):
+            return jsonify(ok=False, error="Administrator sign-in required"), 401
+        try:
+            offset = request.args.get("offset", "0")
+            if not offset.isdecimal() or len(offset) > 9:
+                raise ValueError("Supply a nonnegative report offset")
+            response = jsonify(**manager.link_page(request.args.get("name"), int(offset), request.args.get("search", "")))
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
+        except ValueError as exc:
+            return jsonify(ok=False, error=str(exc)), 400
+        except RuntimeError as exc:
+            return jsonify(ok=False, error=str(exc)), 409
+        except OSError:
+            return jsonify(ok=False, error="Private workspace link report is unavailable"), 503
 
     return manager

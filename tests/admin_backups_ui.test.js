@@ -12,7 +12,7 @@ function setup() {
   let token = 'first-admin'; const nodes = {}, requests = [], timers = new Map(); let timerId = 0;
   const get = id => nodes[id] ||= element();
   const context = {window: {EagleIDE: {getContext: () => ({ADMIN_TOKEN: token})}, BackupStandby: {duration: value => value + ' sec'},
-      confirm: () => true, addEventListener() {}}, document: {getElementById: get, createElement: element}, Date, AbortController,
+      confirm: () => true, addEventListener() {}}, document: {getElementById: get, createElement: element}, Date, AbortController, URLSearchParams,
     setTimeout(fn) {timers.set(++timerId, fn); return timerId;}, clearTimeout(id) {timers.delete(id);},
     fetch(url, options) {return new Promise(resolve => requests.push({url, options, resolve}));}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../static/js/admin-backups.js'), 'utf8'), context);
@@ -57,4 +57,30 @@ test('preflight failures poll to a persistent exact path without a standby trans
   assert.match(state.get('backupStatus').textContent, /symbolic link/);
   await open(state, {...payload(), last_finished_at:124});
   assert.equal(state.get('backupStatus').textContent, 'Backup completed successfully.');
+});
+
+test('workspace warning log pages beyond 100 accounts and never renders paths as HTML', async () => {
+  const state = setup(), data = payload();
+  data.backups = [{name:'forced_20261216T120000Z_123456abcdef.zip',created:1,kind:'forced',bytes:123,seconds:1,links_count:384,link_accounts:128}];
+  data.last_finished_at = 1;
+  await open(state,data);
+  assert.match(state.get('backupStatus').textContent,/384.*128/);
+  assert.equal(state.get('backupStatus').dataset.state,'warning');
+  state.get('backupLinkDetails').open = true;
+  const first = state.get('backupLinkDetails').events.toggle();
+  const record = {path:'user_files/account_000/Examples/escape',source_path:'/srv/eagle/user_files/account_000/Examples/<script>',target:'../../../../',kind:'symlink'};
+  respond(state.requests.at(-1),{ok:true,links:Array.from({length:100},()=>record),total:384,accounts:128,matched:384,offset:0,next_offset:100}); await first;
+  assert.match(state.get('backupLinkPage').textContent,/1–100.*384.*128/);
+  assert.match(state.get('backupLinkRows').textContent,/<script>/);
+  assert.equal(state.get('backupLinkNext').disabled,false);
+  const next = state.get('backupLinkNext').events.click();
+  assert.match(state.requests.at(-1).url,/offset=100/);
+  respond(state.requests.at(-1),{ok:true,links:[{...record,path:'user_files/account_127/last'}],total:384,accounts:128,matched:384,offset:100,next_offset:null}); await next;
+  assert.equal(state.get('backupLinkPrevious').disabled,false);
+  const stale = state.get('backupLinkPrevious').events.click();
+  const request = state.requests.at(-1);
+  state.changeToken('second-admin');
+  respond(request,{ok:true,links:[record],total:384,accounts:128,matched:384,offset:0,next_offset:100}); await stale;
+  assert.equal(state.get('backupLinkRows').textContent,'');
+  assert.equal(state.get('backupLinkDetails').hidden,true);
 });

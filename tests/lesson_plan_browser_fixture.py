@@ -20,6 +20,7 @@ def main():
     parser.add_argument('--public-access', action='store_true')
     parser.add_argument('--multi-class', action='store_true', help='Enroll the synthetic student in both teacher classes')
     parser.add_argument('--server-backups', action='store_true', help='Start the private-data backup worker and public standby listener')
+    parser.add_argument('--backup-link-log', action='store_true', help='Seed 384 inert-link backup cases across 128 synthetic account folders')
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(repo))
@@ -213,6 +214,22 @@ def main():
                 metadata[target.relative_to(student_root).as_posix()]['deleted_at'] = time.time() - age * 86400
                 eagle._save_trash_metadata(student_root, metadata)
         from werkzeug.serving import make_server
+        if args.backup_link_log:
+            if not args.server_backups:
+                raise ValueError('--backup-link-log requires --server-backups')
+            outside = root / 'unrelated-link-target'; outside.mkdir()
+            (outside / 'must-not-copy.txt').write_text('Unrelated link target content')
+            for number in range(128):
+                examples = eagle.USER_FILES_DIR / f'link_test_{number:03}' / 'Examples'
+                examples.mkdir(parents=True)
+                (examples / 'kept.py').write_text(f'print("preserved {number}")')
+                for name, target in [('escape','../../../../'),('outside',str(outside)),('cycle','..')]:
+                    link = examples / name
+                    try: link.symlink_to(target, target_is_directory=True)
+                    except OSError:
+                        if os.name != 'nt': raise
+                        import _winapi
+                        _winapi.CreateJunction(str(outside), str(link))
         public_port = None
         if args.server_backups:
             import socket

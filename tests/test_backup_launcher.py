@@ -113,6 +113,10 @@ class BackupLauncherTests(unittest.TestCase):
                 self.assertNotIn('EAGLE-TEST-PROMPT> ', output)
                 self.assertIn(str(blocked), (root / 'server.log').read_text())
                 blocked.unlink()
+                workspace = root / 'user_files' / 'link-account' / 'Examples'
+                workspace.mkdir(parents=True)
+                (workspace / 'escape').symlink_to('../../../../', target_is_directory=True)
+                (workspace / 'missing').symlink_to('never-created.py')
                 # Keep the real frozen interval observable even on fast CI disks.
                 (root / 'user_files' / 'snapshot-probe.bin').write_bytes(os.urandom(8 * 1024 * 1024))
                 for number in range(2):
@@ -124,6 +128,8 @@ class BackupLauncherTests(unittest.TestCase):
                     saved = until(completed)
                     self.assertFalse(saved['last_error'], saved)
                     self.assertEqual(len(saved['backups']), number + 1)
+                    self.assertEqual(saved['backups'][0]['links_count'], 2)
+                    self.assertEqual(saved['backups'][0]['link_accounts'], 1)
                     for record in saved['backups']:
                         validate_archive(root / 'backups' / record['name'])
                     self.assertEqual(os.tcgetpgrp(terminal), app_pid)

@@ -3,7 +3,7 @@
   'use strict';
 
   const definitions = {
-    serverBackups: ['/static/js/admin-backups.js?v=20261216-1'],
+    serverBackups: ['/static/js/admin-backups.js?v=20261216-2'],
     adminCleanup: ['/static/js/admin-cleanup.js?v=20261109-history'],
     externalToolsAdmin: ['/static/js/external-tools-admin.js?v=20261020-storage-1'],
     labDiagrams: ['/static/css/features/lab-diagrams.css?v=20261206-electrical-refinement', '/static/js/diagram-components.js?v=20261206-electrical-refinement', '/static/js/diagram-program.js?v=20261206-electrical-refinement', '/static/js/diagram-routing.js?v=20261206-electrical-refinement', '/static/js/diagram-rack.js?v=20261206-electrical-refinement', '/static/js/diagram-cables.js?v=20261206-electrical-refinement', '/static/js/diagram-wire-view.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical-art.js?v=20261206-electrical-refinement', '/static/js/diagram-electrical-routing.js?v=20261206-electrical-refinement', '/static/js/diagram-model.js?v=20261206-electrical-refinement', '/static/js/diagram-code-workspace.js?v=20261208-class-results', '/static/js/diagram-program-ui.js?v=20261206-electrical-refinement', '/static/js/diagram-editor.js?v=20261208-class-results'],
