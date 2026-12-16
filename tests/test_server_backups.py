@@ -2,6 +2,8 @@
 import copy
 from contextlib import closing
 import hashlib
+import io
+from contextlib import redirect_stdout
 import json
 import os
 from pathlib import Path
@@ -264,8 +266,55 @@ class ServerBackupTests(unittest.TestCase):
         manager.active = True
         manager._finish(job, time.time() - 5, "automatic")
         self.assertEqual(manager.catalog["backups"], previous)
-        self.assertEqual(manager.catalog["last_error"], "Synthetic failure")
+        self.assertIn("Synthetic failure", manager.catalog["last_error"])
         self.assertGreaterEqual(manager.snapshot()["last_seconds"], 5)
+
+    def test_link_preflight_reports_exact_path_without_standby_or_worker(self):
+        eagle = self.fake_eagle()
+        logs = []
+        eagle._append_server_log = lambda message, level: logs.append((message, level))
+        eagle.app.add_url_rule('/ping', 'ping', lambda: 'available')
+        manager = register(eagle.app, eagle); self.addCleanup(manager.close)
+        manager.active, manager.phase = True, 'preparing'
+        blocked = self.work / 'linked-data.py'
+        blocked.write_text('synthetic')
+        original = Path.is_symlink
+        def linked(path):
+            self.assertEqual(eagle.app.test_client().get('/ping').status_code, 200)
+            return path == blocked or original(path)
+        output = io.StringIO()
+        with patch.object(manager, 'inventory', return_value=self.sources), patch.object(Path, 'is_symlink', linked), \
+                patch('server_backups.pause_exams') as pause, patch('server_backups.subprocess.Popen') as launch, redirect_stdout(output):
+            manager._prepare('forced', 0)
+        pause.assert_not_called(); launch.assert_not_called()
+        self.assertFalse(manager.active)
+        self.assertEqual(manager.catalog['last_error_path'], str(blocked))
+        self.assertIn(str(blocked).replace('\\', '\\\\'), manager.catalog['last_error'])
+        self.assertIn('symbolic links', output.getvalue())
+        self.assertEqual(logs[-1][1], 'ERROR')
+        self.assertFalse(archive.read_json(manager.status_path)['active'])
+        self.assertFalse(list(self.folder.glob('*.zip')))
+        client = eagle.app.test_client()
+        self.assertNotIn('last_error_path', client.get('/api/backup/status').json)
+        self.assertEqual(client.get('/api/admin/backups', headers={'X-Admin-Token':'fixture-admin'}).json['last_error_path'], str(blocked))
+
+    def test_preflight_disk_and_unreadable_tree_fail_before_suspension(self):
+        manager = BackupManager(self.fake_eagle()); self.addCleanup(manager.close)
+        for failure in (PermissionError(13, 'denied', str(self.work)), ValueError('Insufficient disk space')):
+            manager.active, manager.phase = True, 'preparing'
+            with patch.object(manager, 'inventory', return_value=self.sources), \
+                    patch('server_backups.preflight_sources', side_effect=failure), patch('server_backups.pause_exams') as pause:
+                manager._prepare('automatic', 0)
+            pause.assert_not_called()
+            self.assertFalse(manager.active)
+            self.assertIn('preparing', manager.catalog['last_error'])
+            self.assertGreater(manager.settings['next_at'], time.time())
+
+    def test_walk_never_silently_omits_unreadable_directories(self):
+        def denied(path, **options):
+            options['onerror'](PermissionError(13, 'denied', str(path)))
+        with patch('backup_archive.os.walk', side_effect=denied):
+            with self.assertRaises(PermissionError): list(archive.walk(self.work))
 
     def test_application_boot_restores_before_configuration_and_admin_setup(self):
         from wiki_store import WikiStore

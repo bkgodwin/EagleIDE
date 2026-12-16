@@ -17,7 +17,8 @@ import uuid
 from flask import jsonify, request, send_file
 
 from backup_archive import (DIRECTORIES, FILES, ENV_NAMES, PATH_ENV, MANAGED_NAME, RESTORED_NAME,
-                            atomic_json, digest, private_path, read_json, validate_archive, remove_tree)
+                            atomic_json, digest, private_path, read_json, validate_archive, remove_tree,
+                            preflight_sources, error_details)
 from backup_runtime import process_table, resume
 
 
@@ -80,6 +81,7 @@ class BackupManager:
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.active = False
+        self.phase = None
         self.front_pids = []
         self.front_process = None
         self.worker = None
@@ -140,9 +142,11 @@ class BackupManager:
                                     "bytes": info.st_size, "unchanged": info.st_size == record["bytes"] and info.st_mtime_ns == record.get("mtime_ns", info.st_mtime_ns)})
             records.sort(key=lambda r: (r["created"], r["name"]), reverse=True)
             return {"ok": True, "settings": self.settings, "backups": records,
-                    "active": self.active, "estimated_seconds": self.estimate(),
+                    "active": self.active, "phase": self.phase, "estimated_seconds": self.estimate(),
                     "last_seconds": self.catalog.get("last_seconds", self.catalog["durations"][-1] if self.catalog["durations"] else None),
-                    "last_error": self.catalog.get("last_error", ""), "ready": bool(self.front_pids),
+                    "last_error": self.catalog.get("last_error", ""),
+                    "last_error_path": self.catalog.get("last_error_path"),
+                    "last_finished_at": self.catalog.get("last_finished_at"), "ready": bool(self.front_pids),
                     "free_bytes": shutil.disk_usage(self.folder).free,
                     "protected": next((r["name"] for r in records if r["unchanged"]), None)}
 
@@ -164,6 +168,33 @@ class BackupManager:
             self.catalog["backups"] = [row for row in records if row["name"] != name]
             atomic_json(self.catalog_path, self.catalog)
 
+    def _log(self, message, level="INFO"):
+        message = " ".join(str(message).splitlines())
+        try:
+            print("[EagleIDE backup] " + message, flush=True)
+        except OSError:
+            pass  # A closed console must not fail a backup.
+        logger = getattr(self.eagle, "_append_server_log", None)
+        if logger:
+            logger(message, level)
+
+    def _failure(self, exc, phase):
+        detail, path = error_details(exc)
+        message = "Backup failed during " + phase + ": " + detail
+        self.catalog.update(last_error=message, last_error_path=path, last_finished_at=time.time())
+        self._log(message, "ERROR")
+        atomic_json(self.catalog_path, self.catalog)
+
+    def _leave_standby(self):
+        try:
+            atomic_json(self.status_path, {"active": False})
+        except OSError:
+            # Removing an obsolete status file requires no additional free space.
+            self.status_path.unlink(missing_ok=True)
+        finally:
+            self.phase = None
+            self.active = False
+
     def request_backup(self, trigger="forced", *, notice_seconds=3):
         with self.lock:
             if self.active:
@@ -173,7 +204,28 @@ class BackupManager:
             table = process_table()
             if any(pid not in table for pid in self.front_pids):
                 raise RuntimeError("The standby listener is unavailable")
+            self.active = True
+            self.phase = "preparing"
+            try:
+                threading.Thread(target=self._prepare, args=(trigger, notice_seconds),
+                                 name="server-backup-monitor", daemon=True).start()
+            except BaseException:
+                self.active = False
+                self.phase = None
+                raise
+
+    def _prepare(self, trigger, notice_seconds):
+        started = time.time()
+        job_path = None
+        try:
+            self._log("Checking " + trigger + " backup inputs before standby.")
             sources = self.inventory()
+            preflight_sources(sources, self.folder)
+            if self.stop.is_set():
+                raise RuntimeError("Backup canceled because the server is stopping")
+            table = process_table()
+            if any(pid not in table for pid in self.front_pids):
+                raise RuntimeError("The standby listener is unavailable")
             identity, started = uuid.uuid4().hex, time.time()
             name = f"{trigger}_{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}_{identity[:12]}.zip"
             job_path = self.folder / (".job-" + identity + ".json")
@@ -192,19 +244,38 @@ class BackupManager:
             except (OSError, subprocess.CalledProcessError):
                 pass
             atomic_json(job_path, job)
+            self.phase = "copying"
+            atomic_json(self.status_path, {"active": True, "started": started, "estimated_seconds": self.estimate()})
+            pause_exams(self.eagle, identity, started)
+            self.eagle._stop_all_runners()
+            flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
+            self._log("Standby started; creating " + name + ".")
+            self.worker = subprocess.Popen([sys.executable, str(Path(__file__).parent / "backup_runtime.py"), "--worker", str(job_path)], **flags)
+            self._finish(job_path, started, trigger)
+        except Exception as exc:
+            phase = self.phase or "preparing"
             try:
-                self.active = True
-                atomic_json(self.status_path, {"active": True, "started": started, "estimated_seconds": self.estimate()})
-                pause_exams(self.eagle, identity, started)
-                self.eagle._stop_all_runners()
-                flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
-                self.worker = subprocess.Popen([sys.executable, str(Path(__file__).parent / "backup_runtime.py"), "--worker", str(job_path)], **flags)
-                threading.Thread(target=self._finish, args=(job_path, started, trigger), name="server-backup-monitor", daemon=True).start()
-            except BaseException:
                 resume_exams(self.eagle)
-                self.active = False
-                atomic_json(self.status_path, {"active": False})
-                raise
+            except Exception as recovery:
+                self._log("Exam-time recovery needs attention: " + error_details(recovery)[0], "ERROR")
+            finally:
+                with self.lock:
+                    try:
+                        self.catalog["last_seconds"] = round(time.time() - started, 3)
+                        self._failure(exc, phase)
+                    except OSError:
+                        self._log("The backup failure could not be saved to the private catalog.", "ERROR")
+                    finally:
+                        try:
+                            if trigger == "automatic":
+                                self.settings["next_at"] = time.time() + 3600
+                                atomic_json(self.settings_path, self.settings)
+                        finally:
+                            try:
+                                if job_path:
+                                    job_path.unlink(missing_ok=True)
+                            finally:
+                                self._leave_standby()
 
     def _finish(self, job_path, started, trigger):
         worker = self.worker
@@ -225,24 +296,28 @@ class BackupManager:
                     self.catalog["backups"].append(record)
                     self.catalog["durations"] = (self.catalog["durations"] + [seconds])[-20:]
                     self.catalog["last_error"] = ""
+                    self.catalog["last_error_path"] = None
+                    self.catalog["last_finished_at"] = time.time()
                     # Publish the verified record before considering old archives.
                     atomic_json(self.catalog_path, self.catalog)
+                    self._log("Backup completed: " + record["name"] + f" ({record['bytes']} bytes, {seconds} seconds).")
                     if trigger == "automatic":
                         automatic = sorted((r for r in self.catalog["backups"] if r["kind"] == "automatic"), key=lambda r: r["created"], reverse=True)
                         for old in automatic[self.settings["keep"]:]:
                             private_path(self.folder / old["name"]).unlink(missing_ok=True)
                             self.catalog["backups"].remove(old)
                 else:
-                    self.catalog["last_error"] = result.get("error", "Backup failed")
+                    self.catalog.update(last_error="Backup failed during snapshot: " + result.get("error", "Backup worker failed"),
+                                        last_error_path=result.get("error_path"), last_finished_at=time.time())
+                    self._log(self.catalog["last_error"], "ERROR")
                 if trigger == "automatic":
                     self.settings["next_at"] = time.time() + self.settings["interval_hours"] * 3600
                     atomic_json(self.settings_path, self.settings)
                 atomic_json(self.catalog_path, self.catalog)
-        except Exception:
+        except Exception as exc:
             with self.lock:
-                self.catalog["last_error"] = "Backup finalization needs attention; existing backups were retained. Check the server disk and permissions."
                 try:
-                    atomic_json(self.catalog_path, self.catalog)
+                    self._failure(exc, "finalization")
                 except OSError:
                     pass
         finally:
@@ -253,13 +328,7 @@ class BackupManager:
                         atomic_json(self.settings_path, self.settings)
                     except OSError:
                         pass
-                self.active = False
-                try:
-                    atomic_json(self.status_path, {"active": False})
-                except OSError:
-                    # Deleting an obsolete status file needs no additional free
-                    # disk space and lets the public listener leave standby.
-                    self.status_path.unlink(missing_ok=True)
+                self._leave_standby()
             # The job contains private settings and keys. Never retain it as a log.
             for path in (job_path, pause_path, job_path.with_suffix(".result.json")):
                 path.unlink(missing_ok=True)
@@ -327,8 +396,8 @@ class BackupManager:
                 return False
             try:
                 self.request_backup("automatic")
-            except Exception:
-                self.catalog["last_error"] = "Scheduled backup could not start. Check the data paths, permissions, and free space."
+            except Exception as exc:
+                self._failure(exc, "scheduled admission")
                 self.settings["next_at"] = now + 3600
                 atomic_json(self.catalog_path, self.catalog); atomic_json(self.settings_path, self.settings)
             return True
@@ -343,7 +412,7 @@ def register(app, eagle):
     manager = BackupManager(eagle)
 
     def block_during_backup():
-        if manager.active and request.path not in {"/api/backup/status", "/_eagle/backup/standby.js", "/_eagle/backup/standby.css"}:
+        if manager.active and manager.phase != "preparing" and request.path not in {"/api/backup/status", "/_eagle/backup/standby.js", "/_eagle/backup/standby.css"}:
             response = jsonify(ok=False, backup_in_progress=True, error="Backup in progress. Please Standby...")
             response.status_code = 503; response.headers["X-Eagle-Backup"] = "1"; response.headers["Retry-After"] = "3"
             return response

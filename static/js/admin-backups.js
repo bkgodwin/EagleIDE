@@ -3,13 +3,14 @@
   'use strict';
   const el = id => document.getElementById(id);
   const token = () => window.EagleIDE?.getContext?.().ADMIN_TOKEN || '';
-  let owner = '', epoch = 0, sequence = 0, data = null, dirty = false, pending = false, editRevision = null;
+  let owner = '', epoch = 0, sequence = 0, data = null, dirty = false, pending = false, editRevision = null, refreshTimer = null;
   const format = seconds => seconds == null ? 'Not measured yet' : window.BackupStandby.duration(seconds);
   const bytes = value => value < 1048576 ? (value / 1024).toFixed(1) + ' KiB' : value < 1073741824 ? (value / 1048576).toFixed(1) + ' MiB' : (value / 1073741824).toFixed(2) + ' GiB';
   const visible = () => el('backupsPane').classList.contains('active') && el('adminSettingsModal').style.display !== 'none';
   function reset() {
     if (owner === token()) return;
     owner = token(); epoch++; sequence++; data = null; dirty = false; pending = false; editRevision = null;
+    clearTimeout(refreshTimer); refreshTimer = null;
     el('backupList').replaceChildren(); el('backupStatus').textContent = ''; el('backupTiming').textContent = '';
     el('backupNext').textContent = ''; el('backupSpace').textContent = '';
     el('backupEnabled').checked = false; el('backupInterval').value = '24'; el('backupKeep').value = '7'; controls();
@@ -23,8 +24,12 @@
   async function api(options = {}, suffix = '') {
     const who = owner, version = epoch;
     if (!who) throw Error('Administrator sign-in required.');
-    const response = await fetch('/api/admin/backups' + suffix, {...options, headers: {'Content-Type': 'application/json', 'X-Admin-Token': who}});
-    const result = await response.json();
+    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 12000);
+    let response, result;
+    try {
+      response = await fetch('/api/admin/backups' + suffix, {...options, signal: controller.signal, headers: {'Content-Type': 'application/json', 'X-Admin-Token': who}});
+      result = await response.json();
+    } finally {clearTimeout(timeout);}
     if (who !== token() || version !== epoch) {const error = Error('Stale backup response'); error.stale = true; throw error;}
     if (!response.ok || !result.ok) throw Error(result.error || 'Backup request failed.');
     return result;
@@ -40,7 +45,11 @@
     el('backupTiming').textContent = `Estimated site pause: ${format(data.estimated_seconds)} · Last backup: ${format(data.last_seconds)}`;
     el('backupNext').textContent = data.settings.enabled ? 'Next automatic backup: ' + new Date(data.settings.next_at * 1000).toLocaleString() : 'Automatic backups are off.';
     el('backupSpace').textContent = `Free server space: ${bytes(data.free_bytes)} · Stored archives: ${data.backups.length}`;
-    el('backupStatus').textContent = data.last_error || (data.active ? 'Backup in progress. Please Standby...' : data.ready ? '' : 'Backup controls become available when the server starts with its public listener.');
+    el('backupStatus').textContent = data.active ? (data.phase === 'preparing' ? 'Checking backup inputs. The site remains available until checks pass…' : 'Backup in progress. Please Standby...') :
+      data.last_error || (data.last_finished_at ? 'Backup completed successfully.' : data.ready ? '' : 'Backup controls become available when the server starts with its public listener.');
+    el('backupStatus').dataset.state = data.active ? 'running' : data.last_error ? 'error' : 'success';
+    clearTimeout(refreshTimer); refreshTimer = null;
+    if (data.active) refreshTimer = setTimeout(() => {if (owner === token() && visible()) return load();}, 1500);
     el('backupList').replaceChildren();
     for (const record of data.backups) {
       const row = document.createElement('tr');
@@ -58,7 +67,12 @@
     reset(); if (!owner) return;
     const next = ++sequence;
     try {const result = await api(); if (next !== sequence) return; data = result; render();}
-    catch (error) {if (!error.stale && owner === token() && next === sequence) el('backupStatus').textContent = error.message;}
+    catch (error) {
+      if (!error.stale && owner === token() && next === sequence) {
+        el('backupStatus').textContent = error.name === 'AbortError' ? 'Backup status check timed out. Retrying…' : error.message;
+        if (data?.active) {clearTimeout(refreshTimer); refreshTimer = setTimeout(() => {if (visible()) return load();}, 3000);}
+      }
+    }
   }
   async function mutate(options, suffix = '') {
     reset(); if (pending || !owner) return;

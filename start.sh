@@ -244,7 +244,7 @@ main() {
   fi
 
   log "Starting EagleIDE on ${HOST:-0.0.0.0}:${PORT:-8000}."
-  exec "$venv_python" "$SCRIPT_DIR/app.py"
+  exec "$venv_python" "$SCRIPT_DIR/server_launcher.py"
 }
 
 main "$@"

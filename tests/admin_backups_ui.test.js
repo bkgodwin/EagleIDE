@@ -9,13 +9,14 @@ function element(tag = 'div') {
     replaceChildren(...nodes) {this.children = nodes;}, addEventListener(event, handler) {this.events[event] = handler;}};
 }
 function setup() {
-  let token = 'first-admin'; const nodes = {}, requests = [];
+  let token = 'first-admin'; const nodes = {}, requests = [], timers = new Map(); let timerId = 0;
   const get = id => nodes[id] ||= element();
   const context = {window: {EagleIDE: {getContext: () => ({ADMIN_TOKEN: token})}, BackupStandby: {duration: value => value + ' sec'},
-      confirm: () => true, addEventListener() {}}, document: {getElementById: get, createElement: element}, Date,
+      confirm: () => true, addEventListener() {}}, document: {getElementById: get, createElement: element}, Date, AbortController,
+    setTimeout(fn) {timers.set(++timerId, fn); return timerId;}, clearTimeout(id) {timers.delete(id);},
     fetch(url, options) {return new Promise(resolve => requests.push({url, options, resolve}));}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../static/js/admin-backups.js'), 'utf8'), context);
-  return {get, requests, api: context.window.AdminBackups, changeToken(value) {token = value; context.window.AdminBackups.onAuthChanged();}};
+  return {get, requests, timers, api: context.window.AdminBackups, changeToken(value) {token = value; context.window.AdminBackups.onAuthChanged();}};
 }
 function payload(revision = 1) {return {ok: true, settings: {revision, enabled: false, keep: 7, interval_hours: 24}, backups: [], ready: true, free_bytes: 1e9, estimated_seconds: 12, last_seconds: 10};}
 function respond(request, data = payload(), ok = true) {request.resolve({ok, json: async () => data});}
@@ -41,4 +42,19 @@ test('late responses from a previous account never restore private archive metad
   assert.equal(state.get('backupList').children[0].children[0].textContent, 'No completed server backups yet.');
   state.changeToken(''); assert.equal(state.get('backupList').children.length, 0);
   assert.equal(state.get('backupNow').disabled, true);
+});
+
+test('preflight failures poll to a persistent exact path without a standby transition', async () => {
+  const state = setup(); await open(state, {...payload(), active:true, phase:'preparing'});
+  assert.match(state.get('backupStatus').textContent, /Checking backup inputs/);
+  const poll = [...state.timers.values()][0]();
+  const failed = {...payload(), last_error:'Backup failed during preparing: symbolic link: /srv/eagle/user_files/link.py', last_error_path:'/srv/eagle/user_files/link.py', last_finished_at:123};
+  respond(state.requests.at(-1), failed); await poll;
+  assert.match(state.get('backupStatus').textContent, /\/srv\/eagle\/user_files\/link.py/);
+  assert.equal(state.get('backupStatus').dataset.state, 'error');
+  assert.equal(state.timers.size, 0);
+  await open(state, failed);
+  assert.match(state.get('backupStatus').textContent, /symbolic link/);
+  await open(state, {...payload(), last_finished_at:124});
+  assert.equal(state.get('backupStatus').textContent, 'Backup completed successfully.');
 });

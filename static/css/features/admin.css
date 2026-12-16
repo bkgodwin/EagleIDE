@@ -204,4 +204,5 @@ body.light-mode #adminSettingsModal { --columbia-blue: #245a85; }
 
     /* Context menu */
 /* Server backup inventory remains usable on narrow administration screens. */
+#backupStatus[data-state="error"]{color:var(--danger-color,#d44);white-space:pre-wrap;overflow-wrap:anywhere;font-weight:600}
 .backup-table{width:100%;border-collapse:collapse}.backup-table th,.backup-table td{text-align:left;padding:10px;vertical-align:top;border-bottom:1px solid var(--border-color,#526078)}.backup-table small{display:block;max-width:340px;overflow-wrap:anywhere;color:var(--muted-color,inherit)}#backupsPane{min-width:0;overflow-wrap:anywhere}#backupsPane .cleanup-table-wrap{max-width:100%;overflow-x:auto}#backupsPane input{box-sizing:border-box;min-width:0}#backupsPane .cleanup-actions{display:flex;flex-wrap:wrap;gap:10px}#backupsPane details{margin-top:22px}#backupsPane summary{cursor:pointer;font-weight:600}#backupStatus:empty{display:none}
