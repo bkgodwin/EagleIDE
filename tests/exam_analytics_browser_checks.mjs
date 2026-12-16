@@ -56,6 +56,10 @@ try{
 
  const download=page.waitForEvent('download');await monitor.locator('[data-export=pdf]').click();assert.match((await download).suggestedFilename(),/\.pdf$/);
  await page.setViewportSize({width:390,height:844});await monitor.locator('[data-view=analytics]').click();assert.ok(await monitor.locator('[data-deep-analytics]').isVisible());await monitor.locator('.exam-analysis-panel').first().waitFor();assert.equal(await monitor.locator('.exam-analysis-sections').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);assert.equal(await monitor.locator('.exam-analysis-panel').first().evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);if(process.env.EAGLE_LAB_SCREENSHOT_DIR){await monitor.locator('.exam-analysis-panel').first().scrollIntoViewIfNeeded();await page.screenshot({path:join(process.env.EAGLE_LAB_SCREENSHOT_DIR,'exam-analytics-mobile-panel.png')});}
+ await page.evaluate(()=>document.body.classList.add('light-mode'));
+ assert.equal(await monitor.locator('.exam-analysis-panel').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
+ assert.equal(await monitor.locator('.exam-analysis-panel').first().evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+ if(process.env.EAGLE_LAB_SCREENSHOT_DIR)await page.screenshot({path:join(process.env.EAGLE_LAB_SCREENSHOT_DIR,'exam-analytics-mobile-light.png')});
  await monitor.locator('[data-present]').click();await monitor.locator('[data-view=analytics]').click();await monitor.locator('[data-analysis-content]').getByText('Class reports are hidden in anonymous presentation.').waitFor();
  await monitor.locator('.exam-analysis-student summary').first().click();
  assert.equal(await monitor.getByRole('button',{name:'Download student PDF'}).count(),0);
