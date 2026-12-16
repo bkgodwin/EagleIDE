@@ -316,6 +316,18 @@ class ServerBackupTests(unittest.TestCase):
         with patch('backup_archive.os.walk', side_effect=denied):
             with self.assertRaises(PermissionError): list(archive.walk(self.work))
 
+    def test_preflight_tolerates_atomic_save_renames_but_frozen_scan_is_strict(self):
+        disappearing = self.work / 'atomic-save.tmp'
+        disappearing.write_text('temporary')
+        original = Path.stat
+        def changed(path, *args, **kwargs):
+            if path == disappearing:
+                raise FileNotFoundError(2, 'renamed', str(path))
+            return original(path, *args, **kwargs)
+        with patch.object(Path, 'stat', changed):
+            archive.preflight_sources(self.sources, self.folder)
+            with self.assertRaises(FileNotFoundError): list(archive.walk(self.work))
+
     def test_application_boot_restores_before_configuration_and_admin_setup(self):
         from wiki_store import WikiStore
         wiki = WikiStore(self.root / "real-wiki", backup_dir=self.root / "real-wiki-backups", managed_retention=True)

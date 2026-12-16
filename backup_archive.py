@@ -179,18 +179,27 @@ def _walk_error(error):
     raise error
 
 
-def walk(path):
+def walk(path, *, changing=False):
     private_path(path)
     if not path.exists():
         return
     if path.is_dir():
-        for parent, dirs, files in os.walk(path, followlinks=False, onerror=_walk_error):
+        def onerror(error):
+            if not changing or not isinstance(error, FileNotFoundError):
+                raise error
+        for parent, dirs, files in os.walk(path, followlinks=False, onerror=onerror):
             for name in sorted(dirs + files):
                 item = Path(parent) / name
                 private_path(item)
-                mode = item.stat().st_mode
+                try:
+                    info = item.stat()
+                except FileNotFoundError:
+                    if changing:
+                        continue  # An atomic-save temporary file was renamed.
+                    raise
+                mode = info.st_mode
                 if stat.S_ISREG(mode):
-                    if item.stat().st_nlink != 1:
+                    if info.st_nlink != 1:
                         raise BackupPathError("Hard-linked data cannot be backed up safely", item)
                     yield item
                 elif not stat.S_ISDIR(mode):
@@ -207,11 +216,15 @@ def preflight_sources(sources, folder):
     for name, raw_source in sources.items():
         safe_name(name)
         source = private_path(Path(raw_source))
-        for item in walk(source):
-            safe_name(name + "/" + item.relative_to(source).as_posix() if source.is_dir() else name)
-            estimate += item.stat().st_size
-            with item.open("rb") as stream:
-                stream.read(1)
+        directory = source.is_dir()
+        for item in walk(source, changing=True):
+            safe_name(name + "/" + item.relative_to(source).as_posix() if directory else name)
+            try:
+                with item.open("rb") as stream:
+                    stream.read(1)
+                    estimate += os.fstat(stream.fileno()).st_size
+            except FileNotFoundError:
+                continue  # Preflight is advisory; the frozen scan stays strict.
     if shutil.disk_usage(folder).free < estimate * 2 + 256 * 1024 ** 2:
         raise ValueError("Insufficient disk space for a complete backup and verification")
     return estimate
