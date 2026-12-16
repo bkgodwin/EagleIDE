@@ -27,7 +27,7 @@
       <section data-students><div class="exam-monitor-student-grid" data-roster role="list" aria-label="Students"></div><p class="exam-monitor-empty" data-empty hidden>No students match this view.</p><p class="exam-monitor-footnote">Set class attempts above, or grant an individual retest for an extra attempt. Closing an exam ends pending attempts and preserves saved work.</p></section>
       <section class="exam-monitor-insights" data-insights hidden><div class="exam-insight-summary" data-insight-summary></div><div data-score-plot></div><p class="exam-monitor-footnote" data-cohort-note></p><label class="exam-export-history"><input type="checkbox" data-export-history> Include all attempt history for this student group in exports</label></section>
       <section class="exam-deep-analytics" data-deep-analytics hidden>
-        <div class="exam-analysis-header"><div><span class="exam-monitor-eyebrow">ASSESSMENT INTELLIGENCE</span><h2>Question &amp; skill analytics</h2><p>See what the exam covers and where students may need support.</p></div><div><button type="button" class="exam-monitor-button" data-prepare-coverage>Prepare coverage report</button> <button type="button" class="exam-monitor-button is-primary" data-prepare-report>Generate class report</button></div></div>
+        <div class="exam-analysis-header"><div><span class="exam-monitor-eyebrow">ASSESSMENT INTELLIGENCE</span><h2>Question &amp; skill analytics</h2><p>See what the exam covers and where students may need support.</p></div><div class="exam-analysis-actions"><label class="exam-analysis-thinking"><input type="checkbox" data-analysis-thinking> Enable AI thinking</label><small>Applies to coverage and class reports. Support varies by model; some models always reason.</small><span class="exam-analysis-thinking-result" data-thinking-result role="status" aria-live="polite"></span><div><button type="button" class="exam-monitor-button" data-prepare-coverage>Prepare coverage report</button> <button type="button" class="exam-monitor-button is-primary" data-prepare-report>Generate class report</button></div></div></div>
         <p class="exam-monitor-notice" data-analysis-status role="status"></p><div data-analysis-content></div>
       </section>
       <section class="exam-monitor-review" data-review-panel hidden><div class="exam-grading-toolbar"><button type="button" class="exam-monitor-button" data-back>← Back to students</button><div class="exam-grading-navigation"><button type="button" class="exam-monitor-button" data-grade-prev aria-label="Previous student's exam">← Previous</button><span data-grade-position></span><button type="button" class="exam-monitor-button" data-grade-next aria-label="Next student's exam">Next →</button></div><label><input type="checkbox" data-manual-only checked> Only manually graded items</label></div><div data-review-content></div></section></div>`;
@@ -85,7 +85,7 @@
       const response=await fetch(path,{method:body?'POST':'GET',cache:'no-store',headers:{...JSON.parse(original),'Content-Type':'application/json'},signal:AbortSignal.any([abort.signal,AbortSignal.timeout(timeout)]),...(body?{body:JSON.stringify(body)}:{})});
       const result=await response.json().catch(()=>({}));
       if(!isCurrent())throw Error('Account changed');
-      if(!response.ok||!result.ok)throw Error(result.error||`Exam request failed (${response.status})`);
+      if(!response.ok||!result.ok){const error=Error(result.error||`Exam request failed (${response.status})`);error.thinkingNote=result.thinkingNote||'';throw error;}
       return result;
     }
     const endpoint=`/api/lab-exams/${encodeURIComponent(assignment.id)}`;
@@ -189,10 +189,11 @@
       const narrative=details.narrative?`<p>Generated ${esc(new Date(details.narrative.generatedAt*1000).toLocaleString())} · ${esc(details.narrative.scope)}${details.narrative.stale?' · Results have changed; regenerate for the current group.':''}</p><div class="exam-analysis-narrative">${esc(details.narrative.text)}</div>`:'<p>No class report has been generated.</p>';
       box.innerHTML=`<div class="exam-analysis-sections"><section><h3>Skill coverage &amp; class performance</h3>${topicTable('skills')}</section><section><h3>Topic coverage &amp; class performance</h3>${topicTable('topics')}</section><section><h3>Question performance</h3>${questions}</section><section><h3>Student skill profiles</h3><p>Not tested means this student did not receive a question covering that item. It does not reduce their result.</p>${students}</section><section><h3>AI class report</h3><p>Reports reflect the selected student group and scores at the time they were generated.</p>${narrative}</section></div>`;
     }
-    async function runAnalysis(kind,button){
-      button.disabled=true;message(kind==='coverage'?'Preparing question coverage; this may take several minutes…':'Generating class report…');
-      try{await api(endpoint+'/'+(kind==='coverage'?'coverage':'analysis-report'),kind==='coverage'?{}:reportOptions(),600000);if(!isCurrent())return;analyticsKey='';filteredAnalytics=null;refreshAnalytics();message(kind==='coverage'?'Coverage saved.':'Class report saved.');}
-      catch(e){message(e.message,true);}finally{if(button.isConnected)button.disabled=false;}
+    async function runAnalysis(kind){
+      const controls=[$('[data-analysis-thinking]'),$('[data-prepare-coverage]'),$('[data-prepare-report]')];if(controls.some(el=>el.disabled))return;
+      controls.forEach(el=>el.disabled=true);$('[data-thinking-result]').textContent='';message(kind==='coverage'?'Preparing question coverage; this may take several minutes…':'Generating class report…');
+      try{const thinking=$('[data-analysis-thinking]').checked;const result=await api(endpoint+'/'+(kind==='coverage'?'coverage':'analysis-report'),kind==='coverage'?{thinking}:{...reportOptions(),thinking},600000);if(!isCurrent())return;$('[data-thinking-result]').textContent=result.thinkingNote||'';analyticsKey='';filteredAnalytics=null;refreshAnalytics();message((kind==='coverage'?'Coverage saved.':'Class report saved.')+(result.thinkingNote?' '+result.thinkingNote:''));}
+      catch(e){if(isCurrent())$('[data-thinking-result]').textContent=e.thinkingNote||'';message(e.message+(e.thinkingNote?' '+e.thinkingNote:''),true);}finally{controls.forEach(el=>{if(el.isConnected)el.disabled=false;});}
     }
     function gradingStudents(){return(data?filteredStudents():[]).filter(s=>s.enrolled&&s.attempts?.some(a=>['submitted','closed'].includes(a.status))).sort(nameSort);}
     function syncGradingNavigation(){
@@ -326,8 +327,8 @@
       if(button.hasAttribute('data-present'))return togglePresentation();
       if(button.dataset.export)return download(button.dataset.export,button);
       if(button.hasAttribute('data-open-insights'))return show('insights');
-      if(button.hasAttribute('data-prepare-coverage'))return runAnalysis('coverage',button);
-      if(button.hasAttribute('data-prepare-report'))return runAnalysis('report',button);
+      if(button.hasAttribute('data-prepare-coverage'))return runAnalysis('coverage');
+      if(button.hasAttribute('data-prepare-report'))return runAnalysis('report');
       if(button.hasAttribute('data-grade-prev'))return nextStudent(-1);
       if(button.hasAttribute('data-grade-next'))return nextStudent(1);
       if(button.hasAttribute('data-pause-log'))return pauseLog(button);

@@ -2075,8 +2075,11 @@ attempt for question evidence.
 Owner-only `coverage` and `analysis-report` routes use the shared AI dispatcher,
 release the assignment lock during generation, recheck access/content/score
 snapshots before atomic save and bound model inputs, output and concurrency.
-Coverage uses one question version per call and reuses prior tag names; the class
-report sends aggregate evidence only. These private assignment fields must be
+Coverage uses one question version per call, requests bounded structured JSON,
+and reuses prior tag names; the class report sends aggregate evidence only. The
+teacher's default-off thinking toggle applies independently to both requests; keep
+the dispatcher's 4,096-token cap and show model capability/mandatory-thinking
+notes. Do not automatically replay truncated or invalid output. These private assignment fields must be
 removed from student payloads. Anonymous analytics and exports never include the
 saved report. Explicit analytics/PDF requests hydrate only selected immutable
 attempts; metadata polling stays lightweight. Changed questions are marked stale,

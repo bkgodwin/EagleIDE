@@ -304,8 +304,12 @@ question version. Review the tags before interpreting the results. Coverage is
 the percentage of authored versions tagged with an item; randomized draws do not
 necessarily give every student the same coverage. The report supports up to 150
 question versions and 160 distinct labels per category. Preparing coverage may
-take several minutes because questions are analyzed individually. Changing a
-question marks coverage out of date; prepare it again after editing.
+take several minutes because questions are analyzed individually. **Enable AI
+thinking** applies to coverage and class reports and is off by default. Models
+may ignore the setting or require thinking; the dashboard reports known model
+limitations. If a model still runs out of output, turn thinking off or choose
+another model. Changing a question marks coverage out of date; prepare it again
+after editing.
 
 The page shows question averages, class skill and topic performance, and expandable
 student profiles. A scored question contributes its earned fraction; a harder

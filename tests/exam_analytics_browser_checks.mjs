@@ -13,7 +13,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.EAGLE_LAB_BROWSER?{executablePath:process.env.EAGLE_LAB_BROWSER}:{})});
  const context=await browser.newContext({viewport:{width:1440,height:900}});
  await context.addInitScript(()=>sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({teacherToken:'agenda-teacher',currentTeacher:{email:'teacher@example.test',role:'teacher'}})));
- const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const page=await context.newPage(),aiRequests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/\/(coverage|analysis-report)$/.test(new URL(r.url()).pathname)&&r.method()==='POST')aiRequests.push({path:new URL(r.url()).pathname,body:r.postDataJSON()});});
  const th={'X-Teacher-Token':'agenda-teacher'},sh={'X-User-Token':'agenda-student'};
  async function post(path,headers,data){const r=await context.request.post(base+path,{headers,data});assert.equal(r.status(),200,await r.text());return r.json();}
  const created=await post('/api/assignments/create',th,{classId:'agenda-class',name:'Analysis exam',examTopics:'Foundations',assignmentType:'exam',examDate:'2026-12-16',examQuestionCount:1,quiz:{questions:[{id:'q1',type:'multiple_choice',question:'Choose the language.',options:['Python','Ethernet'],correctAnswer:0,points:1},{id:'q2',type:'multiple_choice',question:'Choose the protocol.',options:['TCP','Apple'],correctAnswer:0,points:1}]}});
@@ -26,9 +26,11 @@ try{
  await page.goto(base,{waitUntil:'networkidle'});await page.locator('#eagleLabViewBtn').click();await page.waitForFunction(()=>!!window.LabExams);
  await page.evaluate(a=>LabExams.teacherReview(a),assignment);const monitor=page.locator('.lab-exam-dashboard');await monitor.waitFor();
  await monitor.locator('[data-view=analytics]').click();await monitor.locator('[data-analysis-status]').filter({hasText:'Prepare coverage'}).waitFor();
- await monitor.locator('[data-prepare-coverage]').click();await monitor.locator('[data-analysis-content]').getByRole('heading',{name:'Skill coverage & class performance'}).waitFor({timeout:60000});
+ await page.route('**/api/lab-exams/*/coverage',async route=>{const response=await route.fetch(),body=await response.json();body.thinkingNote='Synthetic model thinking notice.';await route.fulfill({response,json:body});});
+ assert.equal(await monitor.locator('[data-analysis-thinking]').isChecked(),false);await monitor.locator('[data-prepare-coverage]').click();await monitor.locator('[data-analysis-content]').getByRole('heading',{name:'Skill coverage & class performance'}).waitFor({timeout:60000});
+ assert.equal(aiRequests.at(-1).body.thinking,false);assert.match(await monitor.locator('[data-thinking-result]').innerText(),/Synthetic model thinking notice/);await monitor.locator('[data-analysis-thinking]').check();const regenerated=page.waitForResponse(r=>r.url().endsWith('/coverage')&&r.request().method()==='POST');await monitor.locator('[data-prepare-coverage]').click();assert.equal((await regenerated).status(),200);await monitor.locator('[data-analysis-content]').getByRole('heading',{name:'Skill coverage & class performance'}).waitFor({timeout:60000});assert.equal(aiRequests.at(-1).body.thinking,true);
  assert.match(await monitor.locator('[data-analysis-content]').innerText(),/Reasoning/);
- await monitor.locator('[data-prepare-report]').click();await monitor.locator('[data-analysis-content]').getByText('AI browser fixture response.').waitFor({timeout:60000});
+ await monitor.locator('[data-prepare-report]').click();await monitor.locator('[data-analysis-content]').getByText('AI browser fixture response.').waitFor({timeout:60000});assert.equal(aiRequests.at(-1).body.thinking,true);assert.match(aiRequests.at(-1).path,/analysis-report$/);
  await monitor.locator('.exam-analysis-student summary').first().click();assert.match(await monitor.locator('.exam-analysis-student').first().innerText(),/Reasoning/);
  const download=page.waitForEvent('download');await monitor.locator('[data-export=pdf]').click();assert.match((await download).suggestedFilename(),/\.pdf$/);
  await page.setViewportSize({width:390,height:844});await monitor.locator('[data-view=analytics]').click();assert.ok(await monitor.locator('[data-deep-analytics]').isVisible());
