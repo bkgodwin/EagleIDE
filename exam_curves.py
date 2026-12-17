@@ -61,4 +61,24 @@ def prepare(config, assignment, enrolled):
     after = [apply_percent(v, {'examCurve': result}) for v in values]
     return result, {'count': len(values), 'beforeMean': statistics.fmean(values) if values else None,
                     'afterMean': statistics.fmean(after) if after else None,
-                    'note': 'Scores are capped at 0–100%. Caps can keep the final mean below the target. The saved adjustment also applies to later grades and attempts.'}
+                    'note': 'Scores are capped at 0–100%. Caps can keep the final mean below the target. Target-mean and highest-score curves automatically recalculate as submissions and grades change.'}
+
+
+def refresh(assignment, enrolled):
+    """Recompute cohort-dependent curve parameters after saved grading changes."""
+    curve = assignment.get('examCurve') or {}
+    strategy = curve.get('strategy')
+    if strategy not in {'target_mean', 'scale_highest'}:
+        return False
+    request = {'strategy': strategy}
+    if strategy == 'target_mean':
+        request['target'] = curve.get('target', 75)
+    try:
+        updated, _ = prepare(request, assignment, enrolled)
+    except ValueError:
+        updated = {**curve, **({'factor': 1} if strategy == 'scale_highest' else {'shift': 0})}
+    if updated == curve:
+        return False
+    assignment['examCurve'] = updated
+    assignment['curveRevision'] = assignment.get('curveRevision', 0) + 1
+    return True

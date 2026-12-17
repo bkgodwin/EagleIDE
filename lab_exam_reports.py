@@ -64,7 +64,7 @@ def build(assignment, students, class_name='', seed='', options=None):
             row = {'email': '' if seed else student['email'], 'name': label, 'studentId':'' if seed else student.get('student_id',''),
                    'studentKey': student['email'] if not seed else f'anonymous-{index+1}', 'attemptId': attempt.get('id', ''),
                    'attempt': number if attempts else 0, 'status': attempt.get('status', 'not_started'), 'score': score, 'maximum': maximum, 'percent': percent, 'rawPercent':raw_percent,
-                   'gradingPending': bool(attempt.get('gradingPending')), 'gradingExcluded': bool(attempt.get('gradingExcluded')), 'released': bool(attempt.get('scoresReleasedAt')),
+                   'reportReleasedAt': attempt.get('reportReleasedAt'), 'gradingPending': bool(attempt.get('gradingPending')), 'gradingExcluded': bool(attempt.get('gradingExcluded')), 'released': bool(attempt.get('scoresReleasedAt')),
                    'activeSeconds': max(0, finite(attempt.get('durationSeconds'))), 'elapsedSeconds': max(0, finite(attempt.get('elapsedSeconds'))),
                    'pauseCount': attempt.get('pauseCount', len(pause_events(attempt))), 'startedAt': attempt.get('startedAt'),
                    'endedAt': attempt.get('submittedAt') or attempt.get('endedAt'), 'enrolled': bool(student.get('enrolled')), 'inCohort': False, 'selected': False}

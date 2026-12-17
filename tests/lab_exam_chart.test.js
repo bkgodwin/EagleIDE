@@ -9,3 +9,12 @@ test('presentation ordering agrees with the server FNV algorithm and is seed-dep
   assert.equal(chart.rank('a'.repeat(32),'learner-0@example.test'),784847041);
   assert.notEqual(chart.rank('a'.repeat(32),'learner-0@example.test'),chart.rank('b'.repeat(32),'learner-0@example.test'));
 });
+test('student chart highlights their score and never uses peer names or timing',()=>{
+  const svg=chart.svg({studentView:true,statistics:{count:2,mean:75,median:75,stddev:25,axisMin:0,axisMax:100,yMax:2},bins:[],curve:[],cohort:[
+    {name:'Private student name',percent:50,isOwn:true,plotY:.5},
+    {name:'Another private student',percent:100,plotY:.5,activeSeconds:100}
+  ]});
+  assert.match(svg,/Your score · 50.0%/);assert.match(svg,/Classmate · 100.0%/);
+  assert.match(svg,/fill="#e18722"/);assert.match(svg,/r="8"/);
+  assert.doesNotMatch(svg,/Private student name|Another private student|Active|Elapsed/);
+});

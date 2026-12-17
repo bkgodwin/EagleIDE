@@ -161,7 +161,7 @@ def analysis(assignment, students, report, *, include_questions=True):
         person = {'name': row['name'], 'attempt': row['attempt'], 'status': row['status'], 'score': row['score'],
                   'maximum': row['maximum'], 'rawPercent': row['rawPercent'], 'percent': row['percent'],
                   'recordedPercent': row.get('recordedPercent'), 'gradingPending': row['gradingPending'], 'gradingExcluded': row.get('gradingExcluded', False),
-                  'enrolled': row['enrolled'], 'studentKey': row['studentKey']}
+                  'reportReleasedAt': row.get('reportReleasedAt'), 'enrolled': row['enrolled'], 'studentKey': row['studentKey']}
         if not report['anonymous']:
             person['attemptId'] = row['attemptId']
         if include_questions:

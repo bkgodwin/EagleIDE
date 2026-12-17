@@ -17,7 +17,7 @@
     return summary.gradingPending?'Pending teacher grading':summary.status==='paused'?'Paused · teacher approval required':summary.status==='active'?'In progress':'Not taken';
   }
   function study(assignment){return assignment.examStudyMaterials?.length?`<details class="exam-study" data-exam-study="${esc(assignment.id)}" data-study-ids="${esc(JSON.stringify(assignment.examStudyMaterials))}"><summary>What to study</summary><div data-study-pages></div></details>`:'';}
-  function actions(a,{agenda=false}={}){const s=a.exam||{},request=s.makeupRequest;return `${['active','paused'].includes(s.status)||s.open&&s.mayAttempt?`<button class="btn run" type="button" data-student-exam="${esc(a.id)}">${['active','paused'].includes(s.status)?'Return to exam':'Start exam'}</button>`:''}${s.reviewAvailable?`<button class="btn secondary" type="button" data-exam-review="${esc(a.id)}">Review released test</button>`:''}${!agenda||s.attemptCount>0?`<button class="btn secondary" type="button" data-exam-makeup="${esc(a.id)}" ${['active','paused'].includes(s.status)||request?.status==='pending'||request?.status==='approved'&&s.mayAttempt?'disabled':''}>${request?.status==='pending'?'Makeup / retest requested':request?.status==='approved'&&s.mayAttempt?'Makeup / retest approved':'Request makeup / retest'}</button>`:''}${request?.status==='denied'?'<span role="status">Request declined</span>':''}`;}
+  function actions(a,{agenda=false}={}){const s=a.exam||{},request=s.makeupRequest;return `${s.reportAvailable?`<button class="btn secondary" type="button" data-exam-performance="${esc(a.id)}">View performance report</button>`:''}${['active','paused'].includes(s.status)||s.open&&s.mayAttempt?`<button class="btn run" type="button" data-student-exam="${esc(a.id)}">${['active','paused'].includes(s.status)?'Return to exam':'Start exam'}</button>`:''}${s.reviewAvailable?`<button class="btn secondary" type="button" data-exam-review="${esc(a.id)}">Review released test</button>`:''}${!agenda||s.attemptCount>0?`<button class="btn secondary" type="button" data-exam-makeup="${esc(a.id)}" ${['active','paused'].includes(s.status)||request?.status==='pending'||request?.status==='approved'&&s.mayAttempt?'disabled':''}>${request?.status==='pending'?'Makeup / retest requested':request?.status==='approved'&&s.mayAttempt?'Makeup / retest approved':'Request makeup / retest'}</button>`:''}${request?.status==='denied'?'<span role="status">Request declined</span>':''}`;}
   function card(a){return `<article class="assignment-card student-exam-card" data-exam-card-id="${esc(a.id)}"><header><span>EXAM · ${esc(a.examDate)}</span><h3>${esc(a.name)}</h3></header><p class="exam-student-score">${esc(score(a.exam))}</p><p>${a.exam?.attemptCount||0} attempts used · ${Math.max(0,(a.exam?.attemptLimit||1)-(a.exam?.attemptCount||0))} remaining</p><p>${a.exam?.timeLimitSeconds?Math.round(a.exam.timeLimitSeconds/60)+' minutes':'Untimed'} · ${a.exam?.open?'Open for authorized attempts':'Teacher-controlled access'}</p>${study(a)}${window.ExamRecovery?.has(a.id)?`<button type="button" class="btn secondary" data-exam-recovery="${esc(a.id)}">Recover device answers</button>`:''}<div class="assignment-actions">${actions(a)}</div><p data-makeup-status role="status"></p></article>`;}
   document.addEventListener('toggle',async event=>{
     const details=event.target;if(!details.matches?.('[data-exam-study]')||!details.open||details.dataset.loaded)return;
@@ -26,6 +26,14 @@
     catch(e){host.textContent=e.message;delete details.dataset.loaded;}
   },true);
   document.addEventListener('click',async event=>{
+    const reportButton=event.target.closest?.('[data-exam-performance]');
+    if(reportButton){
+      reportButton.disabled=true;
+      try{await window.EagleFeatures.load('studentExamReport');await window.StudentExamReport.open(reportButton.dataset.examPerformance);}
+      catch(error){alert(error.message);}
+      finally{if(reportButton.isConnected)reportButton.disabled=false;}
+      return;
+    }
     const button=event.target.closest?.('[data-exam-makeup],[data-student-exam],[data-exam-review]');if(!button)return;
     const id=button.dataset.examMakeup||button.dataset.studentExam||button.dataset.examReview;
     if(!button.hasAttribute('data-exam-makeup'))return window.EagleFeatures.openLabReport(id,{id,examMode:true},button.hasAttribute('data-exam-review')?{review:true}:undefined);

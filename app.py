@@ -10612,6 +10612,12 @@ def _save_assignment(assignment: Dict[str, Any]) -> bool:
         try:
             assignment = _normalize_assignment_schema(assignment)
             assignment["storageVersion"] = 2
+            if lab_exams.enabled(assignment) and assignment.get('examCurve'):
+                import exam_curves
+                cls = _find_class_by_id(assignment.get('targetClassId')) or {}
+                if exam_curves.refresh(assignment, cls.get('students', [])):
+                    source_assignment['examCurve'] = assignment['examCurve']
+                    source_assignment['curveRevision'] = assignment['curveRevision']
             content_changed=assignment.pop('_liveContentChanged',False)
             archive_requested = assignment.pop('_archiveRequested', False) or not path.exists()
             pending_audit = assignment.get('_examAuditPending', [])
