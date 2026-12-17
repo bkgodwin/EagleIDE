@@ -2090,11 +2090,11 @@ attempts; metadata polling stays lightweight. Changed questions are marked stale
 unknown coverage is not reported as untested, and saved AI text is labeled stale
 when its evidence or selected group changes. PDF and the dashboard display the
 same evidence, with scope and generation time. The analytics page uses overview
-cards and two evidence columns that become labeled cards on narrow viewports.
+cards, two evidence columns (three on wide screens), and labeled cards on narrow viewports.
 Render the saved class report as sanitized Markdown in the browser and as escaped
 Markdown in PDF. PDF exports include one page per selected student, including raw/curved scores, selected
 question results and unified coverage; compact oversized profiles to one page.
-Only PDF requests include question-level student results, bounded to 30,000
+Only PDF and released personal report requests include question-level student results, bounded to 30,000
 results and 2,000 students; metadata polling stays lightweight.
 `test_exam_analytics.py` and the synthetic
 `exam_analytics_browser_checks.mjs` cover scores, privacy, concurrent
@@ -2107,3 +2107,27 @@ refresh, and suppress individual downloads in anonymous presentation.
 The POST student-report PDF route uses normal grading access, binds one
 completed attempt to its student, and shares the PDF export slot. It renders
 only that student's page, with no class narrative, peer data or answer keys.
+
+The `student-reports.zip` POST exports one completed selected attempt per student
+in the filtered group, preserving attempt selections. It shares the PDF admission
+slot and caps ZIP output at 100 MiB. Named individual/ZIP exports are unavailable
+in anonymous presentation. Owner-only `release-reports` releases or revokes the
+selected attempts independently of answer/test review. The membership-checked
+student `student-report` GET serves only a released own attempt, excludes answer
+keys, and returns an anonymous class distribution with the student's dot marked.
+`student-exam-report.js` is loaded on demand from Dashboard → Exams; use the
+shared chart with a compact mobile plot, raw/curved scores and evidence columns.
+Active exams block reading personal reports. Every report response is private/no-store.
+
+Class AI analysis sends only aggregate coverage and basic statistics, with a
+concise output request; no question text or individual rows. Summary-only analytics
+uses metadata for live filtered averages outside the evidence tab. Coverage,
+questions and student profiles have independent order controls; student names
+sort by account last name. `exam_curves.refresh` runs during assignment saves to
+recompute target-mean/highest-score curve parameters as submissions and grading
+change, advancing the curve revision while preserving raw scores. Additive and
+square-root curves keep their selected formula. Execution-session restoration
+must allow the authorized `/api/classes/current` metadata read during active exams;
+workspace access remains blocked. `test_exam_report_release.py` covers exports,
+release privacy/revocation and live curves; the browser checks cover the released
+student page and actual coding execution after refreshing an active exam.

@@ -141,7 +141,7 @@ def main():
                 text='AI browser fixture response.'
                 if prompt.startswith('Identify what this question assesses'):
                     text=json.dumps({'coverage':['Reasoning', 'Foundations']})
-                if prompt.startswith('Write a professional teacher-facing exam analysis'):
+                if 'teacher-facing exam analysis' in prompt.split('\n', 1)[0]:
                     text='# Class performance\n\n**Strong** reasoning.\n\n- Practice foundations.\n\n<script>window.examReportInjected=true</script>'
                 if prompt.startswith('Grade each exam response against its question'):
                     context=json.loads(prompt.split('\n',1)[1])
