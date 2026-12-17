@@ -992,34 +992,46 @@
               <div id="aiOutput"></div>
             </div>
 
-            <!-- Challenge -->
+            <!-- Python challenge practice -->
             <div class="tab-pane" id="aiChallengeTab">
-              <div style="padding:12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; border-bottom:1px solid var(--theme-border-mid); background:var(--theme-tab-bg);">
-                <span style="opacity:.9;">New challenge (pick difficulty 1–5):</span>
-                <button class="btn secondary" data-diff="1" id="btnD1">1</button>
-                <button class="btn secondary" data-diff="2" id="btnD2">2</button>
-                <button class="btn secondary" data-diff="3" id="btnD3">3</button>
-                <button class="btn secondary" data-diff="4" id="btnD4">4</button>
-                <button class="btn secondary" data-diff="5" id="btnD5">5</button>
-                <span id="chStatus" style="opacity:.8; margin-left:10px;"></span>
-              </div>
-
-              <div id="challengeOutput" style="min-height:80px; padding:12px;"></div>
-
-              <div style="padding:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; border-top:1px solid var(--theme-border-mid); background:var(--theme-tab-bg);">
-                <div id="challengeAccountStatus" style="color:var(--theme-text-dim); min-width:220px;">Sign in to submit challenge scores.</div>
-                <button class="btn run" id="scoreBtn">Run AI Score</button>
-                <span id="scoreStatus" style="opacity:.9;"></span>
-                <button class="btn secondary" id="saveScoreBtn" disabled>Hold This Score</button>
-              </div>
-
-              <div style="padding:12px;">
-                <h4 style="margin:8px 0 8px; color:var(--columbia-blue);">Leaderboard</h4>
-                <div id="challengeLeaderboardNote" style="color:var(--theme-text-dim); font-size:12px; margin-bottom:8px;">All student accounts are shown, including students with 0 points.</div>
-                <table class="lb" id="lbTable">
-                  <thead><tr><th>Name</th><th>Total Score</th></tr></thead>
-                  <tbody></tbody>
-                </table>
+              <div class="challenge-app">
+                <div class="challenge-heading"><div><span class="challenge-kicker">Practice Python</span><h3>Challenge studio</h3></div><span id="challengeProgressSummary" class="challenge-muted"></span></div>
+                <nav class="challenge-nav" aria-label="Challenge sections">
+                  <button type="button" data-challenge-view="browse" aria-pressed="true">Browse</button>
+                  <button type="button" data-challenge-view="practice" aria-pressed="false">Your challenge</button>
+                  <button type="button" data-challenge-view="leaderboard" aria-pressed="false">Leaderboard</button>
+                </nav>
+                <div id="chStatus" class="challenge-status" role="status"></div>
+                <section data-challenge-panel="browse" aria-label="Challenge library">
+                  <div class="challenge-filter-grid">
+                    <label>Difficulty<select id="challengeDifficulty"><option value="1">1 · Foundations · 10 pts</option><option value="2">2 · Control flow · 20 pts</option><option value="3">3 · Problem solving · 30 pts</option><option value="4">4 · Applied Python · 40 pts</option><option value="5">5 · Advanced projects · 50 pts</option></select></label>
+                    <label>Progress<select id="challengeProgressFilter"><option value="all">All challenges</option><option value="new">Not attempted</option><option value="attempted">Attempted</option></select></label>
+                    <label>Search<input id="challengeSearch" type="search" placeholder="Find a skill or challenge"></label>
+                    <label>Topic<select id="challengeTopic"><option value="">All topics</option></select></label>
+                  </div>
+                  <details class="challenge-level"><summary id="challengeLevelGuide">Difficulty and medal guide</summary><p id="challengeRigor" class="challenge-help"></p><p class="challenge-help">One medal per challenge, based on your latest score. Bronze: 60%+. Silver: 80%+ at level 2 or above. Gold: 95%+ at level 3 or above.</p></details>
+                  <div class="challenge-toolbar"><button type="button" class="btn run" id="challengeRoll">Roll a random challenge</button><button type="button" class="btn secondary" id="challengeReload">Refresh progress</button></div>
+                  <p id="challengeLibraryCount" class="challenge-muted"></p><div id="challengeLibrary" class="challenge-library"></div>
+                </section>
+                <section data-challenge-panel="practice" aria-label="Current challenge" hidden>
+                  <p id="challengeEmpty" class="challenge-help">Choose a challenge in Browse, or roll one at your chosen difficulty.</p>
+                  <div id="challengeTask" hidden>
+                    <article class="challenge-task"><span id="challengeMeta" class="challenge-kicker"></span><h3 id="challengeTitle"></h3><p id="challengeOutput"></p><ol id="challengeRequirements"></ol><pre id="challengeExample" class="challenge-example"></pre></article>
+                    <div id="challengeRepeat" class="challenge-repeat" hidden><p id="challengeRepeatScore"></p><div class="challenge-actions"><button class="btn secondary" id="challengeRollAgain" type="button">Roll again</button><button class="btn secondary" id="challengeRetry" type="button">Try again</button></div></div>
+                    <p class="challenge-help">Work in the normal IDE. Run and test your program, then submit the currently displayed Python file. Points reflect requirements (70%), correctness (20%), and code quality (10%), judged at this difficulty.</p>
+                    <p id="challengeFile" class="challenge-muted"></p><p id="challengeAccountStatus" class="challenge-muted"></p>
+                    <div class="challenge-actions"><button class="btn run" id="scoreBtn" type="button" disabled>Submit open Python file</button><button class="btn secondary" id="challengeNew" type="button">New challenge · choose level</button></div>
+                    <div id="scoreStatus" class="challenge-status" role="status"></div>
+                    <article id="challengeScoreCard" class="challenge-score" hidden aria-label="Your challenge score"><span class="challenge-kicker">Latest result</span><strong id="challengeScoreValue"></strong><p id="challengeScoreSummary"></p><h4 id="challengeFeedbackTitle">Three ways to improve</h4><ol id="challengeFeedback"></ol></article>
+                  </div>
+                </section>
+                <section data-challenge-panel="leaderboard" aria-label="Class challenge leaderboard" hidden>
+                  <div class="challenge-heading"><h4>Class leaderboard</h4><button id="challengeLeaderboardRefresh" type="button" class="btn secondary">Refresh</button></div>
+                  <p class="challenge-help">Placement = raw points + 10 × bronze + 30 × silver + 75 × gold. One medal per challenge. Ties compare gold, silver, bronze, then raw points; equal achievements share a rank. Click a column to sort.</p>
+                  <p class="challenge-help">All current students in your selected class appear, including students with zero points. Only the latest attempt for each challenge counts.</p>
+                  <div class="challenge-table-wrap" tabindex="0" role="region" aria-label="Scrollable leaderboard"><table id="lbTable"><thead><tr><th data-sort="rank" scope="col"><button type="button">Rank</button></th><th data-sort="name" scope="col"><button type="button">Student</button></th><th data-sort="placementScore" scope="col"><button type="button">Placement</button></th><th data-sort="score" scope="col"><button type="button">Points</button></th><th data-sort="bronze" scope="col"><button type="button">Bronze</button></th><th data-sort="silver" scope="col"><button type="button">Silver</button></th><th data-sort="gold" scope="col"><button type="button">Gold</button></th></tr></thead><tbody></tbody></table></div>
+                  <p id="challengeLeaderboardStatus" class="challenge-status" role="status"></p>
+                </section>
               </div>
             </div>
 
@@ -2456,7 +2468,8 @@
   <script src="/static/js/teacher-assignments.js?v=20261118-report-workflow"></script>
   <script src="/static/js/editor-edit-menu.js?v=2"></script>
   <script src="/static/js/active-class.js"></script>
-<script src="/static/js/app-core.js?v=20261206-electrical-refinement"></script>
+<script src="/static/js/app-core.js?v=20261217-challenges"></script>
+  <script src="/static/js/challenges.js?v=20261217-1"></script>
   <script src="/static/js/exam-recovery.js"></script>
   <script src="/static/js/exam-studio.js"></script>
   <script src="/static/js/exam-student-tools.js"></script>

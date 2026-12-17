@@ -6685,11 +6685,15 @@ def call_ollama_generate(
     provider = cfg.get('ai_provider', 'ollama')
     if feature == 'default':
         feature = 'grading' if request_kind.startswith('assignment-') else 'notebook' if request_kind == 'notebook-practice' else feature
-    if feature != 'exam_questions':
+    if request_kind == 'challenge-grading':
+        thinking = False
+    elif feature != 'exam_questions':
         thinking = (cfg.get('ai_thinking') or {}).get(feature, (cfg.get('ai_thinking') or {}).get('default', False))
     try:
         if provider == 'openrouter':
             model = openrouter_ai.model_for(cfg, feature)
+            if request_kind == 'challenge-grading' and ((openrouter_ai.model_metadata(model) or {}).get('reasoning') or {}).get('mandatory'):
+                return {"ok": False, "status": 422, "error": "Challenge scoring requires a model that supports thinking off. Ask an administrator to choose a non-reasoning grading model."}
             openrouter_ai.key_for(sys.modules[__name__], cfg)
         else:
             ollama_url = _normalize_ollama_url(ollama_url)
@@ -7056,200 +7060,70 @@ def api_exception_help():
         return jsonify(ok=False, error="exception_help.csv is empty"), 404
     return jsonify(ok=True, entries=rows)
 
+import challenge_practice
+import challenge_routes
+
+
 def _read_challenges() -> list[dict]:
-    rows = []
-    if not CHALLENGE_CSV.exists():
-        return rows
-    with CHALLENGE_CSV.open("r", newline="", encoding="utf-8") as f:
-        rd = csv.DictReader(f)
-        for r in rd:
-            try:
-                diff = int(r.get("difficulty", "1"))
-                pts = int(r.get("points", "3"))
-                text = (r.get("text") or "").strip()
-                if text:
-                    rows.append({"difficulty": diff, "points": pts, "text": text})
-            except Exception:
-                continue
-    return rows
+    return challenge_practice.read_catalog(CHALLENGE_CSV)
+
 
 def _challenge_id_for_row(row: dict) -> str:
-    raw = f"{row.get('difficulty', 0)}|{row.get('points', 0)}|{row.get('text', '')}"
-    # 32 hex chars represent 128 bits of the SHA-256 hash while keeping challenge IDs compact in the client.
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+    return challenge_practice.challenge_id(row)
+
 
 def _find_challenge_by_id(challenge_id: str) -> Optional[dict]:
-    for row in _read_challenges():
-        if _challenge_id_for_row(row) == challenge_id:
-            return row
-    return None
+    return next((row for row in _read_challenges() if _challenge_id_for_row(row) == challenge_id), None)
+
 
 def _load_challenge_scores() -> dict:
-    if CHALLENGE_SCORE_FILE.exists():
-        try:
-            data = json.loads(CHALLENGE_SCORE_FILE.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("students", {}), dict):
-                return data
-        except Exception:
-            pass
-    return {"students": {}}
+    if not CHALLENGE_SCORE_FILE.exists():
+        return {"students": {}}
+    data = json.loads(CHALLENGE_SCORE_FILE.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("students", {}), dict):
+        raise ValueError("Invalid challenge progress store")
+    for student in data.get("students", {}).values():
+        if not isinstance(student, dict) or not isinstance(student.get("challenges", {}), dict):
+            raise ValueError("Invalid challenge progress store")
+    return data
+
 
 def _save_challenge_scores(data: dict) -> None:
     tmp = CHALLENGE_SCORE_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(CHALLENGE_SCORE_FILE)
 
+
 def _build_challenge_leaderboard(class_id: str = "") -> list[dict]:
-    tracker = _load_challenge_scores()
-    students = tracker.get("students", {})
+    students = _load_challenge_scores().get("students", {})
     cls = _find_class_by_id(class_id) if class_id else None
     roster = {str(email).lower() for email in (cls or {}).get("students", [])}
     leaderboard = []
     for user in _load_users().get("users", []):
-        email = (user.get("email") or "").strip().lower()
-        if not email or email not in roster or user.get("role", "student") != "student":
+        email = str(user.get("email") or "").strip().lower()
+        if email not in roster or user.get("role", "student") != "student" or user.get("enabled") is False:
             continue
-        student_entry = students.get(email, {})
-        challenges = student_entry.get("challenges", {})
-        total_score = sum(max(0, int(challenge.get("score", 0) or 0)) for challenge in challenges.values())
-        leaderboard.append({
-            "name": student_entry.get("name") or user.get("name") or "Student",
-            "score": total_score,
-            "challengeCount": len(challenges),
-        })
-    leaderboard.sort(key=lambda row: (-row["score"], row["name"].lower()))
+        results = [challenge_practice.project_result(result) for result in students.get(email, {}).get("challenges", {}).values()]
+        results = [result for result in results if result]
+        row = {"name": user.get("name") or "Student", "score": sum(r["score"] for r in results),
+               "challengeCount": len(results), "bronze": 0, "silver": 0, "gold": 0}
+        for result in results:
+            if result["medal"]:
+                row[result["medal"]] += 1
+        row["placementScore"] = row["score"] + sum(row[m] * bonus for m, bonus in challenge_practice.MEDAL_BONUSES.items())
+        leaderboard.append(row)
+    leaderboard.sort(key=lambda row: (-row["placementScore"], -row["gold"], -row["silver"], -row["bronze"], -row["score"], row["name"].casefold()))
+    last_key, rank = None, 0
+    for index, row in enumerate(leaderboard, 1):
+        key = tuple(row[k] for k in ("placementScore", "gold", "silver", "bronze", "score"))
+        if key != last_key:
+            rank = index
+        row["rank"] = rank
+        last_key = key
     return leaderboard
 
-@app.post("/api/challenge/random")
-def challenge_random():
-    data = request.get_json(silent=True) or {}
-    allowed, access_error = _effective_challenges_enabled(request, data)
-    if not allowed:
-        return jsonify(ok=False, error=access_error or "Challenges unavailable"), 403
-    try:
-        target = int(data.get("difficulty", 1))
-    except (ValueError, TypeError):
-        target = 1
-    all_rows = _read_challenges()
-    if not all_rows:
-        return jsonify(ok=False, error="No challenges.csv found or it is empty")
-    matches = [r for r in all_rows if r["difficulty"] == target] or all_rows
-    ch = random.choice(matches)
-    return jsonify(ok=True, challengeId=_challenge_id_for_row(ch), difficulty=ch["difficulty"], points=ch["points"], challenge=ch["text"])
 
-@app.post("/api/challenge/score")
-def challenge_score():
-    user = _require_user(request)
-    if not user:
-        return jsonify(ok=False, error="Student login required"), 401
-
-    data = request.get_json(silent=True) or {}
-    challenges_allowed, challenges_error = _effective_challenges_enabled(request, data)
-    if not challenges_allowed:
-        return jsonify(ok=False, error=challenges_error or "Challenges unavailable"), 403
-    cfg = _load_config()
-    allowed, error = _effective_ai_enabled(request, data)
-    if not allowed:
-        return jsonify(ok=False, error=error or "AI unavailable"), 403
-
-    code = data.get("code", "")
-    challenge_text = data.get("challenge", "")
-    try:
-        points = max(1, min(100, int(data.get("points", 3))))
-    except (TypeError, ValueError):
-        points = 3
-    if not code or not challenge_text:
-        return jsonify(ok=False, error="Missing code or challenge"), 400
-
-    file_name = (data.get("fileName") or data.get("file_name") or "").strip()
-    language = _normalize_language_hint(data.get("language"), file_name)
-    language_label = _language_label(language)
-    prompt = (
-        "Grade the student's {language} solution with strict adherence to the challenge and high rigor strictly from 0 to {max_points}.\n"
-        "Return ONLY the integer number, with no words.\n\n"
-        "Challenge:\n{challenge}\n\n"
-        "Student code:\n{code}\n"
-    ).format(language=language_label, max_points=points, challenge=challenge_text, code=code)
-
-    res = call_ollama_generate(
-        cfg.get("ai_ollama_url", ""),
-        cfg.get("ai_model", "gemma3:4b"),
-        prompt,
-        timeout=_configured_ai_timeout(cfg), feature="grading",
-    )
-    if not res.get("ok"):
-        return jsonify(ok=False, error=res.get("error", "AI error")), int(res.get("status") or 502)
-    raw = (res.get("text") or "").strip()
-
-    score = None
-    for tok in raw.split():
-        if tok.strip("-+").isdigit():
-            score = int(tok)
-            break
-    if score is None:
-        digits = "".join([c for c in raw if c.isdigit()])
-        if digits:
-            score = int(digits)
-    if score is None:
-        return jsonify(ok=False, error=f"AI returned invalid score: {raw!r}")
-    score = max(0, min(points, score))
-    return jsonify(ok=True, score=score, max=points, student=user.get("name") or user.get("email"))
-
-@app.post("/api/challenge/submit")
-def challenge_submit():
-    user = _require_user(request)
-    if not user:
-        return jsonify(ok=False, error="Student login required"), 401
-
-    data = request.get_json(silent=True) or {}
-    challenges_allowed, challenges_error = _effective_challenges_enabled(request, data)
-    if not challenges_allowed:
-        return jsonify(ok=False, error=challenges_error or "Challenges unavailable"), 403
-    challenge_id = (data.get("challengeId") or "").strip()
-    try:
-        score = int(data.get("score", 0))
-    except Exception:
-        score = 0
-    if not challenge_id:
-        return jsonify(ok=False, error="Challenge ID required"), 400
-    # Zero scores are allowed for latest challenge submissions; only negative scores are rejected.
-    if score < 0:
-        return jsonify(ok=False, error="Score must be non-negative"), 400
-
-    challenge = _find_challenge_by_id(challenge_id)
-    if not challenge:
-        return jsonify(ok=False, error="Challenge not found"), 404
-
-    student_email = (user.get("email") or "").strip().lower()
-    student_name = user.get("name") or student_email
-    submitted_at = _current_timestamp()
-
-    with _lb_lock:
-        tracker = _load_challenge_scores()
-        students = tracker.setdefault("students", {})
-        student_entry = students.setdefault(student_email, {"name": student_name, "challenges": {}})
-        student_entry["name"] = student_name
-        student_entry.setdefault("challenges", {})[challenge_id] = {
-            "challengeId": challenge_id,
-            "text": challenge.get("text", ""),
-            "difficulty": challenge.get("difficulty", 1),
-            "points": challenge.get("points", 0),
-            "score": score,
-            "submittedAt": submitted_at,
-        }
-        _save_challenge_scores(tracker)
-        leaderboard = _build_challenge_leaderboard(str(data.get("classId") or user.get("class_id") or ""))
-
-    return jsonify(ok=True, leaderboard=leaderboard, top=leaderboard, heldScore=score, submittedAt=submitted_at)
-
-@app.get("/api/challenge/leaderboard")
-def challenge_leaderboard():
-    allowed, access_error = _effective_challenges_enabled(request, request.args)
-    if not allowed:
-        return jsonify(ok=False, error=access_error or "Challenges unavailable"), 403
-    with _lb_lock:
-        leaderboard = _build_challenge_leaderboard(str(request.args.get("classId") or (_require_user(request) or {}).get("class_id") or ""))
-    return jsonify(ok=True, leaderboard=leaderboard, top=leaderboard)
+challenge_routes.register(app, sys.modules[__name__])
 
 # -------------------------
 # NEW: AI Assistant chat (15s cooldown per client SID)
