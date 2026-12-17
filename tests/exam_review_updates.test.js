@@ -24,3 +24,11 @@ test('written solutions and fill answers are escaped and original responses rema
   assert.match(html,/&lt;script&gt;/);assert.match(html,/&lt;img onerror=bad&gt;/);
   assert.doesNotMatch(html,/<script>|<img onerror/);
 });
+test('shuffled choice review names original and correct answers in separate panels',()=>{
+  const {sections}=content(),html=sections([{id:'mc',type:'multiple_choice',question:'Pick two.',points:1,options:['Nine','Two'],reviewCorrectOptions:[1]}],{readOnly:true,studentReview:true,answers:{mc:0}});
+  assert.match(html,/Your original answer/);
+  assert.match(html,/exam-review-answer[\s\S]*Nine/);
+  assert.match(html,/exam-review-guidance[\s\S]*Correct answer[\s\S]*Two/);
+  assert.match(html,/value="0"[^>]*checked/);
+  assert.doesNotMatch(sections([{id:'empty',type:'coding_response',starterCode:'starter only',points:1}],{readOnly:true,studentReview:true}),/starter only/);
+});

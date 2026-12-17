@@ -14,6 +14,15 @@ eagle = fixtures.eagle
 
 
 class CoverageMathTests(unittest.TestCase):
+    def test_label_normalization_deduplicates_before_limit_and_names_change_atomically(self):
+        names={'reasoning':'Reasoning'}
+        self.assertEqual(analytics.parse_tags({'coverage':[' Reasoning ','reasoning','',{'label':'New topic'}]*3},names),['Reasoning','New topic'])
+        self.assertEqual(analytics.parse_tags({'skills':['Reasoning']},names),['Reasoning'])
+        self.assertEqual(analytics.parse_tags({'result':{'coverage':'New topic'}},names),['New topic'])
+        before=dict(names)
+        for value in ({'coverage':[]},{'coverage':[str(i) for i in range(9)]},{'coverage':['Valid',None]},{'coverage':['x'*81]}):
+            with self.assertRaises(ValueError):analytics.parse_tags(value,names)
+            self.assertEqual(names,before)
     def test_hard_success_and_failure_have_asymmetric_weight(self):
         self.assertGreater(analytics.weighted([(1, 10), (0, 5)]), 50)
         self.assertGreater(analytics.weighted([(0, 10), (1, 5)]), 50)
@@ -118,6 +127,24 @@ class CoverageRoutesTests(unittest.TestCase):
     create = fixtures.ExamBuilderTests.create
     teacher_headers = fixtures.ExamBuilderTests.teacher_headers
     student_headers = fixtures.ExamBuilderTests.student_headers
+
+    def test_empty_coverage_gets_one_bounded_format_correction_with_atomic_failure(self):
+        exam=self.create(quiz={'questions':[{'id':'one','type':'written','question':'Explain reasoning','points':1}]},examQuestionCount=1)
+        path='/api/lab-exams/'+exam['id']+'/coverage'
+        cfg={**eagle._load_config(),'ai_explainer_enabled':True}
+        with patch.object(eagle,'_load_config',return_value=cfg),patch.object(eagle,'call_ollama_generate',side_effect=[{'ok':True,'text':'{"coverage":[]}'},{'ok':True,'text':'{"coverage":["Reasoning"]}'}]) as ai:
+            result=self.client.post(path,headers=self.teacher_headers,json={})
+        self.assertEqual(result.status_code,200,result.json)
+        self.assertEqual(result.json['formatCorrections'],1)
+        self.assertEqual(ai.call_count,2)
+        self.assertEqual(ai.call_args.kwargs['response_schema']['properties']['coverage']['minItems'],1)
+        saved=copy.deepcopy(eagle._load_assignment(exam['id'])['examCoverage'])
+        with patch.object(eagle,'_load_config',return_value=cfg),patch.object(eagle,'call_ollama_generate',return_value={'ok':True,'text':'{"coverage":[]}'}) as ai:
+            result=self.client.post(path,headers=self.teacher_headers,json={})
+        self.assertEqual(result.status_code,400)
+        self.assertIn('Question version 1 of 1',result.json['error'])
+        self.assertEqual(ai.call_count,2)
+        self.assertEqual(eagle._load_assignment(exam['id'])['examCoverage'],saved)
 
     def test_coverage_atomic_authorized_private_and_exported(self):
         exam = self.create()

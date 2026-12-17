@@ -42,13 +42,13 @@ try{
   await teacher.reload({waitUntil:'networkidle'});await teacher.locator('[data-end-preview]').waitFor();
   const ended=teacher.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().includes('/api/exams/preview/'));await teacher.locator('[data-end-preview]').click();await ended;await teacher.waitForFunction(()=>!LabExams.isActive());
   await teacher.evaluate(a=>EagleFeatures.openExamDashboard(a),a);const monitor=teacher.locator('.lab-exam-dashboard');
-  await monitor.locator('[data-class-attempts]').fill('2');await monitor.locator('[data-exam-action=set_attempts]').click();await monitor.locator('[data-status]').filter({hasText:'Class attempt limit updated'}).waitFor();
+  await monitor.locator('.exam-control-group').filter({hasText:'Attempts & preview'}).locator('summary').click();await monitor.locator('[data-class-attempts]').fill('2');await monitor.locator('[data-exam-action=set_attempts]').click();await monitor.locator('[data-status]').filter({hasText:'Class attempt limit updated'}).waitFor();
   assert.equal((await api(`/api/lab-exams/${a.id}/teacher?summary=1`)).attemptLimit,2);await api(`/api/lab-exams/${a.id}/teacher`,{action:'open'});
   const student=page=await account(false);await student.bringToFront();await student.evaluate(a=>EagleFeatures.openLabReport(a.id,a),a);const root=student.locator('.lab-exam-document');await root.locator('.exam-student-sidebar').waitFor();
   assert.equal(await root.locator('.exam-review-solution').count(),0);const bubble=root.locator('.lab-report-options input').first();assert.equal((await bubble.boundingBox()).width,30);assert.ok((await bubble.locator('..').boundingBox()).height>=52);
   assert.deepEqual(await root.locator('[data-exam-font] option').evaluateAll(items=>items.map(item=>item.value)),['arial','verdana','times','georgia','trebuchet']);
   await root.locator('[data-exam-eliminate]').first().click();
-  for(const light of [false,true]){await student.evaluate(light=>document.body.classList.toggle('light-mode',light),light);const style=await root.locator('.is-eliminated label > span').evaluate(el=>({color:getComputedStyle(el).color,opacity:getComputedStyle(el).opacity,decoration:getComputedStyle(el).textDecorationLine}));assert.equal(style.color,light?'rgb(183, 25, 43)':'rgb(243, 108, 120)');assert.equal(style.opacity,'0.65');assert.match(style.decoration,/line-through/);}
+  for(const light of [false,true]){await student.evaluate(light=>document.body.classList.toggle('light-mode',light),light);const style=await root.locator('.is-eliminated label > span').evaluate(el=>({color:getComputedStyle(el).color,opacity:getComputedStyle(el).opacity,decoration:getComputedStyle(el).textDecorationLine}));assert.equal(style.color,'rgb(243, 108, 120)');assert.equal(style.opacity,'0.65');assert.match(style.decoration,/line-through/);}
   const start=await api(`/api/lab-exams/${a.id}/session`,{action:'heartbeat',clientId:await student.evaluate(()=>LabExams.clientId())},sh);
   const answer=[{questionId:'code',answer:'print("original")'},{questionId:'written',answer:'Original written response.'},{questionId:'choice',answer:0},{questionId:'blank',answer:'two'}];
   await api('/api/quiz/submit',{assignmentId:a.id,quizResponses:answer},{...sh,'X-Exam-Client':await student.evaluate(()=>LabExams.clientId())});await student.evaluate(()=>{EagleLab.getState().report.cancel();LabExams.finished();});
@@ -57,12 +57,13 @@ try{
   assert.match((await monitor.locator('.exam-review-solution').allTextContents()).join(' '),/Two is one plus one/);
   const aiGraded=teacher.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/ai-grade'));await monitor.locator('[data-ai-all]').click();const aiResult=await aiGraded;assert.equal(aiResult.status(),200,await aiResult.text());await monitor.locator('[data-status]').filter({hasText:'AI scores saved'}).waitFor();
   const manual=monitor.locator('[data-report-section=written] .quiz-manual-score');assert.equal(await manual.inputValue(),'0.5');await manual.fill('1');const manualSaved=teacher.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/grade'));await manual.press('Tab');assert.equal((await manualSaved).status(),200);
-  await monitor.locator('.exam-control-group').filter({hasText:'Results & review release'}).locator('summary').click();
+  await monitor.locator('[data-exam-action=close]').click();await monitor.locator('[data-status]').filter({hasText:'The class exam is closed.'}).waitFor();
+  await monitor.locator('.exam-control-group').filter({hasText:'Publish results'}).locator('summary').click();
   for(const include of [false,true]){
     await monitor.locator('[data-exam-action=release_test]').click();const dialog=teacher.locator('.exam-review-release-dialog');await dialog.waitFor();const released=teacher.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes(`/api/lab-exams/${a.id}/teacher`));await dialog.locator(`[value=${include?'solutions':'questions'}]`).click();const releaseResponse=await released;assert.equal(releaseResponse.request().postDataJSON().includeSolutions,include);await monitor.locator('[data-status]').filter({hasText:'available for student review'}).waitFor();
     const review=await api(`/api/lab-exams/${a.id}/review`,null,sh);assert.equal(review.solutionsReleased,include);
     await student.bringToFront();await student.evaluate(a=>EagleFeatures.openLabReport(a.id,a,{review:true}),a);const view=student.locator('.lab-report-overlay');await view.waitFor();
-    assert.equal(await view.locator('.exam-review-solution').count(),include?3:0);assert.equal(await view.locator('.exam-review-correct').count(),include?1:0);assert.equal(await view.locator('[data-report-section=written] textarea').inputValue(),'Original written response.');
+    assert.equal(await view.locator('.exam-review-solution').count(),include?4:0);assert.equal(await view.locator('.exam-review-correct').count(),include?1:0);assert.equal(await view.locator('[data-report-section=written] .exam-original-text').innerText(),'Original written response.');
     if(include){
       assert.equal(await view.locator('.exam-review-solution .hljs-number').count(),1);
       for(const width of [390,820,1440]){

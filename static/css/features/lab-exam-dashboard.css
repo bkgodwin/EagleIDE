@@ -93,6 +93,26 @@ body.light-mode .lab-exam-dashboard { color-scheme:light; }
 .diagram-exam-review { z-index:150010!important; }
 
 .exam-monitor-session-actions { flex-wrap:wrap; justify-content:flex-end; }
+/* Separate the live session from publishing and less frequent setup actions. */
+.lab-exam-dashboard .exam-monitor-heading { display:grid; grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr); align-items:start; gap:24px; padding:20px; border:1px solid var(--monitor-line); border-radius:12px; background:var(--monitor-surface); }
+.exam-monitor-title>[data-class-state] { margin-top:12px; }
+.lab-exam-dashboard .exam-monitor-session { display:block; min-width:0; }
+.exam-session-primary { display:flex; flex-wrap:wrap; gap:8px; }
+.exam-session-primary .exam-monitor-button { min-height:40px; }
+.exam-session-help { color:var(--monitor-muted); font-size:12px; line-height:1.5; margin:10px 0 16px; }
+.lab-exam-dashboard .exam-monitor-session-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:start; }
+.lab-exam-dashboard .exam-monitor-student-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:12px; }
+.lab-exam-dashboard .exam-monitor-student-card { padding:12px; }
+.lab-exam-dashboard .exam-monitor-student-card>header>strong { font-size:13px; }
+.exam-monitor-session-actions .exam-control-group { margin:0; min-width:0; border-radius:7px; padding:0 12px; background:var(--lab-panel-2); }
+.exam-monitor-session-actions .exam-control-group>summary { padding:12px 0; font-size:12px; }
+.exam-control-group>p { color:var(--monitor-muted); line-height:1.5; }
+.lab-exam-dashboard .exam-control-group .exam-monitor-button { margin:0 4px 10px 0; white-space:normal; text-align:left; }
+.lab-exam-dashboard .exam-monitor-attempt-limit { margin:0 0 12px; gap:8px; }
+.exam-monitor-student-card:has([data-student-action=restore_student]) { opacity:.8; border-style:dashed; }
+.exam-monitor-student-card:has([data-student-action=restore_student]) .exam-monitor-badge { background:var(--lab-panel-2); }
+@media(max-width:1050px) { .lab-exam-dashboard .exam-monitor-heading { grid-template-columns:1fr; gap:18px; }.lab-exam-dashboard .exam-monitor-session-actions { justify-content:start; } }
+@media(max-width:600px) { .lab-exam-dashboard .exam-monitor-heading { padding:15px; }.lab-exam-dashboard .exam-monitor-session-actions { grid-template-columns:1fr; }.exam-session-primary .exam-monitor-button { flex:1 1 calc(50% - 8px); white-space:normal; }.exam-monitor-header .exam-monitor-eyebrow { display:none; } }
 /* Exam insights and compact marking controls. */
 .exam-monitor-display-tools { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; }
 .exam-monitor-header { flex-wrap:wrap; }

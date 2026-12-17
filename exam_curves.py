@@ -39,6 +39,8 @@ def prepare(config, assignment, enrolled):
             raise ValueError('Curve points must be -100 to 100; target mean must be 0 to 100')
     values = []
     for email in enrolled:
+        if (assignment.get('examStudents') or {}).get(email, {}).get('removedAt'):
+            continue
         attempts = [a for a in (assignment.get('examStudents') or {}).get(email, {}).get('attempts', [])
                     if a.get('status') in {'submitted', 'closed'} and not a.get('gradingPending')
                     and not a.get('gradingExcluded') and a.get('score') is not None]
