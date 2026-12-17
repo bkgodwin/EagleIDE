@@ -34,25 +34,40 @@ def signature(assignment):
 
 
 def parse_tags(value, names):
-    """Validate one shared vocabulary; accept old two-list output for compatibility."""
+    """Normalize harmless format variations before validating the shared vocabulary."""
     if not isinstance(value, dict):
         raise ValueError('The AI did not return a coverage object.')
+    if set(value) in ({'question'}, {'result'}) and isinstance(next(iter(value.values())), dict):
+        value = next(iter(value.values()))
     tags = value.get('coverage')
-    if tags is None and 'skills' in value and 'topics' in value:
-        skills, topics = value['skills'], value['topics']
+    if tags is None and ('skills' in value or 'topics' in value):
+        skills, topics = value.get('skills', []), value.get('topics', [])
         if not isinstance(skills, list) or not isinstance(topics, list):
             raise ValueError('The AI returned invalid coverage tags.')
         tags = skills + topics
-    if not isinstance(tags, list) or not tags or len(tags) > 8 or any(not isinstance(t, str) or not t.strip() or len(t.strip()) > 80 for t in tags):
+    if isinstance(tags, str):
+        tags = [tags]
+    if not isinstance(tags, list) or len(tags) > 64:
         raise ValueError('Each question needs 1–8 valid coverage labels.')
     result = []
     for raw in tags:
+        if isinstance(raw, dict) and set(raw) in ({'name'}, {'label'}):
+            raw = next(iter(raw.values()))
+        if not isinstance(raw, str):
+            raise ValueError('Coverage labels must be short text strings.')
         tag = ' '.join(raw.split())
-        if tag.casefold() not in names and len(names) >= 160:
-            raise ValueError('Coverage contains too many distinct labels.')
-        canonical = names.setdefault(tag.casefold(), tag)
-        if canonical not in result:
+        if not tag:
+            continue
+        if len(tag) > 80:
+            raise ValueError('Each coverage label must be at most 80 characters.')
+        canonical = names.get(tag.casefold(), tag)
+        if canonical.casefold() not in {item.casefold() for item in result}:
             result.append(canonical)
+    if not 1 <= len(result) <= 8:
+        raise ValueError('Each question needs 1–8 distinct, nonempty coverage labels.')
+    if len(set(names) | {tag.casefold() for tag in result}) > 160:
+        raise ValueError('Reuse the existing vocabulary; coverage supports 160 distinct labels.')
+    names.update({tag.casefold(): tag for tag in result})
     return result
 
 

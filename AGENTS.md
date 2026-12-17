@@ -2009,7 +2009,7 @@ coherent SQLite backup/restore. Large audit details are immutable evidence;
 `exam_curves.py` owns reversible class-local percentage curves: additive points,
 scale highest to 100, shift to target mean, square root and removal. The owner-only
 `/api/lab-exams/<id>/curve` endpoint validates revisions and previews the cohort.
-Parameters stay fixed after applying; later grades use the same transform. Raw
+Target-mean and highest-score parameters recalculate on assignment saves; additive and square-root curves retain their selected formula. Raw
 question/attempt scores remain immutable under curve changes, which revoke prior
 releases. Student summaries, teacher cards, analytics and gradebook/CSV/PDF reports
 use the same curve. Analytics cache keys include `curveRevision`.
@@ -2083,7 +2083,7 @@ topic tags merge case-insensitively without rewriting stored data. Reuse prior
 names; the class report sends aggregate evidence only. The
 teacher's default-off thinking toggle applies independently to both requests; keep
 the dispatcher's 4,096-token cap and show model capability/mandatory-thinking
-notes. Do not automatically replay truncated or invalid output. Remove these
+notes. Never replay truncated provider output. Coverage may make one targeted format-correction request per question within the original deadline; an invalid correction preserves all previous coverage. Question authoring still does not replay invalid output automatically. Remove these
 private assignment fields from student payloads. Anonymous analytics and exports never include the
 saved report. Explicit analytics/PDF requests hydrate only selected immutable
 attempts; metadata polling stays lightweight. Changed questions are marked stale,
@@ -2131,3 +2131,39 @@ must allow the authorized `/api/classes/current` metadata read during active exa
 workspace access remains blocked. `test_exam_report_release.py` covers exports,
 release privacy/revocation and live curves; the browser checks cover the released
 student page and actual coding execution after refreshing an active exam.
+
+
+## Exam dashboard session controls and released responses
+
+Owner-only `pause_all`/`resume_all` actions in `lab_exams.py` freeze active attempt
+clocks with the incident-pause mechanism, stop runs, and block new starts through
+`examPausedAt`. Resume restores protected time and approves paused students to
+return; it never unlocks individually locked or removed students. Class closure
+still ends pending attempts. Keep drafts, pause history and audit records.
+A resumed browser keeps unsaved answers only when the same attempt, question
+revision and server draft revision are unchanged; newer teacher-approved recovery
+wins. Do not write while paused or silently discard the leased tab's unsaved buffer.
+
+`remove_student` is reversible exam-only removal. End pending work, retain all
+attempt evidence and prior access, exclude the student from class statistics,
+curves and gradebook exports, and hide the exam from their dashboard and agenda.
+Do not change class membership or delete accounts. `restore_student` restores
+prior access without granting an extra attempt. Current membership and owner
+checks apply to both operations. The metadata catalog carries only removal/pause
+flags; never hydrate question or response evidence during agenda reads.
+
+Coverage normalizes whitespace, duplicate labels and bounded legacy/label-name
+wrappers before checking 1–8 distinct labels. Names change only after validation.
+The schema requires at least one label. One bounded format correction uses the
+shared dispatcher; truncated output and provider failures never trigger replay.
+On failure identify the question version and keep previous saved coverage intact.
+
+Released student review uses separate original-answer and solution/feedback
+panels, retaining shuffled option identity and every submitted text/code response.
+Use static code in read-only review, show no starter code as an absent answer,
+and keep solutions hidden until released. The student Exams pane has account/class
+scoped search and status filters. New browser checks in
+`tests/exam_dashboard_controls_browser_checks.mjs` cover class pause/resume,
+removal/restoration and original answers alongside solutions in both themes and
+viewport sizes. `test_exam_dashboard_controls.py` covers clock, access, evidence
+and membership boundaries.

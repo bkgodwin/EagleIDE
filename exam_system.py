@@ -93,7 +93,7 @@ def window_error(assignment):
 
 
 def access_open(assignment, state):
-    return state.get('access') != 'locked' and bool(state.get('access') == 'unlocked' or assignment.get('examOpen')) and not window_error(assignment)
+    return not assignment.get('examPausedAt') and not state.get('removedAt') and state.get('access') != 'locked' and bool(state.get('access') == 'unlocked' or assignment.get('examOpen')) and not window_error(assignment)
 
 
 def can_grade(eagle, actor, assignment):
@@ -311,7 +311,7 @@ def register(app, eagle):
         import lab_exams
         user=eagle._require_user(request)
         assignment=eagle._load_assignment(identity)
-        if not user or not assignment or not lab_exams.enabled(assignment) or not eagle._user_in_class(eagle._find_user(user['email']) or {},assignment.get('targetClassId')):
+        if not user or not assignment or not lab_exams.enabled(assignment) or lab_exams.record(assignment,user['email']).get('removedAt') or not eagle._user_in_class(eagle._find_user(user['email']) or {},assignment.get('targetClassId')):
             raise PermissionError('Current student class access required')
         return user,assignment
 
@@ -365,6 +365,8 @@ def register(app, eagle):
                 roster=(eagle._find_class_by_id(assignment['targetClassId']) or {}).get('students',[])
                 rows=[]
                 for email in roster:
+                    if lab_exams.record(assignment,email).get('removedAt'):
+                        continue
                     user=eagle._find_user(email) or {}
                     summary=lab_exams.student_summary(assignment,email)
                     # A teacher export includes graded records even before release.
@@ -385,6 +387,8 @@ def register(app, eagle):
                 _, assignment = load(identity, owner=True)
                 data = body()
                 action = data.get('action')
+                if action == 'incident_resume' and assignment.get('examPausedAt'):
+                    raise ValueError('Use Resume all to end the class-wide pause first.')
                 emails = data.get('emails', [])
                 roster = (eagle._find_class_by_id(assignment['targetClassId']) or {}).get('students', [])
                 if not isinstance(emails, list) or len(emails) > 1000 or any(not isinstance(e, str) or e not in roster for e in emails):

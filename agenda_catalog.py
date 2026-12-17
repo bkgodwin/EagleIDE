@@ -14,7 +14,7 @@ MAX_ENTRIES=512
 
 
 def _project(raw):
-    item={k:v for k,v in raw.items() if k in {'id','name','targetClassId','assignmentType','active','releasedAt','dueAt','fileControl','gradingCompletedAt','studentExtensions','sameDayExtensions','submissionAccess','allowSubmissionAnyTime','dueLockOverride','examMode','examOpen','examReviewPolicy','examDate','examStudyMaterials','examTimeLimitMinutes','examPauseOnViolation','examAttemptLimit','examSettings','examCurve'}}
+    item={k:v for k,v in raw.items() if k in {'id','name','targetClassId','assignmentType','active','releasedAt','dueAt','fileControl','gradingCompletedAt','studentExtensions','sameDayExtensions','submissionAccess','allowSubmissionAnyTime','dueLockOverride','examMode','examOpen','examPausedAt','examReviewPolicy','examDate','examStudyMaterials','examTimeLimitMinutes','examPauseOnViolation','examAttemptLimit','examSettings','examCurve'}}
     quiz=raw.get('quiz') or {}
     item['quiz']={'questions':[], 'totalPoints':quiz.get('totalPoints',sum(q.get('points',0) for q in quiz.get('questions',[])))}
     students={}
@@ -25,7 +25,7 @@ def _project(raw):
             q=attempt.get('quiz') or {}
             a['quiz']={'totalPoints':a.get('totalPoints',q.get('totalPoints',sum(v.get('points',0) for v in q.get('questions',[]))))}
             attempts.append(a)
-        students[email]={k:v for k,v in state.items() if k in {'access','retest','reopenFrom','makeupRequest'}}
+        students[email]={k:v for k,v in state.items() if k in {'access','retest','reopenFrom','makeupRequest','removedAt'}}
         students[email]['attempts']=attempts
     item['examStudents']=students
     return item

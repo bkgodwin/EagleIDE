@@ -17,15 +17,33 @@
   let masteryPollTimer = null;
   let pastAssignments = [];
   let examSequence = 0;
+  let examScope='', examFilter='all', examSearch='';
 
   async function renderExamsPane() {
     const pane=document.getElementById('studentExamsPane'),token=ctx().USER_TOKEN,classId=getClassId(),sequence=++examSequence;
     if(!pane)return;
     if(!token||!classId){pane.textContent='Select a class to view exams.';return;}
+    const scope=token+':'+classId;
+    if(examScope!==scope){examScope=scope;examFilter='all';examSearch='';}
     pane.textContent='Loading exams…';
     const current=()=>sequence===examSequence&&token===ctx().USER_TOKEN&&classId===getClassId();
-    try{const response=await fetch('/api/assignments',{headers:{'X-User-Token':token},cache:'no-store',signal:AbortSignal.timeout(15000)});const data=await response.json();if(!current())return;if(!response.ok||!data.ok)throw Error(data.error||'Could not load exams.');const exams=data.assignments.filter(a=>a.examMode&&a.targetClassId===classId).sort((a,b)=>String(b.examDate||'').localeCompare(String(a.examDate||'')));pane.innerHTML=exams.length?exams.map(window.ExamUI.card).join(''):'No exams for this class.';}
-    catch(e){if(current())pane.textContent=e.message;}
+    try {
+      const response=await fetch('/api/assignments',{headers:{'X-User-Token':token},cache:'no-store',signal:AbortSignal.timeout(15000)});
+      const data=await response.json();if(!current())return;
+      if(!response.ok||!data.ok)throw Error(data.error||'Could not load exams.');
+      const exams=data.assignments.filter(a=>a.examMode&&a.targetClassId===classId&&!a.exam?.removed).sort((a,b)=>String(b.examDate||'').localeCompare(String(a.examDate||'')));
+      const category=a=>['active','paused'].includes(a.exam?.status)?'active':a.exam?.attemptCount?'completed':'upcoming';
+      pane.innerHTML='<div class="student-exams-summary"><div><strong>'+exams.length+'</strong><span>Exams</span></div><div><strong>'+exams.filter(a=>category(a)==='active').length+'</strong><span>In progress</span></div><div><strong>'+exams.filter(a=>a.exam?.reportAvailable||a.exam?.reviewAvailable).length+'</strong><span>Released reviews or reports</span></div></div><div class="student-exams-toolbar"><label>Search exams<input type="search" data-exam-search placeholder="Exam name"></label><label>Show<select data-exam-filter><option value="all">All exams</option><option value="upcoming">Upcoming</option><option value="active">In progress / paused</option><option value="completed">Completed</option><option value="released">Released reviews &amp; reports</option></select></label><p data-exam-count role="status"></p></div><div class="student-exams-grid" data-exam-grid></div>';
+      const search=pane.querySelector('[data-exam-search]'),filter=pane.querySelector('[data-exam-filter]');
+      search.value=examSearch;filter.value=examFilter;
+      const render=()=>{
+        examSearch=search.value;examFilter=filter.value;
+        const visible=exams.filter(a=>(examFilter==='all'||examFilter==='released'&&(a.exam?.reportAvailable||a.exam?.reviewAvailable)||category(a)===examFilter)&&String(a.name).toLocaleLowerCase().includes(examSearch.trim().toLocaleLowerCase()));
+        pane.querySelector('[data-exam-count]').textContent=visible.length+' of '+exams.length+' exams';
+        pane.querySelector('[data-exam-grid]').innerHTML=visible.length?visible.map(window.ExamUI.card).join(''):'<p class="student-exams-empty">'+(exams.length?'No exams match this view.':'Your teacher has not assigned any exams for this class yet.')+'</p>';
+      };
+      search.oninput=filter.onchange=render;render();
+    }catch(e){if(current())pane.textContent=e.message;}
   }
 
   function ctx() {

@@ -656,8 +656,17 @@
       const disposeDocument=fullPage&&!embedded?content.documentView(overlay):null;
       const disposeContent=content?.mount(overlay,{assignmentId,classId:assignment.targetClassId||state.classId,student:!teacherPreview,teacherPreview,uploads:!readOnly}),floating=!fullPage&&content?.floating(overlay,{topRightOffset:()=> (state.workspace?.root.querySelector('.eagle-lab-workspace-toolbar')?.getBoundingClientRect().bottom || 0) + 8});
       let disposeExam,recovery,reviewTimer,refreshingExam=false,submissionReceipt=null;
-      const contentRevision=window.LabExams?.attempt()?.contentRevision||0;
-      if(quizData.examReview){overlay.querySelectorAll('[data-report-close] span').forEach(el=>el.textContent='Close review');overlay.querySelectorAll('[data-report-print]').forEach(el=>el.textContent='Print responses');}
+      const contentRevision=window.LabExams?.attempt()?.contentRevision||0, mountedAttemptId=window.LabExams?.attempt()?.id;
+      if(quizData.examReview){
+        overlay.querySelectorAll('[data-report-close] span').forEach(el=>el.textContent='Close review');
+        overlay.querySelectorAll('[data-report-print]').forEach(el=>el.textContent='Print responses');
+        overlay.querySelectorAll('.lab-report-question-meta>span:first-child').forEach(el=>el.textContent=el.textContent.replace(/^Section /,'Question '));
+        overlay.querySelector('.lab-report-progress').hidden=true;
+        const toolbar=document.createElement('section');toolbar.className='exam-review-overview';
+        toolbar.innerHTML=`<div><strong>Your submitted work</strong><p>${quizData.solutionsReleased?'Compare your original answers with the released solutions and teacher feedback.':'Your original answers are shown below. Solutions have not been released.'}</p></div><label>Released attempt<select data-review-attempt>${(quizData.attempts||[]).map((a,i)=>`<option value="${esc(a.id)}" ${a.id===quizData.attemptId?'selected':''}>Attempt ${a.number||i+1}${a.score!=null?' · '+Number(a.score).toFixed(1)+(quizData.totalPoints===100?'%':' points'):''}</option>`).join('')}</select></label>`;
+        overlay.querySelector('.lab-report-page').prepend(toolbar);
+        toolbar.querySelector('select').onchange=event=>openReportById(assignmentId,assignment,{review:true,attemptId:event.target.value});
+      }
       let progressFrame=0;
       const dispose=()=>{if(reviewTimer)clearInterval(reviewTimer);if(!submissionReceipt)recovery?.journal();recovery?.dispose();cancelAnimationFrame(progressFrame);overlay.querySelector('[data-incomplete-confirm]')?.cancelIncomplete?.();clearTimeout(timer);disposeExam?.();disposeContent?.();disposeNavigation?.();disposeDocument?.();floating?.dispose?.();overlay.remove();if(embedded&&$('labReportPlaceholder'))$('labReportPlaceholder').hidden=false;};
       let savedOkay=true,submitting=false,editVersion=0,savedVersion=0;
@@ -818,7 +827,15 @@
         if(!await window.LabExams.begin(assignment))return true;
         const fresh=window.LabExams.takeOpening();
         const local=reportResponses(questions,overlay,true).responses,remote=new Map((fresh?.draft?.responses||[]).map(r=>[r.questionId,r.answer]));
-        if(!fresh?.draft||remote.size!==local.length||!local.every(r=>window.LabDiagramModel?.equal?.(remote.get(r.questionId),r.answer)??JSON.stringify(remote.get(r.questionId))===JSON.stringify(r.answer)))return false;
+        if(!fresh?.draft||fresh.attempt?.id!==mountedAttemptId||(fresh.attempt?.contentRevision||0)!==contentRevision)return false;
+        const sameAnswers=remote.size===local.length&&local.every(r=>window.LabDiagramModel?.equal?.(remote.get(r.questionId),r.answer)??JSON.stringify(remote.get(r.questionId))===JSON.stringify(r.answer));
+        if(!sameAnswers){
+          // A teacher pause may beat the last autosave. Keep that leased tab's
+          // unsaved work when the server draft has not changed in the meantime.
+          // A new server revision can contain approved recovery; never overwrite it.
+          if(fresh.draft.revision!==revision||conflicted||editVersion===savedVersion)return false;
+          savedOkay=false;await save();return true;
+        }
         revision=fresh.draft.revision;conflicted=false;savedOkay=true;savedVersion=editVersion;saveState.textContent='Saved';return true;
       };
       state.report={root:overlay,assignmentId,examReview:!!quizData.examReview,save,close,resume,refreshExam,restore:()=>floating?floating.restore(true):panel.querySelector('h2')?.scrollIntoView({block:'nearest'}),dirty:()=>!savedOkay||!!disposeContent?.pendingUploads?.(),session:reportSession,cancel:dispose};

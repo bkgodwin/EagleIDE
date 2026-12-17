@@ -10803,6 +10803,8 @@ def get_assignments():
         target_class = a.get("targetClassId")
         if not target_class or target_class not in class_ids or not (a.get("releasedAt") or a.get("active")):
             continue
+        if lab_exams.enabled(a) and lab_exams.record(a, user.get('email') or '').get('removedAt'):
+            continue
         visible_assignments.append(_student_assignment_payload(a, user.get("email") or ""))
     return jsonify(ok=True, assignments=visible_assignments, isAdmin=False, isTeacher=False, canManage=False)
 
