@@ -139,6 +139,13 @@ def main():
                 from flask import request
                 prompt=(request.get_json(silent=True) or {}).get('prompt','')
                 text='AI browser fixture response.'
+                if prompt.startswith('Evaluate this Python challenge submission.'):
+                    context = json.loads(prompt.split('\nCONTEXT:\n', 1)[1])
+                    relevant = 'Hello, World!' in context['code']
+                    rating = {'rating': 4 if relevant else 0, 'evidence': "print('Hello, World!')" if relevant else ''}
+                    text = json.dumps({'relevant': relevant, 'summary': 'Correct output.' if relevant else 'This code is unrelated to the challenge.',
+                        'requirements': [rating for _ in context['requirements']], 'correctness': rating, 'quality': rating,
+                        'improvements': ['Check output capitalization.', 'Test for extra output lines.', 'Keep the output expression readable.']})
                 if prompt.startswith('Identify what this question assesses'):
                     text=json.dumps({'coverage':['Reasoning', 'Foundations']})
                 if 'teacher-facing exam analysis' in prompt.split('\n', 1)[0]:

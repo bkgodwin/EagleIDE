@@ -200,5 +200,36 @@ class OpenRouterTests(unittest.TestCase):
         self.assertTrue(result['ok'],result);self.assertEqual(json.loads(result['text']),[1,2])
         self.assertEqual(post.call_args.kwargs['json']['response_format']['json_schema']['schema']['type'],'object')
 
+    def test_challenges_use_configured_router_grader_with_thinking_forced_off(self):
+        self.connect()
+        eagle._update_config({'ai_thinking': {'grading': True}})
+        metadata = {'supported_parameters': ['reasoning', 'structured_outputs'], 'reasoning': {'mandatory': False}}
+        with patch.object(openrouter_ai, 'model_metadata', return_value=metadata), \
+             patch.object(eagle.requests, 'post', return_value=self.completion()) as post:
+            result = eagle.call_ollama_generate('', '', 'Challenge provider check', feature='grading',
+                request_kind='challenge-grading', thinking=True, request_identity='teacher:fixture', use_cache=False)
+        self.assertTrue(result['ok'], result)
+        payload = post.call_args.kwargs['json']
+        self.assertEqual(payload['model'], 'fixture/grading')
+        self.assertEqual(payload['reasoning'], {'enabled': False, 'exclude': True})
+        with patch.object(openrouter_ai, 'model_metadata', return_value={'reasoning': {'mandatory': True}}), \
+             patch.object(eagle.requests, 'post') as post:
+            result = eagle.call_ollama_generate('', '', 'Mandatory thinking', feature='grading',
+                request_kind='challenge-grading', request_identity='teacher:fixture', use_cache=False)
+        self.assertEqual(result['status'], 422)
+        post.assert_not_called()
+
+    def test_challenges_force_ollama_thinking_off_without_changing_other_grading(self):
+        eagle._update_config({'ai_thinking': {'grading': True}})
+        with patch.object(eagle.requests, 'post', return_value=Response({'response': 'Grade', 'done': True})) as post:
+            result = eagle.call_ollama_generate('http://127.0.0.1:11434', 'fixture', 'Challenge local check',
+                feature='grading', request_kind='challenge-grading', request_identity='teacher:fixture', use_cache=False)
+            self.assertTrue(result['ok'], result)
+            self.assertIs(post.call_args.kwargs['json']['think'], False)
+            result = eagle.call_ollama_generate('http://127.0.0.1:11434', 'fixture', 'Ordinary local check',
+                feature='grading', request_identity='teacher:fixture', use_cache=False)
+            self.assertTrue(result['ok'], result)
+            self.assertIs(post.call_args.kwargs['json']['think'], True)
+
 
 if __name__=='__main__':unittest.main()

@@ -33,6 +33,8 @@ Required runtime components:
 |-- exam_analytics.py            Unified coverage, student evidence, and question-score analysis
 |-- lab_exam_reports.py          Class statistics, CSV and individual-page PDF reports
 |-- openrouter_ai.py             Private provider settings, key-filtered model catalog and bounded OpenRouter transport
+|-- challenge_practice.py        Python catalog, static/evidence validation, difficulty points and medal rules
+|-- challenge_routes.py          Private progress, random rolls, authoritative grade-and-save and retry revisions
 |-- exam_question_ai.py          Authenticated, validated AI question proposals and remix without exam mutations
 |-- spa_assets.py                Content versions for IDE scripts and stylesheet imports
 |-- assignment_workflow.py       Private deadlines/windows, submission bundles/history, and previews
@@ -121,6 +123,7 @@ Required runtime components:
 |       |-- lab-infra-settings.js Lazy class-owner Infra settings and on-demand progress
 |       |-- feature-loader.js    On-demand loading for large optional browser features
 |       |-- app-core.js          Active main UI state, APIs, sockets, auth, files, quizzes, admin
+|       |-- challenges.js        Searchable Python studio, editor-buffer submission, feedback and sortable medals
 |       |-- active-class.js      Account-scoped remembered class choice, validated against current membership
 |       |-- teacher-assignments.js Teacher assignment library, section navigation, draft retention, and composer presentation
 |       |-- assignment-workflow.js Collapsed assignment cards, attachments, feedback, and presentation
@@ -2167,3 +2170,33 @@ scoped search and status filters. New browser checks in
 removal/restoration and original answers alongside solutions in both themes and
 viewport sizes. `test_exam_dashboard_controls.py` covers clock, access, evidence
 and membership boundaries.
+
+
+## Python challenge practice
+
+`challenge_practice.py` owns the 250-row Python CSV catalog, difficulty maxima
+(10–50), increasing rigor, bounded non-executing AST/evidence checks and medal
+rules. `challenge_routes.py` registers catalog/random/leaderboard and the shared
+score/submit grade-and-save flow. Reuse app auth, dispatcher and `_lb_lock`;
+never accept browser scores, prompts or maxima as authority. Requests bind a
+catalog ID and visible Python buffer, force thinking off with the internal
+`challenge-grading` kind, recheck current access/content after AI and reject stale
+retry revisions. Mandatory-reasoning OpenRouter models must fail with configuration
+guidance. Positive rubric ratings require exact non-comment/non-string source
+evidence. Scores are server-computed; invalid results never replace prior work.
+
+Keep all 100 original IDs stable when editing CSV prompts. Scores remain in the
+existing private `challenge_scores.json` backup root, additive with feedback and
+revision fields; source is not persisted. Each task's latest attempt (including a
+lower retry or zero) contributes to points and its single highest eligible medal.
+Bronze is 60%+, silver 80%+ at level 2+, gold 95%+ at level 3+. Placement is raw
+points + 10 bronze + 30 silver + 75 gold; keep tie rules, projections and displayed
+formula consistent. Class roster reads expose display names, never emails.
+
+The eager `challenges.js` module reads `getEditorSnapshot` at submit time and
+never replaces IDE work. `features/challenges.css` owns square, responsive studio
+styles; tables scroll inside their section. Clear progress and reject stale
+responses on account/class changes. Staff preview cannot record student scores.
+`docs/PYTHON_CHALLENGES.md`, `tests/test_challenges.py`, provider transport tests
+in `test_openrouter_ai.py`, and `tests/challenges_browser_checks.mjs` document and
+verify the flow. The browser test starts the synthetic `--mock-ai` fixture only.
