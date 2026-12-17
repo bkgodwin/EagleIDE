@@ -96,6 +96,7 @@
   }
 
   function loadAsset(src) {
+    src = window.EagleIDE?.assetUrl?.(src) || src;
     return src.includes('.css?') || src.endsWith('.css') ? loadStylesheet(src) : loadScript(src);
   }
 

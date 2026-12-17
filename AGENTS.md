@@ -271,7 +271,16 @@ Public agendas list teacher display names and class names through `public_lesson
 
 The compact shared header lives in `features/site-shell.css`. Wiki controls stay in the context row below it, including the persistent Show/Hide Contents button. Infra fills the Lab viewport; The Lab wordmark returns home. `tests/test_public_access.py` and `tests/public_access_browser_checks.mjs` cover the new access model. The browser fixture's `--public-access` flag seeds only synthetic classless/teacher/student records.
 
-Direct document assets are fingerprinted by `spa_assets.py`; lazy assets in `feature-loader.js` still use explicit immutable version URLs. Bump the lazy URL whenever its file changes, especially when removing DOM controls. Otherwise returning browsers can execute an old script against new markup and fail before exporting its API. `tests/infra_startup_browser_checks.mjs` checks teacher, student, and guest Infra startup against legacy cached responses.
+Direct document assets are fingerprinted by `spa_assets.py`. `site-update.js`
+adds the process-cached release fingerprint to lazy assets in `feature-loader.js`
+and the Wi-Fi worker; deploy the complete source tree before restarting the
+application. Direct document/CSS rendering reuses bounded cached bytes while
+checking source/dependency stat signatures. All SPA entry routes revalidate.
+Existing health probes carry the release fingerprint, so clean Home visits and
+browser-history restores refresh after updates. Exams, other surfaces, dialogs
+and unsaved work defer reload. Keep new dynamic asset paths behind `assetUrl`.
+`tests/infra_startup_browser_checks.mjs` checks teacher, student, and guest Infra
+startup against legacy cached responses.
 
 ## Architectural Boundaries
 
@@ -1267,7 +1276,13 @@ installed Chromium browser, and `EAGLE_TOOL_SCREENSHOT_DIR` to a scratch folder.
 
 ### Frontend
 
-Workspace file and notebook saves use HTTP. The connection controller staggers health checks and waits for the saved session before resuming writes after a restart. `/health` exposes a per-process instance header, and a temporary account-store failure preserves the saved session cookie. Socket.IO connectivity gates execution separately. A busy password queue returns HTTP 503 with Retry-After, and the browser allows one staggered retry after that response.
+Workspace file and notebook saves use HTTP. The connection controller starts the
+initial health/session check immediately and staggers later checks/retries. The
+header shows a pending sign-in status until validation and confirmed identity
+before class metadata finishes. Restart recovery still gates writes. `/health`
+exposes process instance/release headers; temporary account-store failure keeps
+the saved cookie. Socket.IO gates execution separately. A busy password queue
+returns HTTP 503 with Retry-After and one staggered browser retry.
 
 Classroom reconnects send one acknowledged join per class and socket. The server coalesces presence snapshots per classroom and checks current account and class access before sending to room recipients. Point account lookups copy only the matching record from the account catalog, with the existing file-change invalidation.
 
@@ -1927,6 +1942,30 @@ Before handing work back:
 3. Exercise the affected browser flow for UI or Socket.IO changes.
 4. Confirm authorization and path boundaries for new server behavior.
 5. Update this file if the repository map, startup process, tests, or architectural boundaries changed.
+
+## December visit, agenda and editor improvements
+
+Wiki contents use an overlay closed by default through 1180px; wide desktop
+contents still reserve space. Agenda hosts are inline-size containers: at 1280px
+of actual content width or less, days stack rather than compressing exam cards.
+Keep print and explicit embed layouts independent of these Home container rules.
+
+Python completion recognizes inherited members, custom receiver names, properties,
+static/class methods and typed member returns. Private mangled names are offered
+only in their defining class; ordinary Python runtime semantics remain unchanged.
+Decorator completions include empty `@`, builtins, imported and local functions;
+Python meta tokens use the callable tone in nonlegacy palettes. Concurrent coding
+editors share only pending catalog transport, with an eight-second deadline.
+Completed catalogs are not shared in memory; HTTP private revalidation uses an
+ETag incorporating current module policy.
+
+`tests/dec26_browser_checks.mjs` uses the isolated lesson-plan fixture and existing
+EAGLE_LAB_* settings in Chromium or WebKit. It checks identity before delayed class
+metadata, both themes at 390/820/1024/1180/1440/1920px, sidebar controls, catalog
+revalidation, lazy release URLs, actual self/decorator completion/color and clean
+Home refresh. `site_update_ui.test.js` checks deferred updates during unsaved work,
+exams and dialogs. `Performance_plan_Dec26.md` is a proposal only: do not treat its
+hardware budgets, process pools or priority lanes as implemented or benchmarked.
 
 
 ## Live exam corrections and admission

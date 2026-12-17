@@ -1031,6 +1031,19 @@ class ExecutionLimitTestCase(unittest.TestCase):
         self.assertNotIn("subprocess", modules)
         self.assertGreater(len(payload["entries"]), 400)
 
+    def test_autocomplete_catalog_revalidates_and_module_policy_changes_invalidate_it(self):
+        response = self.http.get('/api/autocomplete/catalog')
+        self.assertIn('private', response.headers['Cache-Control'])
+        etag = response.headers['ETag']
+        unchanged = self.http.get('/api/autocomplete/catalog', headers={'If-None-Match': etag})
+        self.assertEqual(unchanged.status_code, 304)
+        self.assertEqual(unchanged.data, b'')
+        with mock.patch.object(eagle, '_load_config', return_value={'python_module_access': {'time': False}}):
+            changed = self.http.get('/api/autocomplete/catalog', headers={'If-None-Match': etag})
+        self.assertEqual(changed.status_code, 200)
+        self.assertNotEqual(changed.headers['ETag'], etag)
+        self.assertNotIn('time', {row['name'] for row in changed.get_json()['modules']})
+
     def test_admin_disabled_module_is_rejected_by_worker(self):
         client = self._socket()
         settings = {

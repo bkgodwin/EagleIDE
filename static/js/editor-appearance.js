@@ -177,6 +177,9 @@
         const base = original(config, options);
         return { ...base, token(stream, state) {
           const style = base.token(stream, state);
+          // CodeMirror's Python mode reports @names as "meta". Give the
+          // decorator the same semantic tone as a callable, including @property.
+          if (name === 'python' && !config.eagleLegacyColors && style === 'meta') return `${style} eagle-call`;
           if (config.eagleLegacyColors || !/(?:^|\s)(?:variable(?:-2)?|property|builtin|def)(?:\s|$)/.test(style || '')) return style;
           const prefix = stream.string.slice(0, stream.start);
           const suffix = stream.string.slice(stream.pos);

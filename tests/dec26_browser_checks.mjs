@@ -1,0 +1,88 @@
+// Synthetic, temporary accounts only. No live classroom or external AI calls.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdirSync} from 'node:fs';
+import {isAbsolute,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const module=process.env.EAGLE_LAB_PLAYWRIGHT_MODULE||'playwright';
+const {chromium,webkit}=await import(isAbsolute(module)?pathToFileURL(module).href:module);
+const fixture=spawn(process.env.EAGLE_LAB_PYTHON||'python',['-X','utf8','tests/lesson_plan_browser_fixture.py'],{cwd:new URL('..',import.meta.url),stdio:['ignore','pipe','pipe']});
+let logs='',browser,fixtureWeek;
+fixture.stderr.on('data',data=>logs=(logs+data).slice(-5000));
+try {
+  const base=await new Promise((resolve,reject)=>{
+    let output='';const timeout=setTimeout(()=>reject(Error(logs)),30000);
+    fixture.on('error',reject);fixture.on('exit',code=>reject(Error(`Fixture exited ${code}: ${logs}`)));
+    fixture.stdout.on('data',data=>{output+=data;for(const line of output.split(/\r?\n/))try{const info=JSON.parse(line);if(info.url){fixtureWeek=info.week;clearTimeout(timeout);resolve(info.url);}}catch{}});
+  });
+  const engine=process.env.EAGLE_LAB_TEST_ENGINE==='webkit'?'webkit':'chromium';
+  browser=await(engine==='webkit'?webkit:chromium).launch({headless:true,...(engine==='chromium'&&process.env.EAGLE_LAB_BROWSER?{executablePath:process.env.EAGLE_LAB_BROWSER}:{})});
+  const ctx=await browser.newContext({viewport:{width:1440,height:1000},hasTouch:engine==='webkit',isMobile:engine==='webkit'});
+  const exam=await ctx.request.post(base+'/api/exams/save',{headers:{'X-Teacher-Token':'agenda-teacher'},data:{name:'Responsive exam: Python classes and methods',examTopics:'Classes',classIds:['agenda-class'],batchId:'d'.repeat(32),examDate:fixtureWeek,examTimeLimitMinutes:15,examPauseOnViolation:false,quiz:{questions:[{id:'classes',type:'written',question:'Explain name mangling.',points:1}]}}});
+  assert.equal(exam.status(),200,await exam.text());
+  await ctx.addInitScript(()=>sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({userToken:'agenda-student',currentUser:{email:'student@example.test',name:'Fixture Student',role:'student'}})));
+  const page=await ctx.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+  let releaseClasses;
+  const gate=new Promise(resolve=>releaseClasses=resolve);
+  await page.route('**/api/classes/current',async route=>{await gate;await route.continue();});
+  const started=Date.now();
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>!document.body.classList.contains('auth-pending'));
+  assert.equal(await page.locator('#loginBtn').isVisible(),false);
+  assert.equal(await page.locator('#signOutBtn').evaluate(el=>el.style.display!=='none'),true,'Confirmed account controls are ready before class metadata');
+  console.log(`Confirmed identity before class metadata in ${Date.now()-started}ms (local fixture)`);
+  releaseClasses();await page.unrouteAll({behavior:'wait'});
+  await page.waitForFunction(()=>EagleIDE.getContext().studentClasses.some(item=>item.id==='agenda-class'));
+  await page.locator('#studentLessonPlanHost .lesson-plan-day').first().waitFor();
+  for(const light of [false,true])for(const width of [390,820,1024,1180,1440,1920]) {
+    await page.setViewportSize({width,height:1000});
+    await page.evaluate(light=>document.body.classList.toggle('light-mode',light),light);
+    if(width<=1180)await page.waitForFunction(()=>document.getElementById('wikiNavBtn').getAttribute('aria-expanded')==='false');
+    if(width<=1180)await page.waitForFunction(()=>document.getElementById('wikiNavDrawer').getBoundingClientRect().right<=0);
+    if(width<=1180)assert.equal(await page.locator('#wikiNavBtn').getAttribute('aria-expanded'),'false',`Contents collapsed at ${width}`);
+    const grid=page.locator('#studentLessonPlanHost .lesson-plan-week-grid');
+    const dimensions=await grid.evaluate(el=>({width:el.getBoundingClientRect().width,columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,overflow:el.scrollWidth>el.clientWidth+1}));
+    assert.equal(dimensions.overflow,false,`Agenda has no horizontal overflow at ${width}`);
+    if(dimensions.width<=1280)assert.equal(dimensions.columns,1,`Readable agenda at ${width}`);
+    if(width===1920)assert.equal(dimensions.columns,5,'Wide agenda retains five days');
+    const card=page.locator('#studentLessonPlanHost .agenda-exam-card').first();
+    const examSize=await card.evaluate(el=>({width:el.getBoundingClientRect().width,overflow:el.scrollWidth>el.clientWidth+1}));
+    assert.ok(examSize.width>=220,`Exam remains readable at ${width}`);assert.equal(examSize.overflow,false);
+    if(process.env.EAGLE_LAB_SCREENSHOT_DIR){mkdirSync(process.env.EAGLE_LAB_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:join(process.env.EAGLE_LAB_SCREENSHOT_DIR,`dec26-${engine}-${width}-${light?'light':'dark'}.png`)});}
+  }
+  await page.setViewportSize({width:1024,height:1000});await page.locator('#wikiNavBtn').click();
+  assert.equal(await page.locator('#wikiNavBtn').getAttribute('aria-expanded'),'true');
+  await page.locator('#wikiNavCloseBtn').click();
+  const catalog=await ctx.request.get(base+'/api/autocomplete/catalog');
+  assert.equal((await ctx.request.get(base+'/api/autocomplete/catalog',{headers:{'If-None-Match':catalog.headers().etag}})).status(),304);
+  const featureRequest=page.waitForRequest(request=>request.url().includes('/static/js/student-exam-report.js'));
+  await page.evaluate(()=>EagleFeatures.load('studentExamReport'));
+  assert.ok(new URL((await featureRequest).url()).searchParams.get('release'));
+  await page.locator('#ideViewBtn').click();
+  const source='class Base:\n    def inherited(self):\n        return 1\nclass Child(Base):\n    @property\n    def label(self) -> str:\n        return "label"\n    def work(self):\n        self.count = 3\n        self.';
+  await page.evaluate(source=>{const cm=window.eagleEditor;cm.setValue(source);cm.setCursor({line:9,ch:13});window.eagleCompletionEngine.setEnabled(true);window.eagleCompletionEngine.check();},source);
+  await page.locator('.eagle-completion-popup:not(.hidden)').waitFor();
+  const suggestions=await page.evaluate(()=>window.eagleCompletionEngine.getSuggestions().map(item=>item.name));
+  for(const name of ['inherited','label','count'])assert.ok(suggestions.includes(name),name);
+  await page.evaluate(()=>{const cm=window.eagleEditor;cm.setValue('class Demo:\n    @stat');cm.setCursor({line:1,ch:9});window.eagleCompletionEngine.check();});
+  assert.ok((await page.evaluate(()=>window.eagleCompletionEngine.getSuggestions().map(item=>item.name))).includes('staticmethod'));
+  await page.evaluate(()=>{window.eagleCompletionEngine.hide();window.eagleEditor.setValue('@property\ndef label():\n    return 1');});
+  await page.waitForFunction(()=>document.querySelector('.cm-meta.cm-eagle-call'));
+  await page.goto(base,{waitUntil:'networkidle'});
+  await page.waitForFunction(()=>EagleIDE.getContext().studentClasses.length&&EagleIDE.canRefreshForUpdate());
+  const health=await ctx.request.get(base+'/health');assert.ok(health.headers()['x-eagleide-release']);
+  for(const path of ['/','/ide','/lab','/wiki','/wiki/example','/standards-coverage'])assert.match((await ctx.request.get(base+path)).headers()['cache-control'],/must-revalidate/);
+  const nav=page.waitForEvent('framenavigated',frame=>frame===page.mainFrame());
+  await page.evaluate(()=>EagleIDE.siteUpdate.observe('synthetic-next-release'));
+  await nav;await page.waitForLoadState('networkidle');
+  const teacherContext=await browser.newContext({viewport:{width:1440,height:1000}});
+  await teacherContext.addInitScript(()=>sessionStorage.setItem('eagle-auth-session-v1',JSON.stringify({teacherToken:'agenda-teacher',currentTeacher:{email:'teacher@example.test',role:'teacher'}})));
+  const teacher=await teacherContext.newPage();teacher.on('pageerror',error=>errors.push(error.message));
+  await teacher.goto(base,{waitUntil:'networkidle'});
+  await teacher.waitForFunction(()=>EagleIDE.getContext().teacherClasses.length>0);
+  await teacher.evaluate(assignment=>EagleFeatures.openExamDashboard(assignment),(await exam.json()).assignments[0]);
+  await teacher.waitForFunction(()=>document.body.classList.contains('exam-monitor-mode'));
+  await teacherContext.close();
+  assert.deepEqual(errors,[]);
+  console.log(`PASS ${engine}: session startup, agenda themes/sizes, contents toggle, catalog ETag, lazy release URLs, self/decorator completion/color and clean-visit refresh`);
+} catch(error){console.error(logs);throw error;}finally{await browser?.close();fixture.kill();}

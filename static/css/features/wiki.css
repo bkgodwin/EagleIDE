@@ -633,9 +633,9 @@ body:not(.wiki-mode) .wiki-top-search input::placeholder { color: rgba(11, 37, 6
   border-width: 0 1px 0 0;
 }
 body.wiki-sidebar-hidden .wiki-nav-drawer { display: block; transform: translateX(-105%); }
-/* Desktop and landscape tablets reserve space for open contents. The drawer
+/* Wide desktops reserve space for open contents. The drawer
    must not cover the lesson plan or article underneath it. */
-@media (min-width: 821px) {
+@media (min-width: 1181px) {
   .wiki-nav-drawer {
     position: relative;
     inset: auto;
@@ -970,6 +970,9 @@ body.wiki-mode .topbar-primary *,
   .wiki-home-banner-fields,.wiki-home-content-fields { grid-template-columns: 1fr; }
   .wiki-admin-standard-row { grid-template-columns: minmax(120px,.45fr) minmax(200px,1.55fr) auto; }
   .wiki-analytics-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 1180px) {
   .wiki-nav-drawer,
   body.wiki-sidebar-hidden .wiki-nav-drawer {
     display: block;

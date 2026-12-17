@@ -7023,7 +7023,8 @@ def api_autocomplete_catalog():
     modules = autocomplete_module_catalog(runtime_settings.get("python_module_access"))
     response = jsonify(ok=True, entries=rows, modules=modules)
     response.headers["Cache-Control"] = "private, max-age=0, must-revalidate"
-    return response
+    response.set_etag(hashlib.sha256(response.get_data()).hexdigest())
+    return response.make_conditional(request)
 
 def _read_exception_help_rows() -> list[dict]:
     global _exception_help_cache_mtime, _exception_help_cache_rows
@@ -7240,7 +7241,9 @@ def assistant_chat():
 @app.get("/wiki/<path:wiki_path>")
 def spa_route(wiki_path: str = ""):
     content = spa_assets.render_document(BASE_DIR / "index.html", Path(app.static_folder))
-    return send_file(BytesIO(content), mimetype="text/html", etag=spa_assets.fingerprint(content))
+    response = send_file(BytesIO(content), mimetype="text/html", etag=spa_assets.fingerprint(content))
+    response.headers["Cache-Control"] = "no-cache, max-age=0, must-revalidate"
+    return response
 
 
 @app.get("/network")
@@ -14238,6 +14241,7 @@ def admin_server_health():
 def health():
     response = jsonify(ok=True)
     response.headers["X-EagleIDE-Instance"] = _server_connection_id
+    response.headers["X-EagleIDE-Release"] = spa_assets.deployment_version(BASE_DIR / "index.html", Path(app.static_folder))
     response.headers["Cache-Control"] = "no-store"
     return response
 

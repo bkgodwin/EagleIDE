@@ -137,3 +137,7 @@ body:not(.external-tool-mode) #topbarPrimary > #classSelectorWrap .class-selecto
 label:is([for=teacherClassesActiveSelect],[for=teacherAssignmentsClassSelect],[for=teacherReportsClassSelect],[for=teacherNotebookClassSelect],[for=eagleLabTeacherClassSelect]),
 label:has(>#lessonPlanTeacherClass) { display:none!important; }
 @media(max-width:600px) { #classSelectorWrap .control-label { display:none; }body:not(.external-tool-mode) #topbarPrimary > #classSelectorWrap { margin-left:0; width:110px; } }
+/* Do not flash guest sign-in controls while the saved session is verified. */
+#authRestoreStatus { display:none; font-size:12px; }
+body.auth-pending #authRestoreStatus { display:inline; }
+body.auth-pending #guestBadge,body.auth-pending #loginBtn { display:none !important; }

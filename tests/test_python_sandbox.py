@@ -25,6 +25,33 @@ WORKER = BASE_DIR / "sandbox_worker.py"
 
 
 class PythonSandboxPolicyTests(unittest.TestCase):
+    def test_private_names_use_python_mangling_not_enforced_visibility(self):
+        source = '''class Box:
+    def __init__(self):
+        self.__value = 4
+    def read(self):
+        return self.__value
+class Child(Box):
+    def probe(self):
+        return self._Box__value
+box = Box()
+print(box.read(), box._Box__value, getattr(box, "_Box__value"))
+try:
+    print(box.__value)
+except AttributeError:
+    print("unmangled read rejected")
+box.__value = 9
+print(box.__value, box.read())
+print(Child().probe())
+'''
+        with tempfile.TemporaryDirectory() as temporary:
+            result = self._run_worker(Path(temporary), source)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('4 4 4', result.stdout)
+        self.assertIn('unmangled read rejected', result.stdout)
+        self.assertIn('9 4', result.stdout)
+        self.assertIn("Line 10: access to private member '_Box__value'", result.stderr)
+
     def test_student_environment_does_not_expose_worker_control_values(self):
         with tempfile.TemporaryDirectory() as temporary:
             result = self._run_worker(Path(temporary), "import os\nprint(sorted(key for key in os.environ if key.startswith('EAGLE_')))\n")

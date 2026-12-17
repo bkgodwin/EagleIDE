@@ -72,6 +72,7 @@
         // A newer HTTP or browser-offline failure wins over this probe.
         if (startedRevision !== revision || navigator.onLine === false) return false;
         if (!response) { restoringSession = false; failures++; setLost(true); return false; }
+        ide.siteUpdate?.observe(response.headers?.get('X-EagleIDE-Release'));
         const nextInstance = response.headers?.get('X-EagleIDE-Instance') || instance;
         const restarted = !!instance && instance !== nextInstance;
         const session = prepareSession?.({ restarted, reconnecting: lost });
@@ -141,7 +142,7 @@
   }
   window.addEventListener('offline', reportFailure);
   window.addEventListener('online', () => schedule(0));
-  window.addEventListener('pageshow', () => schedule(0));
+  window.addEventListener('pageshow', event => event.persisted ? check() : schedule(0));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(0); });
   window.addEventListener('beforeunload', event => {
     if (!lost) return;
@@ -149,7 +150,8 @@
   });
   document.getElementById('connectionRetryBtn')?.addEventListener('click', check);
   ide.connection = { isLost: () => lost, canRun: () => !lost && !!socket?.connected, request, check, reportFailure,
-    prepareSession(handler) { prepareSession = handler; },
+    // Restore immediately. Only subsequent probes/retries need classroom jitter.
+    prepareSession(handler) { prepareSession = handler; if (!instance) check(); },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }, message };
   window.addEventListener('eagle-socket-ready', event => bindSocket(event.detail.socket));
   render();

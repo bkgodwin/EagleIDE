@@ -3,6 +3,64 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const autocomplete = require('../static/js/autocomplete.js');
 
+test('self, inherited members, properties and method return values complete without leaking private names', () => {
+  const source = `class Base:
+    def inherited(self):
+        self.__secret = 4
+        self.title = "base"
+class Child(Base):
+    @property
+    def label(self) -> str:
+        return self.title
+    def clone(self) -> "Child":
+        return Child()
+    @staticmethod
+    def keep(self, value):
+        return value
+    def work(this):
+        this.count = 3
+        this.
+item = Child()`;
+  const analysis = autocomplete.analyzePython(source);
+  const suggest = (object, currentClass = 'Child', currentReceiver = 'this') => autocomplete.buildSuggestionSet({
+    language:'python', analysis, currentClass, currentReceiver,
+    context:{mode:'member',object,partial:''}
+  });
+  const names = suggest('this').map(item => item.name);
+  for (const name of ['inherited','title','label','clone','count']) assert.ok(names.includes(name), name);
+  assert.ok(!names.includes('__secret'));
+  assert.equal(suggest('this').find(item => item.name === 'label').kind, 'attribute');
+  assert.equal(analysis.methods.get('Child').find(item => item.name === 'keep').signature, '(self, value)');
+  assert.equal(analysis.classAtLine[15], 'Child');
+  assert.equal(analysis.receiverAtLine[15], 'this');
+  assert.ok(suggest('self.clone()').some(item => item.name === 'label'));
+  assert.ok(suggest('Child()').some(item => item.name === 'label'));
+  assert.ok(suggest('self', 'Base').some(item => item.name === '__secret'));
+  assert.ok(!suggest('item', '').some(item => item.name === '__secret'));
+});
+
+test('decorator completion supports an empty @, builtins, imports and custom functions', () => {
+  const analysis = autocomplete.analyzePython('from functools import cache\ndef logged(fn):\n    return fn');
+  const names = line => autocomplete.buildSuggestionSet({language:'python',analysis,
+    context:autocomplete.contextAt(line,line.length)}).map(item => item.name);
+  for (const name of ['property','classmethod','staticmethod','logged','cache']) assert.ok(names('    @').includes(name));
+  assert.deepEqual(names('@stat'), ['staticmethod']);
+  assert.deepEqual(names('# @stat'), []);
+});
+
+test('concurrent coding editors share one catalog request and disabling one preserves the others', async () => {
+  let calls=0, release;
+  const fetch = () => { calls++; return new Promise(resolve => { release=resolve; }); };
+  const make = () => autocomplete.createEngine({on(){}}, {fetch, document:null, window:null});
+  const first=make(), second=make();
+  assert.equal(calls,1);
+  first.setEnabled(false);
+  release({ok:true,json:async()=>({entries:[],modules:[]})});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(second.isEnabled(),true);
+  second.setEnabled(false);
+});
+
 test('dataclass fields, aliased imports, and generated constructor help retain annotations', () => {
   const result = autocomplete.analyzePython(`from dataclasses import (dataclass as record, field, KW_ONLY, InitVar)
 from typing import ClassVar

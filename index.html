@@ -48,8 +48,9 @@
   <link rel="stylesheet" href="/static/css/main.css?v=20261217-dashboard-controls">
   <link rel="stylesheet" href="/_eagle/backup/standby.css">
   <script src="/_eagle/backup/standby.js" defer></script>
+  <meta name="eagle-release" content="">
 </head>
-<body class="wiki-mode">
+<body class="wiki-mode auth-pending">
     <div class="app-shell">
   <div id="connectionWarning" class="connection-warning" role="alert" hidden>
     <span><strong id="connectionWarningTitle">Reconnecting to EagleIDE.</strong> Keep this tab open. You can continue editing while EagleIDE reconnects.</span>
@@ -137,6 +138,7 @@
       <span id="workspaceHistoryStatus" class="workspace-history-status ide-only" role="status"></span>
       <button class="btn secondary ide-only" id="saveDraftBtn" type="button" style="display:none;">Save Draft</button>
       <span id="editorLiveIndicator" class="live-indicator chip chip--live ide-only">Live</span>
+      <span id="authRestoreStatus" role="status">Restoring sign-in…</span>
       <span class="guest-badge chip" id="guestBadge">Guest</span>
       <button class="btn secondary ide-only" id="notebookOpenBtn" title="Open notebook" aria-label="Open notebook" style="display:none;"><span aria-hidden="true">📓</span><span class="topbar-action-label">Notebook</span></button>
       <button class="btn btn--admin" id="loginBtn" title="Login">Sign In</button>
@@ -2443,6 +2445,7 @@
 
   <script src="/static/js/app.js"></script>
   <script src="/static/js/connection.js?v=20261011-files-5"></script>
+  <script src="/static/js/site-update.js?v=20261217"></script>
   <script src="/static/js/feature-loader.js?v=20261217-dashboard-controls"></script>
   <script src="/static/js/ui/modal.js"></script>
   <script src="/static/js/lazy-libs.js?v=20261021-security-1"></script>

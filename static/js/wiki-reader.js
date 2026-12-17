@@ -373,7 +373,7 @@
   }
 
   function compactSidebar() {
-    return window.matchMedia('(max-width: 820px)').matches;
+    return window.matchMedia('(max-width: 1180px)').matches;
   }
 
   function sidebarOpen() {

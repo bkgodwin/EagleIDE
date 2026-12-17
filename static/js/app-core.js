@@ -1371,6 +1371,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
       const prev = window.EagleIDE || {};
       window.EagleIDE = {
         ...prev,
+        canRefreshForUpdate: () => !currentBufferDirty && !fileSavePromise && !isProgramRunning && !authSubmitPending,
         getContext: () => ({
           USER_TOKEN,
           WIKI_MANAGER_TOKEN,
@@ -3105,6 +3106,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
     };
 
     function updateAuthUI({ refreshClasses = true } = {}) {
+      document.body.classList.remove('auth-pending');
       window.TeacherAssignments?.setScope(JSON.stringify(assignmentManagerHeaders()));
       window.AssignmentWorkflow?.setNotificationAccess?.(!!TEACHER_TOKEN && !isCoTeacher());
       const guestBadge = document.getElementById('guestBadge');
@@ -3551,6 +3553,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           if (generation !== authGeneration) return true;
           if (valid === null) return false;
           if (valid) {
+            updateAuthUI({ refreshClasses: false });
             if (wasBoot) {
               if (USER_TOKEN) await loadStudentClassData({ strict: true });
               else if (TEACHER_TOKEN) await loadTeacherClasses({ strict: true });
@@ -3572,6 +3575,7 @@ const INPUT_TOKEN = "[[_IDE_INPUT_]]";
           } else if (wasBoot) {
             socketClassRooms = new Set();
             await applyAuthLoginPayload(data, { restored: true });
+            updateAuthUI({ refreshClasses: false });
             if (USER_TOKEN) await loadStudentClassData({ strict: true });
             else if (TEACHER_TOKEN) await loadTeacherClasses({ strict: true });
           } else {

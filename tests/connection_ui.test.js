@@ -25,6 +25,15 @@ function harness(fetch, bindSocket = true) {
   return { api: window.EagleIDE.connection, fire, navigator, nodes, socket, handlers, timers, classes };
 }
 
+test('initial restoration starts before randomized health timers fire', async () => {
+  let restores=0, probes=0;
+  const h=harness(async()=>{probes++;return Response.json({ok:true});});
+  h.api.prepareSession(()=>{restores++;return true;});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(probes,1);
+  assert.equal(restores,1);
+});
+
 test('offline warning blocks all file input while editor keys remain local', async () => {
   let requests = 0;
   const h = harness(async () => { requests++; return new Response('{"ok":true}'); });

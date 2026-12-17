@@ -6,6 +6,7 @@
 .lesson-plan-week-nav { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .lesson-plan-week-label { color:var(--theme-text-dim); font-size:13px; font-weight:700; min-width:170px; text-align:center; }
 .lesson-plan-render-host { min-width:0; }
+#studentLessonPlanHost { container-type:inline-size; container-name:home-agenda; }
 .lesson-plan-frame { --plan-accent:#2d6f9f; display:flex; flex-direction:column; min-width:0; color:var(--theme-text); background:var(--theme-panel); border:1px solid var(--theme-border-mid); border-radius:16px; box-shadow:0 14px 34px rgba(5,31,54,.12); overflow:hidden; }
 .lesson-plan-frame-header { padding:14px 18px; color:#fff; background:linear-gradient(120deg,#17486d,#2d789e); }
 .lesson-plan-frame-header h1 { margin:0; font-size:clamp(18px,2vw,26px); color:inherit; }
@@ -195,6 +196,14 @@ body.lesson-plan-embed-page { padding:0; overflow:hidden; background:#08131f; }
   .lesson-plan-embed-page .lesson-plan-week-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
   .lesson-plan-embed-page .lesson-plan-day { min-height:0; border-right:1px solid var(--theme-border-mid); border-bottom:0; }
   .lesson-plan-embed-page .lesson-plan-notes { grid-template-columns:auto 1fr; }
+}
+
+/* Use the agenda's actual width, including when wiki contents are open. */
+@container home-agenda (max-width: 1280px) {
+  .lesson-plan-week-grid { grid-template-columns:minmax(0,1fr); }
+  .lesson-plan-day { min-height:260px; border-right:0; border-bottom:1px solid var(--theme-border-mid); }
+  .lesson-plan-day:last-child { border-bottom:0; }
+  .lesson-plan-notes { grid-template-columns:minmax(0,1fr); }
 }
 
 @page { size:landscape; margin:0.35in; }

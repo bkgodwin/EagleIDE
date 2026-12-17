@@ -8,6 +8,9 @@
 
   const MAX_ANALYSIS_LENGTH = 100000;
   const MAX_SUGGESTIONS = 200;
+  // Concurrent exam/notebook editors share transport, but each retains its own
+  // completion state. No completed catalog or account data is cached here.
+  let sharedCatalogPromise = null;
   const PYTHON_KEYWORDS = [
     'and', 'as', 'assert', 'async', 'await', 'break', 'case', 'class', 'continue',
     'def', 'del', 'elif', 'else', 'except', 'False', 'finally', 'for', 'from',
@@ -134,6 +137,9 @@
     if (/^csv\.(?:reader|DictReader|writer|DictWriter)$/.test(simpleHint)) return simpleHint;
     if (classNames.has(simpleHint)) return simpleHint;
     const expression = String(value || '').trim();
+    if (/^(?:True|False)$/.test(expression)) return 'bool';
+    if (/^[+-]?\d+$/.test(expression)) return 'int';
+    if (/^[+-]?(?:\d+\.\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(expression)) return 'float';
     if (/^input\s*\(/.test(expression)) return 'str';
     if (/^(?:[rubf]{0,2})?["']/i.test(expression) || /^str\s*\(/.test(expression)) return 'str';
     if (/^\[/.test(expression) || /^list\s*\(/.test(expression) || /\.split\s*\(/.test(expression)) return 'list';
@@ -248,7 +254,7 @@
     const result = {
       functions: [], classes: [], variables: [], methods: new Map(),
       attributes: new Map(), objectAttributes: new Map(), varTypes: new Map(),
-      classAtLine: [], tooLarge: text.length > MAX_ANALYSIS_LENGTH
+      classAtLine: [], receiverAtLine: [], bases: new Map(), tooLarge: text.length > MAX_ANALYSIS_LENGTH
     };
     if (result.tooLarge) return result;
     const lines = text.replace(/\r/g, '').split('\n');
@@ -273,6 +279,7 @@
       }
       const activeClass = [...stack].reverse().find(scope => scope.type === 'class');
       result.classAtLine[index] = activeClass ? activeClass.name : '';
+      result.receiverAtLine[index] = [...stack].reverse().find(scope => scope.type === 'function')?.receiver || '';
 
       const classMatch = line.match(/^\s*class\s+([A-Za-z_]\w*)\s*(?:\(([^)]*)\))?\s*:/);
       if (classMatch) {
@@ -283,6 +290,7 @@
         });
         result.classes.push(symbol);
         classSymbols.set(symbol.name, symbol);
+        result.bases.set(symbol.name, (classMatch[2] || '').split(',').map(base => base.trim()).filter(base => classNames.has(base)));
         for (let before = index - 1; before >= 0; before--) {
           const decorator = logicalLines[before].trim();
           if (!decorator) continue;
@@ -305,9 +313,20 @@
 
       const defMatch = pythonFunctionHeader(line);
       if (defMatch) {
-        const ownerScope = [...stack].reverse().find(scope => scope.type === 'class');
+        // A nested helper is a function, even when textually inside a method.
+        const ownerScope = stack[stack.length - 1]?.type === 'class' ? stack[stack.length - 1] : null;
         const params = splitPythonParams(defMatch[2]);
-        const publicParams = ownerScope && params.length && /^(?:self|cls)(?:\s*:.*)?$/.test(params[0]) ? params.slice(1) : params;
+        const decorators = [];
+        for (let before = index - 1; before >= 0; before--) {
+          const decorator = logicalLines[before].trim();
+          if (!decorator) continue;
+          if (!decorator.startsWith('@')) break;
+          decorators.push(decorator);
+        }
+        const isStatic = decorators.includes('@staticmethod');
+        const isProperty = decorators.includes('@property') || decorators.some(value => /^@[\w]+\.(?:setter|getter|deleter)$/.test(value));
+        const receiver = ownerScope && !isStatic ? (params[0] || '').split(':')[0].trim() : '';
+        const publicParams = receiver ? params.slice(1) : params;
         const doc = readPythonDocstring(lines, index + 1, indent);
         const symbol = createSymbol(defMatch[1], ownerScope ? 'method' : 'function', {
           signature: `(${publicParams.join(', ')})`,
@@ -315,7 +334,12 @@
           description: doc.text || `User-defined ${ownerScope ? 'method' : 'function'}.`,
           owner: ownerScope ? ownerScope.name : ''
         });
-        if (ownerScope) result.methods.get(ownerScope.name).push(symbol);
+        if (ownerScope && isProperty) {
+          const attributes = result.attributes.get(ownerScope.name);
+          if (!attributes.some(item => item.name === symbol.name)) attributes.push(createSymbol(symbol.name, 'attribute', {
+            owner: ownerScope.name, returns: symbol.returns, description: doc.text || `Property on ${ownerScope.name}.`
+          }));
+        } else if (ownerScope) result.methods.get(ownerScope.name).push(symbol);
         else if (!functionNames.has(symbol.name)) {
           functionNames.add(symbol.name);
           result.functions.push(symbol);
@@ -338,18 +362,19 @@
             }));
           }
         });
-        stack.push({ type: 'function', name: symbol.name, indent, owner: symbol.owner });
+        stack.push({ type: 'function', name: symbol.name, indent, owner: symbol.owner, receiver });
         continue;
       }
 
       const currentClass = [...stack].reverse().find(scope => scope.type === 'class');
-      const selfAttr = line.match(/\b(?:self|cls)\.([A-Za-z_]\w*)\s*(?::\s*([^=]+?))?\s*=\s*(.+)$/);
-      if (selfAttr && currentClass) {
-        let typeName = inferPythonType(selfAttr[3], selfAttr[2], classNames);
-        if (!typeName && result.varTypes.has(selfAttr[3].trim())) typeName = result.varTypes.get(selfAttr[3].trim());
+      const currentReceiver = [...stack].reverse().find(scope => scope.type === 'function')?.receiver;
+      const selfAttr = line.match(/^\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*(?::\s*([^=]+?))?\s*=\s*(.+)$/);
+      if (selfAttr && currentClass && selfAttr[1] === currentReceiver) {
+        let typeName = inferPythonType(selfAttr[4], selfAttr[3], classNames);
+        if (!typeName && result.varTypes.has(selfAttr[4].trim())) typeName = result.varTypes.get(selfAttr[4].trim());
         const list = result.attributes.get(currentClass.name);
-        if (!list.some(item => item.name === selfAttr[1])) {
-          list.push(createSymbol(selfAttr[1], 'attribute', {
+        if (!list.some(item => item.name === selfAttr[2])) {
+          list.push(createSymbol(selfAttr[2], 'attribute', {
             returns: typeName || 'Any', owner: currentClass.name,
             description: `Instance attribute defined on ${currentClass.name}.`
           }));
@@ -357,7 +382,7 @@
       }
 
       const objectAttr = line.match(/\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*(?::\s*([^=]+?))?\s*=\s*(.+)$/);
-      if (objectAttr && !/^(?:self|cls)$/.test(objectAttr[1])) {
+      if (objectAttr && objectAttr[1] !== currentReceiver && !/^(?:self|cls)$/.test(objectAttr[1])) {
         if (!result.objectAttributes.has(objectAttr[1])) result.objectAttributes.set(objectAttr[1], []);
         const list = result.objectAttributes.get(objectAttr[1]);
         if (!list.some(item => item.name === objectAttr[2])) {
@@ -554,6 +579,11 @@
     if (/[\w$]/.test(String(line || '')[cursorCh] || '')) return null;
     const before = String(line || '').slice(0, cursorCh);
     if (isInsideCommentOrString(String(line || ''), cursorCh)) return null;
+    const decorator = before.match(/^\s*@([A-Za-z_]\w*)?$/);
+    if (decorator) {
+      const partial = decorator[1] || '';
+      return { mode: 'decorator', object: '', partial, fromCh: cursorCh - partial.length };
+    }
     const fromMember = before.match(/^\s*from\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s+import\s+([A-Za-z_]\w*)?$/);
     if (fromMember) {
       const partial = fromMember[2] || '';
@@ -589,6 +619,22 @@
     return found ? Object.assign({}, found) : Object.assign(createSymbol(name, fallback.kind, fallback), fallback);
   }
 
+  function pythonMembers(analysis, owner, currentClass) {
+    const members = new Map(), visited = new Set();
+    function visit(name) {
+      if (visited.has(name) || visited.size >= 64) return;
+      visited.add(name);
+      for (const item of [...(analysis.attributes.get(name) || []), ...(analysis.methods.get(name) || [])]) {
+        // Python mangles these names in the defining class, not subclasses.
+        if (item.name.startsWith('__') && !item.name.endsWith('__') && name !== currentClass) continue;
+        if (!members.has(item.name)) members.set(item.name, item);
+      }
+      (analysis.bases?.get(name) || []).forEach(visit);
+    }
+    visit(owner);
+    return [...members.values()];
+  }
+
   function buildSuggestionSet(options) {
     const language = options.language === 'javascript' ? 'javascript' : 'python';
     const context = options.context;
@@ -605,7 +651,14 @@
     };
     if (language !== 'python' && (context.mode === 'module' || context.mode === 'import-member')) return [];
 
-    if (context.mode === 'module' && language === 'python') {
+    if (context.mode === 'decorator') {
+      if (language !== 'python') return [];
+      ['classmethod', 'staticmethod', 'property'].forEach(name => add(detailFor(index, language, 'builtin', name, {
+        kind: 'function', description: `Python @${name} decorator.`
+      })));
+      analysis.functions.forEach(add);
+      analysis.variables.filter(item => item.importedName).forEach(add);
+    } else if (context.mode === 'module' && language === 'python') {
       (Array.isArray(options.modules) ? options.modules : []).forEach(raw => add(createSymbol(
         String(raw?.name || raw || ''), 'module', {
           returns: 'module',
@@ -625,21 +678,25 @@
         if (/^(?:[rubf]{0,2})?["']/i.test(objectName)) owner = 'str';
         else if (/^\[/.test(objectName)) owner = 'list';
         else if (/^(?:open|io\.open)\s*\(/.test(objectName)) owner = 'file';
-        else if (/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\s*\(/.test(objectName)) owner = inferredCallType(objectName, analysis.varTypes);
-        else if (objectName === 'self' || objectName === 'cls') owner = options.currentClass || '';
+        else if (objectName === 'super()') owner = analysis.bases?.get(options.currentClass)?.[0] || '';
+        else if (objectName === 'self' || objectName === 'cls' || objectName === options.currentReceiver) owner = options.currentClass || '';
+        else if (/^[A-Za-z_]\w*\s*\(/.test(objectName)) {
+          const called = objectName.match(/^([A-Za-z_]\w*)/)[1];
+          owner = analysis.methods.has(called) ? called : inferredCallType(objectName, analysis.varTypes);
+        }
         else if (objectName.includes('.')) {
-          const parts = objectName.split('.');
-          owner = /^(self|cls)$/.test(parts[0]) ? options.currentClass || '' : analysis.varTypes.get(parts[0]) || parts[0];
+          const parts = objectName.replace(/\([^()]*\)$/, '').split('.');
+          owner = /^(self|cls)$/.test(parts[0]) || parts[0] === options.currentReceiver ? options.currentClass || '' : analysis.varTypes.get(parts[0]) || parts[0];
           for (const part of parts.slice(1)) {
-            const attr = (analysis.attributes.get(owner) || []).find(item => item.name === part);
+            const attr = pythonMembers(analysis, owner, options.currentClass).find(item => item.name === part)
+              || index.get(`python|${owner.toLowerCase()}|${part}`);
             owner = attr ? inferPythonType('', attr.returns, new Set(analysis.classes.map(item => item.name))) : `${owner}.${part}`;
           }
         } else owner = analysis.varTypes.get(objectName) || (analysis.methods.has(objectName) ? objectName : '');
         for (const entry of index.values()) {
           if (entry.language === 'python' && String(entry.owner).toLowerCase() === String(owner).toLowerCase()) add(Object.assign({}, entry));
         }
-        (analysis.methods.get(owner) || []).forEach(add);
-        (analysis.attributes.get(owner) || []).forEach(add);
+        pythonMembers(analysis, owner, options.currentClass).forEach(add);
         (analysis.objectAttributes.get(objectName) || []).forEach(add);
       } else {
         const aliases = { console: 'console', Math: 'math', document: 'document', window: 'window', JSON: 'json' };
@@ -712,7 +769,6 @@
     let metadata = new Map();
     let availableModules = [];
     let catalogPromise = null;
-    let catalogAbort = null;
 
     function language() {
       return String(cm.getOption('mode') || '').toLowerCase().includes('javascript') ? 'javascript' : 'python';
@@ -720,10 +776,14 @@
 
     function loadCatalog() {
       if (!active || suspended || metadata.size || catalogPromise || !request) return catalogPromise;
-      catalogAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const fetchOptions = catalogAbort ? { signal: catalogAbort.signal, cache: 'no-store' } : { cache: 'no-store' };
-      catalogPromise = request('/api/autocomplete/catalog', fetchOptions)
-        .then(response => response.ok ? response.json() : Promise.reject(new Error('catalog unavailable')))
+      if (!sharedCatalogPromise) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timeout = controller ? setTimeout(() => controller.abort(), 8000) : null;
+        sharedCatalogPromise = request('/api/autocomplete/catalog', controller ? { signal: controller.signal } : {})
+          .then(response => response.ok ? response.json() : Promise.reject(new Error('catalog unavailable')))
+          .finally(() => { clearTimeout(timeout); sharedCatalogPromise = null; });
+      }
+      catalogPromise = sharedCatalogPromise
         .then(payload => {
           if (!active) return;
           metadata = catalogIndex(payload.entries);
@@ -731,7 +791,7 @@
           schedule();
         })
         .catch(() => {})
-        .finally(() => { catalogPromise = null; catalogAbort = null; });
+        .finally(() => { catalogPromise = null; });
       return catalogPromise;
     }
 
@@ -863,7 +923,8 @@
       const items = buildSuggestionSet({
         language: currentLanguage, context, analysis, catalog: metadata,
         modules: availableModules,
-        currentClass: currentLanguage === 'python' ? (analysis.classAtLine[cursor.line] || '') : ''
+        currentClass: currentLanguage === 'python' ? (analysis.classAtLine[cursor.line] || '') : '',
+        currentReceiver: currentLanguage === 'python' ? (analysis.receiverAtLine[cursor.line] || '') : ''
       });
       show(items, context, cursor);
     }
@@ -893,8 +954,6 @@
       if (!active) {
         if (timer) clearTimeout(timer);
         timer = null;
-        if (catalogAbort) catalogAbort.abort();
-        catalogAbort = null;
         catalogPromise = null;
         analysisCache = null;
         analysisSource = null;

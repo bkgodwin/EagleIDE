@@ -198,7 +198,8 @@
       pending = { ...job, key: tileKey(tile) };
       if (!worker && !workerFailed) {
         try {
-          const source = new Worker('/static/js/wifi-site-worker.js?v=20261116-rack-radio');
+          const workerUrl = '/static/js/wifi-site-worker.js?v=20261116-rack-radio';
+          const source = new Worker(window.EagleIDE?.assetUrl?.(workerUrl) || workerUrl);
           worker = source;
           source.onmessage = ({ data }) => { if (worker === source) tileReady(data); };
           source.onerror = () => {

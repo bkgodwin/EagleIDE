@@ -31,6 +31,24 @@ class _DocumentInventory(HTMLParser):
 
 
 class StaticHtmlTestCase(unittest.TestCase):
+    def test_release_tracks_lazy_assets_and_rendering_reuses_unchanged_bytes(self):
+        static = BASE_DIR / 'static'
+        first = spa_assets.render_document(BASE_DIR / 'index.html', static)
+        self.assertIs(first, spa_assets.render_document(BASE_DIR / 'index.html', static))
+        self.assertIn(f'name="eagle-release" content="{spa_assets.deployment_version(BASE_DIR / "index.html", static)}"'.encode(), first)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'js').mkdir()
+            index = root / 'index.html'
+            index.write_text('<html></html>')
+            lazy = root / 'js/lazy.js'
+            lazy.write_text('oldFeature()')
+            before = spa_assets.deployment_version(index, root)
+            lazy.write_text('newFeature()')
+            # A deployment restart starts a fresh process/cache.
+            spa_assets.deployment_version.cache_clear()
+            self.assertNotEqual(before, spa_assets.deployment_version(index, root))
+
     def setUp(self):
         self.raw = (BASE_DIR / "index.html").read_text(encoding="utf-8")
         self.parser = _DocumentInventory()
